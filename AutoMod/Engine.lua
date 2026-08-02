@@ -60,7 +60,7 @@ local function hasBindings(entries)
     return false
 end
 
-local function restoreEntries(api, entries)
+local function restoreEntries(api, entries, retryBindingSave)
     local errors = {}
     local unresolved = {}
 
@@ -81,18 +81,16 @@ local function restoreEntries(api, entries)
         end
     end
 
-    if hasBindings(entries) then
+    local needsBindingSave = retryBindingSave or hasBindings(entries)
+    if needsBindingSave then
         local ok, err = callMethod(api, "SaveBindings")
         if not ok then
             errors[#errors + 1] = {
                 category = "bindings",
                 message = err,
             }
-            for _, entry in ipairs(entries) do
-                if entry.category == "bindings" then
-                    unresolved[entry] = true
-                end
-            end
+        else
+            needsBindingSave = false
         end
     end
 
@@ -103,7 +101,7 @@ local function restoreEntries(api, entries)
         end
     end
 
-    return errors, unresolvedEntries
+    return errors, unresolvedEntries, needsBindingSave
 end
 
 local function captureSnapshot(plan, api)
@@ -195,11 +193,13 @@ function Engine.Apply(presetID, plan, api, database)
     end
 
     if failure then
-        local rollbackErrors, unresolved = restoreEntries(api, applied)
+        local rollbackErrors, unresolved, needsBindingSave =
+            restoreEntries(api, applied)
         database.pendingSnapshot = nil
         if #rollbackErrors > 0 then
             database.lastSnapshot = {
                 entries = unresolved,
+                needsBindingSave = needsBindingSave or nil,
                 presetID = snapshot.presetID,
                 recoveryOnly = true,
                 timestamp = snapshot.timestamp,
@@ -248,13 +248,15 @@ function Engine.Undo(api, database)
         }
     end
 
-    local errors, unresolved = restoreEntries(
+    local errors, unresolved, needsBindingSave = restoreEntries(
         api,
-        snapshot.entries or {}
+        snapshot.entries or {},
+        snapshot.needsBindingSave
     )
     if #errors > 0 then
         database.lastSnapshot = {
             entries = unresolved,
+            needsBindingSave = needsBindingSave or nil,
             presetID = snapshot.presetID,
             recoveryOnly = true,
             timestamp = snapshot.timestamp,
@@ -280,6 +282,7 @@ function Engine.Undo(api, database)
 
     return {
         ok = true,
-        restoredCount = #(snapshot.entries or {}),
+        restoredCount = #(snapshot.entries or {})
+            + (snapshot.needsBindingSave and 1 or 0),
     }
 end

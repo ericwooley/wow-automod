@@ -55,4 +55,19 @@ Test.run("external state changes clear stale notices before refresh", function()
     Test.truthy(refreshed)
 end)
 
+Test.run("watches every managed state category for changes", function()
+    local registered = {}
+    namespace.UI.RegisterStateEvents({
+        RegisterEvent = function(_, event)
+            registered[#registered + 1] = event
+        end,
+    })
+
+    Test.contains(registered, "UPDATE_MACROS")
+    Test.contains(registered, "ACTIONBAR_SLOT_CHANGED")
+    Test.contains(registered, "UPDATE_BINDINGS")
+    Test.contains(registered, "SPELLS_CHANGED")
+    Test.contains(registered, "CVAR_UPDATE")
+end)
+
 Test.finish()

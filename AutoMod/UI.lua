@@ -7,6 +7,22 @@ local UI = {
 }
 AutoMod.UI = UI
 
+UI.STATE_EVENTS = {
+    "ACTIONBAR_SLOT_CHANGED",
+    "CVAR_UPDATE",
+    "PLAYER_REGEN_DISABLED",
+    "PLAYER_REGEN_ENABLED",
+    "SPELLS_CHANGED",
+    "UPDATE_BINDINGS",
+    "UPDATE_MACROS",
+}
+
+function UI.RegisterStateEvents(frame)
+    for _, event in ipairs(UI.STATE_EVENTS) do
+        frame:RegisterEvent(event)
+    end
+end
+
 local COLORS = {
     muted = { 0.67, 0.63, 0.53 },
     normal = { 0.92, 0.87, 0.75 },
@@ -301,12 +317,7 @@ function UI:Initialize(database)
 
     local events = CreateFrame("Frame")
     self.events = events
-    events:RegisterEvent("PLAYER_REGEN_DISABLED")
-    events:RegisterEvent("PLAYER_REGEN_ENABLED")
-    events:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
-    events:RegisterEvent("UPDATE_BINDINGS")
-    events:RegisterEvent("UPDATE_MACROS")
-    events:RegisterEvent("SPELLS_CHANGED")
+    UI.RegisterStateEvents(events)
     events:SetScript("OnEvent", function()
         if frame:IsShown() then
             self:OnExternalStateChanged()

@@ -365,4 +365,53 @@ Test.run("failed undo retains only entries still needing recovery", function()
     Test.falsy(database.recoveryErrors)
 end)
 
+Test.run("save-only binding recovery does not replay restored bindings", function()
+    local api = fakeAPI()
+    local database = {}
+    Test.truthy(
+        Engine.Apply("mage-level-8-v1", plan(), api, database).ok
+    )
+    api.failOn = "save:bindings"
+
+    local firstUndo = Engine.Undo(api, database)
+
+    Test.falsy(firstUndo.ok)
+    Test.equal(#database.lastSnapshot.entries, 0)
+    Test.truthy(database.lastSnapshot.needsBindingSave)
+
+    api.bindings["3"] = "PLAYER_CHANGED"
+    api.failOn = nil
+
+    local secondUndo = Engine.Undo(api, database)
+
+    Test.truthy(secondUndo.ok)
+    Test.equal(api.bindings["3"], "PLAYER_CHANGED")
+    Test.falsy(database.lastSnapshot)
+end)
+
+Test.run("apply rollback retries only binding persistence", function()
+    local api = fakeAPI()
+    api.failOn = "save:bindings"
+    local database = {}
+
+    local applyResult = Engine.Apply(
+        "mage-level-8-v1",
+        plan(),
+        api,
+        database
+    )
+
+    Test.falsy(applyResult.ok)
+    Test.equal(#database.lastSnapshot.entries, 0)
+    Test.truthy(database.lastSnapshot.needsBindingSave)
+
+    api.bindings["3"] = "PLAYER_CHANGED"
+    api.failOn = nil
+
+    local undoResult = Engine.Undo(api, database)
+
+    Test.truthy(undoResult.ok)
+    Test.equal(api.bindings["3"], "PLAYER_CHANGED")
+end)
+
 Test.finish()
