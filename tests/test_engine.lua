@@ -381,11 +381,14 @@ Test.run("save-only binding recovery does not replay restored bindings", functio
 
     api.bindings["3"] = "PLAYER_CHANGED"
     api.failOn = nil
+    api.calls = {}
 
     local secondUndo = Engine.Undo(api, database)
 
     Test.truthy(secondUndo.ok)
     Test.equal(api.bindings["3"], "PLAYER_CHANGED")
+    Test.equal(#api.calls, 1)
+    Test.equal(api.calls[1], "save:bindings")
     Test.falsy(database.lastSnapshot)
 end)
 
@@ -407,11 +410,14 @@ Test.run("apply rollback retries only binding persistence", function()
 
     api.bindings["3"] = "PLAYER_CHANGED"
     api.failOn = nil
+    api.calls = {}
 
     local undoResult = Engine.Undo(api, database)
 
     Test.truthy(undoResult.ok)
     Test.equal(api.bindings["3"], "PLAYER_CHANGED")
+    Test.equal(#api.calls, 1)
+    Test.equal(api.calls[1], "save:bindings")
 end)
 
 Test.finish()
