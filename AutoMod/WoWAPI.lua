@@ -95,10 +95,14 @@ function API:GetAction(slot)
         action.restorable = action.name ~= nil
     elseif kind == "spell" then
         action.name = spellName(id)
-        action.restorable = (C_Spell and C_Spell.PickupSpell)
+        action.restorable = (
+            C_Spell ~= nil and C_Spell.PickupSpell ~= nil
+        )
             or PickupSpell ~= nil
     elseif kind == "item" then
-        action.restorable = (C_Item and C_Item.PickupItem)
+        action.restorable = (
+            C_Item ~= nil and C_Item.PickupItem ~= nil
+        )
             or PickupItem ~= nil
     elseif kind == "equipmentset" then
         if C_EquipmentSet and C_EquipmentSet.GetEquipmentSetInfo then
