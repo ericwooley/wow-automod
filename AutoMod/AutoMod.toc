@@ -1,0 +1,13 @@
+## Interface: 11509
+## Title: AutoMod
+## Notes: Review and apply data-driven macros, action bars, bindings, and safe settings.
+## Author: Eric Wooley
+## Version: 0.1.0
+## SavedVariablesPerCharacter: AutoModDB
+
+Planner.lua
+Engine.lua
+WoWAPI.lua
+Preset.lua
+UI.lua
+AutoMod.lua

@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+
+lua_runtime="${LUA_RUNTIME:-luajit}"
+
+if ! command -v "$lua_runtime" >/dev/null 2>&1; then
+    printf 'Lua runtime not found: %s\n' "$lua_runtime" >&2
+    exit 1
+fi
+
+"$lua_runtime" tests/test_planner.lua
+"$lua_runtime" tests/test_engine.lua
+"$lua_runtime" tests/test_preset.lua
+./tests/test_install_guard.sh

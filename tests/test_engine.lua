@@ -1,0 +1,287 @@
+local Test = dofile("tests/testlib.lua")
+local namespace = {}
+
+assert(loadfile("AutoMod/Engine.lua"))("AutoMod", namespace)
+
+local Engine = namespace.Engine
+
+local function copy(value)
+    if type(value) ~= "table" then
+        return value
+    end
+
+    local result = {}
+    for key, child in pairs(value) do
+        result[key] = copy(child)
+    end
+    return result
+end
+
+local function fakeAPI()
+    local api = {
+        inCombat = false,
+        calls = {},
+        failOn = nil,
+        macros = {
+            FireBlast = {
+                exists = true,
+                body = "old body",
+            },
+        },
+        actions = {
+            [3] = { kind = "spell", id = 133 },
+        },
+        bindings = {
+            ["3"] = "ACTIONBUTTON9",
+        },
+        cvars = {
+            alwaysShowActionBars = "0",
+        },
+    }
+
+    local function record(self, name)
+        table.insert(self.calls, name)
+        if self.failOn == name then
+            return false, "forced " .. name .. " failure"
+        end
+        return true
+    end
+
+    function api:IsInCombat()
+        return self.inCombat
+    end
+
+    function api:GetTimestamp()
+        return 12345
+    end
+
+    function api:CaptureMacro(change)
+        return copy(self.macros[change.name] or { exists = false })
+    end
+
+    function api:CaptureAction(change)
+        return copy(self.actions[change.slot] or { kind = nil })
+    end
+
+    function api:CaptureBinding(change)
+        return self.bindings[change.key] or ""
+    end
+
+    function api:CaptureCVar(change)
+        return self.cvars[change.name]
+    end
+
+    function api:ApplyMacro(change)
+        local ok, err = record(self, "apply:macro")
+        if not ok then
+            return false, err
+        end
+        self.macros[change.name] = copy(change.after)
+        return true
+    end
+
+    function api:ApplyAction(change)
+        local ok, err = record(self, "apply:action")
+        if not ok then
+            return false, err
+        end
+        self.actions[change.slot] = copy(change.after)
+        return true
+    end
+
+    function api:ApplyBinding(change)
+        local ok, err = record(self, "apply:binding")
+        if not ok then
+            return false, err
+        end
+        self.bindings[change.key] = change.after
+        return true
+    end
+
+    function api:ApplyCVar(change)
+        local ok, err = record(self, "apply:cvar")
+        if not ok then
+            return false, err
+        end
+        self.cvars[change.name] = change.after
+        return true
+    end
+
+    function api:RestoreMacro(before, change)
+        local ok, err = record(self, "restore:macro")
+        if not ok then
+            return false, err
+        end
+        self.macros[change.name] = copy(before)
+        return true
+    end
+
+    function api:RestoreAction(before, change)
+        local ok, err = record(self, "restore:action")
+        if not ok then
+            return false, err
+        end
+        self.actions[change.slot] = copy(before)
+        return true
+    end
+
+    function api:RestoreBinding(before, change)
+        local ok, err = record(self, "restore:binding")
+        if not ok then
+            return false, err
+        end
+        self.bindings[change.key] = before
+        return true
+    end
+
+    function api:RestoreCVar(before, change)
+        local ok, err = record(self, "restore:cvar")
+        if not ok then
+            return false, err
+        end
+        self.cvars[change.name] = before
+        return true
+    end
+
+    function api:SaveBindings()
+        return record(self, "save:bindings")
+    end
+
+    return api
+end
+
+local function plan()
+    return {
+        errors = {},
+        totalChanges = 4,
+        macros = {
+            {
+                name = "FireBlast",
+                after = { exists = true, body = "new body" },
+            },
+        },
+        actions = {
+            {
+                slot = 3,
+                after = { kind = "macro", name = "FireBlast" },
+            },
+        },
+        bindings = {
+            {
+                key = "3",
+                after = "ACTIONBUTTON3",
+            },
+        },
+        cvars = {
+            {
+                name = "alwaysShowActionBars",
+                after = "1",
+            },
+        },
+    }
+end
+
+Test.run("applies all categories and stores an undo snapshot", function()
+    local api = fakeAPI()
+    local database = {}
+
+    local result = Engine.Apply("mage-level-8-v1", plan(), api, database)
+
+    Test.truthy(result.ok)
+    Test.equal(result.appliedCount, 4)
+    Test.equal(api.macros.FireBlast.body, "new body")
+    Test.equal(api.actions[3].kind, "macro")
+    Test.equal(api.bindings["3"], "ACTIONBUTTON3")
+    Test.equal(api.cvars.alwaysShowActionBars, "1")
+    Test.truthy(database.lastSnapshot)
+    Test.equal(database.lastApply.presetID, "mage-level-8-v1")
+    Test.equal(database.lastApply.timestamp, 12345)
+    Test.equal(api.calls[#api.calls], "save:bindings")
+end)
+
+Test.run("rolls back a partial apply", function()
+    local api = fakeAPI()
+    api.failOn = "apply:action"
+    local database = {}
+
+    local result = Engine.Apply("mage-level-8-v1", plan(), api, database)
+
+    Test.falsy(result.ok)
+    Test.truthy(result.rolledBack)
+    Test.equal(api.macros.FireBlast.body, "old body")
+    Test.equal(api.actions[3].kind, "spell")
+    Test.falsy(database.lastSnapshot)
+end)
+
+Test.run("rolls back the failing entry when it mutates before failing", function()
+    local api = fakeAPI()
+    function api:ApplyAction(change)
+        table.insert(self.calls, "apply:action")
+        self.actions[change.slot] = copy(change.after)
+        return false, "action verification failed after mutation"
+    end
+    local database = {}
+
+    local result = Engine.Apply("mage-level-8-v1", plan(), api, database)
+
+    Test.falsy(result.ok)
+    Test.truthy(result.rolledBack)
+    Test.equal(api.macros.FireBlast.body, "old body")
+    Test.equal(api.actions[3].kind, "spell")
+    Test.falsy(database.lastSnapshot)
+end)
+
+Test.run("does nothing in combat", function()
+    local api = fakeAPI()
+    api.inCombat = true
+    local database = {}
+
+    local result = Engine.Apply("mage-level-8-v1", plan(), api, database)
+
+    Test.falsy(result.ok)
+    Test.equal(result.error, "Cannot apply setup while in combat.")
+    Test.equal(#api.calls, 0)
+end)
+
+Test.run("undo restores every affected category", function()
+    local api = fakeAPI()
+    local database = {
+        lastAppliedPresetID = "mage-level-8-v1",
+        lastAppliedPresetVersion = 1,
+    }
+
+    local applyResult = Engine.Apply(
+        "mage-level-8-v1",
+        plan(),
+        api,
+        database
+    )
+    Test.truthy(applyResult.ok)
+
+    local undoResult = Engine.Undo(api, database)
+
+    Test.truthy(undoResult.ok)
+    Test.equal(api.macros.FireBlast.body, "old body")
+    Test.equal(api.actions[3].kind, "spell")
+    Test.equal(api.bindings["3"], "ACTIONBUTTON9")
+    Test.equal(api.cvars.alwaysShowActionBars, "0")
+    Test.falsy(database.lastSnapshot)
+    Test.falsy(database.lastAppliedPresetID)
+    Test.falsy(database.lastAppliedPresetVersion)
+end)
+
+Test.run("undo retains the snapshot when restoration fails", function()
+    local api = fakeAPI()
+    local database = {}
+    Test.truthy(
+        Engine.Apply("mage-level-8-v1", plan(), api, database).ok
+    )
+    api.failOn = "restore:action"
+
+    local result = Engine.Undo(api, database)
+
+    Test.falsy(result.ok)
+    Test.truthy(database.lastSnapshot)
+end)
+
+Test.finish()

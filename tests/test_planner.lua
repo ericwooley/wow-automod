@@ -1,0 +1,205 @@
+local Test = dofile("tests/testlib.lua")
+local namespace = {}
+
+assert(loadfile("AutoMod/Planner.lua"))("AutoMod", namespace)
+
+local Planner = namespace.Planner
+
+local function validPreset()
+    return {
+        id = "mage-level-8-v1",
+        title = "Level 8 Mage",
+        version = 1,
+        requirements = {
+            class = "MAGE",
+            race = "Gnome",
+        },
+        macros = {
+            {
+                name = "FireBlast",
+                icon = 134400,
+                body = "#showtooltip Fire Blast\n/stopcasting\n/cast Fire Blast",
+                perCharacter = true,
+            },
+        },
+        actions = {
+            { slot = 1, kind = "spell", name = "Frostbolt" },
+            { slot = 3, kind = "macro", name = "FireBlast" },
+            {
+                slot = 10,
+                kind = "spell",
+                name = "Conjure Food",
+                optional = true,
+            },
+        },
+        bindings = {
+            { slot = 1, key = "1" },
+            { slot = 3, key = "3" },
+        },
+        cvars = {
+            { name = "alwaysShowActionBars", value = "1" },
+        },
+    }
+end
+
+local function currentState()
+    return {
+        macros = {
+            FireBlast = {
+                exists = true,
+                icon = 134400,
+                body = "#showtooltip Fire Blast\n/cast Fire Blast",
+                perCharacter = true,
+            },
+        },
+        actions = {
+            [1] = {
+                kind = "spell",
+                id = 116,
+                name = "Frostbolt",
+                restorable = true,
+            },
+            [3] = {
+                kind = nil,
+                restorable = true,
+            },
+            [10] = {
+                kind = nil,
+                restorable = true,
+            },
+        },
+        bindings = {
+            ["1"] = "ACTIONBUTTON1",
+            ["3"] = "",
+        },
+        cvars = {
+            alwaysShowActionBars = "0",
+        },
+        spells = {
+            Frostbolt = 116,
+        },
+        player = {
+            class = "MAGE",
+            race = "Gnome",
+        },
+    }
+end
+
+Test.run("validates a supported preset", function()
+    local errors = Planner.ValidatePreset(validPreset())
+    Test.equal(#errors, 0)
+end)
+
+Test.run("rejects duplicate names, slots, keys, and unsafe cvars", function()
+    local preset = validPreset()
+    table.insert(preset.macros, {
+        name = "FireBlast",
+        icon = 134400,
+        body = "/cast Fire Blast",
+        perCharacter = true,
+    })
+    table.insert(preset.actions, {
+        slot = 1,
+        kind = "spell",
+        name = "Fireball",
+    })
+    table.insert(preset.bindings, { slot = 4, key = "1" })
+    table.insert(preset.cvars, { name = "dangerousSetting", value = "1" })
+
+    local errors = Planner.ValidatePreset(preset)
+
+    Test.contains(errors, 'Duplicate macro name "FireBlast".')
+    Test.contains(errors, "Duplicate action slot 1.")
+    Test.contains(errors, 'Duplicate binding key "1".')
+    Test.contains(errors, 'CVar "dangerousSetting" is not supported.')
+end)
+
+Test.run("rejects invalid macro names and bodies", function()
+    local preset = validPreset()
+    preset.macros[1].name = "ThisMacroNameIsTooLong"
+    preset.macros[1].body = string.rep("x", 256)
+
+    local errors = Planner.ValidatePreset(preset)
+
+    Test.contains(errors, "Macro names must be 1 to 16 characters.")
+    Test.contains(errors, 'Macro "ThisMacroNameIsTooLong" exceeds 255 characters.')
+end)
+
+Test.run("plans only differences and skips unavailable optional spells", function()
+    local plan = Planner.BuildPlan(validPreset(), currentState())
+
+    Test.equal(#plan.errors, 0)
+    Test.equal(#plan.macros, 1)
+    Test.equal(#plan.actions, 1)
+    Test.equal(plan.actions[1].slot, 3)
+    Test.equal(#plan.bindings, 1)
+    Test.equal(#plan.cvars, 1)
+    Test.equal(plan.totalChanges, 4)
+    Test.equal(#plan.skipped, 1)
+    Test.equal(plan.skipped[1].name, "Conjure Food")
+end)
+
+Test.run("requires non-optional spells to be known", function()
+    local preset = validPreset()
+    preset.actions[3].optional = false
+
+    local plan = Planner.BuildPlan(preset, currentState())
+
+    Test.contains(
+        plan.errors,
+        'Required spell "Conjure Food" is not known.'
+    )
+end)
+
+Test.run("refuses a preset for a different character", function()
+    local state = currentState()
+    state.player.class = "PALADIN"
+    state.player.race = "Human"
+
+    local plan = Planner.BuildPlan(validPreset(), state)
+
+    Test.contains(
+        plan.errors,
+        "This setup requires a MAGE character."
+    )
+    Test.contains(
+        plan.errors,
+        "This setup requires a Gnome character."
+    )
+end)
+
+Test.run("refuses to overwrite an action that cannot be restored", function()
+    local state = currentState()
+    state.actions[3] = {
+        kind = "flyout",
+        id = 42,
+        restorable = false,
+    }
+
+    local plan = Planner.BuildPlan(validPreset(), state)
+
+    Test.contains(
+        plan.errors,
+        "Action slot 3 contains an unsupported action and cannot be safely changed."
+    )
+end)
+
+Test.run("returns an empty plan when state already matches", function()
+    local preset = validPreset()
+    local state = currentState()
+    state.macros.FireBlast.body = preset.macros[1].body
+    state.actions[3] = {
+        kind = "macro",
+        name = "FireBlast",
+        restorable = true,
+    }
+    state.bindings["3"] = "ACTIONBUTTON3"
+    state.cvars.alwaysShowActionBars = "1"
+
+    local plan = Planner.BuildPlan(preset, state)
+
+    Test.equal(#plan.errors, 0)
+    Test.equal(plan.totalChanges, 0)
+end)
+
+Test.finish()
