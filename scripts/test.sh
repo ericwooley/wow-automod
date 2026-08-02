@@ -14,4 +14,5 @@ fi
 "$lua_runtime" tests/test_engine.lua
 "$lua_runtime" tests/test_preset.lua
 "$lua_runtime" tests/test_wow_api.lua
+"$lua_runtime" tests/test_ui.lua
 ./tests/test_install_guard.sh

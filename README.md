@@ -27,6 +27,10 @@ before it changes anything. If applying one change fails, it attempts to roll
 back changes already made. A successful apply leaves **Undo Last Apply**
 available.
 
+If only part of a restore succeeds, AutoMod keeps only the entries that still
+need recovery, identifies their categories, and directs you to retry
+**Undo Last Apply**. A new Apply is blocked until that recovery finishes.
+
 Commands:
 
 - `/automod` opens or closes the review panel.
@@ -79,7 +83,8 @@ Run:
 ```
 
 Tests use LuaJIT and cover preset validation, pure change planning,
-side-effect sequencing, rollback, combat refusal, and undo behavior.
+side-effect sequencing, rollback and narrowed recovery, combat refusal, macro
+scope, WoW adapter boundaries, player-facing UI descriptions, and Undo.
 
 Install only while WoW is closed:
 

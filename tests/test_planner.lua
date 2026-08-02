@@ -184,6 +184,30 @@ Test.run("refuses to overwrite an action that cannot be restored", function()
     )
 end)
 
+Test.run("refuses an existing macro whose scope is unknown", function()
+    local state = currentState()
+    state.macros.FireBlast.perCharacter = nil
+
+    local plan = Planner.BuildPlan(validPreset(), state)
+
+    Test.contains(
+        plan.errors,
+        'Macro "FireBlast" scope could not be determined safely.'
+    )
+end)
+
+Test.run("refuses an account macro for a character macro preset", function()
+    local state = currentState()
+    state.macros.FireBlast.perCharacter = false
+
+    local plan = Planner.BuildPlan(validPreset(), state)
+
+    Test.contains(
+        plan.errors,
+        'Macro "FireBlast" already exists in a different macro scope.'
+    )
+end)
+
 Test.run("returns an empty plan when state already matches", function()
     local preset = validPreset()
     local state = currentState()

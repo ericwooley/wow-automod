@@ -23,21 +23,102 @@ local CATEGORY_LABELS = {
     cvars = "Settings",
 }
 
-local function colorText(text, color)
-    return string.format(
-        "|cff%02x%02x%02x%s|r",
-        math.floor(color[1] * 255),
-        math.floor(color[2] * 255),
-        math.floor(color[3] * 255),
-        text
+local KEY_LABELS = {
+    BUTTON1 = "Left Mouse Button",
+    BUTTON2 = "Right Mouse Button",
+    BUTTON3 = "Middle Mouse Button",
+    BUTTON4 = "Mouse Button 4",
+    BUTTON5 = "Mouse Button 5",
+}
+
+local BINDING_LABELS = {
+    OPENALLBAGS = "Open All Bags",
+    REPLY = "Reply to Whisper",
+    TOGGLEBACKPACK = "Open Backpack",
+}
+
+local CVAR_LABELS = {
+    alwaysShowActionBars = "Always show action bars",
+    autoLootDefault = "Auto loot",
+}
+
+local ACTION_KIND_LABELS = {
+    companion = "Companion",
+    equipmentset = "Equipment set",
+    item = "Item",
+    macro = "Macro",
+    spell = "Spell",
+}
+
+local function displayKey(key)
+    if KEY_LABELS[key] then
+        return KEY_LABELS[key]
+    end
+
+    local parts = {}
+    for part in string.gmatch(key or "", "[^-]+") do
+        if part == "SHIFT" then
+            part = "Shift"
+        elseif part == "CTRL" then
+            part = "Ctrl"
+        elseif part == "ALT" then
+            part = "Alt"
+        end
+        parts[#parts + 1] = part
+    end
+
+    return table.concat(parts, "+")
+end
+
+local function displayBinding(command)
+    if BINDING_LABELS[command] then
+        return BINDING_LABELS[command]
+    end
+
+    local localized = _G
+        and _G["BINDING_NAME_" .. tostring(command)]
+    if type(localized) == "string" and localized ~= "" then
+        return localized
+    end
+
+    local actionSlot = string.match(
+        tostring(command),
+        "^ACTIONBUTTON(%d+)$"
     )
+    if actionSlot then
+        return "Action slot " .. actionSlot
+    end
+
+    return "Current binding"
+end
+
+local function displaySettingValue(value)
+    if tostring(value) == "1" then
+        return "On"
+    elseif tostring(value) == "0" then
+        return "Off"
+    end
+
+    return tostring(value)
+end
+
+local function displayActionName(name, kind)
+    for _, action in ipairs(
+        (AutoMod.Preset and AutoMod.Preset.actions) or {}
+    ) do
+        if action.name == name then
+            return action.label or action.name
+        end
+    end
+
+    return name or ACTION_KIND_LABELS[kind] or "Current action"
 end
 
 local function actionPreview(preset)
     local slots = {}
     for _, action in ipairs(preset.actions or {}) do
         if action.slot <= 10 then
-            slots[action.slot] = action.name
+            slots[action.slot] = action.label or action.name
         end
     end
 
@@ -54,6 +135,49 @@ local function actionPreview(preset)
     end
 
     return table.concat(first, "  ") .. "\n" .. table.concat(second, "  ")
+end
+
+function UI.DescribeChange(category, change)
+    if category == "bindings" then
+        local text = displayKey(change.key)
+            .. " → "
+            .. (change.actionName or "Action slot " .. change.slot)
+        if change.before and change.before ~= "" then
+            text = text
+                .. " (replaces "
+                .. displayBinding(change.before)
+                .. ")"
+        end
+        return text
+    elseif category == "cvars" then
+        return (CVAR_LABELS[change.name] or "Game setting")
+            .. ": "
+            .. displaySettingValue(change.after)
+    end
+
+    return change.description
+end
+
+function UI.FormatRecoveryErrors(errors)
+    local details = {}
+    for _, issue in ipairs(errors or {}) do
+        if type(issue) == "table" then
+            local category = CATEGORY_LABELS[issue.category]
+                or "Setup"
+            details[#details + 1] = category
+                .. ": "
+                .. tostring(issue.message or "Could not restore this change.")
+        else
+            details[#details + 1] = "Setup: " .. tostring(issue)
+        end
+    end
+
+    return details
+end
+
+function UI:OnExternalStateChanged()
+    self.notice = nil
+    self:Refresh()
 end
 
 function UI:Initialize(database)
@@ -185,7 +309,7 @@ function UI:Initialize(database)
     events:RegisterEvent("SPELLS_CHANGED")
     events:SetScript("OnEvent", function()
         if frame:IsShown() then
-            self:Refresh()
+            self:OnExternalStateChanged()
         end
     end)
 end
@@ -244,13 +368,12 @@ function UI:AddCategory(name, changes)
     end
 
     for _, change in ipairs(changes) do
-        local detail = "• " .. change.description
-        if name == "bindings" and change.before ~= "" then
-            detail = detail .. "  (replaces " .. change.before .. ")"
-        elseif name == "actions" and change.before.kind then
-            local previous = change.before.name
-                or change.before.kind
-                or "current action"
+        local detail = "• " .. UI.DescribeChange(name, change)
+        if name == "actions" and change.before.kind then
+            local previous = displayActionName(
+                change.before.name,
+                change.before.kind
+            )
             detail = detail .. "  (replaces " .. previous .. ")"
         end
         self:AddRow(detail, COLORS.normal, 3)
@@ -309,6 +432,13 @@ function UI:Refresh()
     else
         if self.notice then
             self:SetStatus(self.notice.text, self.notice.color)
+        elseif self.database.lastSnapshot
+            and self.database.lastSnapshot.recoveryOnly
+        then
+            self:SetStatus(
+                "Recovery is still needed. Click Undo Last Apply to retry.",
+                COLORS.red
+            )
         elseif AutoMod.API:IsInCombat() then
             self:SetStatus(
                 "Finish combat to apply. Nothing has changed yet.",
@@ -357,11 +487,32 @@ function UI:Refresh()
         end
     end
 
+    local recoveryDetails = self.notice and self.notice.details
+    if not recoveryDetails
+        and self.database.lastSnapshot
+        and self.database.lastSnapshot.recoveryOnly
+    then
+        recoveryDetails = UI.FormatRecoveryErrors(
+            self.database.recoveryErrors
+        )
+    end
+
+    if recoveryDetails and #recoveryDetails > 0 then
+        self:AddRow("Recovery needed", COLORS.red, 6, "GameFontNormal")
+        for _, detail in ipairs(recoveryDetails) do
+            self:AddRow("• " .. detail, COLORS.normal, 3)
+        end
+    end
+
     self.content:SetHeight(math.max(self.contentHeight, 1))
 
     local canApply = not AutoMod.API:IsInCombat()
         and #plan.errors == 0
         and plan.totalChanges > 0
+        and not (
+            self.database.lastSnapshot
+            and self.database.lastSnapshot.recoveryOnly
+        )
     self:SetButtonEnabled(self.applyButton, canApply)
     self:SetButtonEnabled(
         self.undoButton,
@@ -395,6 +546,12 @@ function UI:Apply()
                 .. result.error,
             color = COLORS.orange,
         }
+    elseif result.rollbackErrors and #result.rollbackErrors > 0 then
+        self.notice = {
+            text = "Some changes could not be restored. Click Undo Last Apply to retry.",
+            color = COLORS.red,
+            details = UI.FormatRecoveryErrors(result.rollbackErrors),
+        }
     else
         self.notice = {
             text = "Setup was not fully applied: " .. result.error,
@@ -414,6 +571,12 @@ function UI:Undo()
             text = result.restoredCount
                 .. " previous settings restored.",
             color = COLORS.green,
+        }
+    elseif result.restoreErrors and #result.restoreErrors > 0 then
+        self.notice = {
+            text = "Some previous settings could not be restored. Click Undo Last Apply to retry.",
+            color = COLORS.red,
+            details = UI.FormatRecoveryErrors(result.restoreErrors),
         }
     else
         self.notice = {

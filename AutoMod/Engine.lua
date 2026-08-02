@@ -62,6 +62,7 @@ end
 
 local function restoreEntries(api, entries)
     local errors = {}
+    local unresolved = {}
 
     for index = #entries, 1, -1 do
         local entry = entries[index]
@@ -72,18 +73,37 @@ local function restoreEntries(api, entries)
             entry.change
         )
         if not ok then
-            errors[#errors + 1] = err
+            errors[#errors + 1] = {
+                category = entry.category,
+                message = err,
+            }
+            unresolved[entry] = true
         end
     end
 
     if hasBindings(entries) then
         local ok, err = callMethod(api, "SaveBindings")
         if not ok then
-            errors[#errors + 1] = err
+            errors[#errors + 1] = {
+                category = "bindings",
+                message = err,
+            }
+            for _, entry in ipairs(entries) do
+                if entry.category == "bindings" then
+                    unresolved[entry] = true
+                end
+            end
         end
     end
 
-    return errors
+    local unresolvedEntries = {}
+    for _, entry in ipairs(entries) do
+        if unresolved[entry] then
+            unresolvedEntries[#unresolvedEntries + 1] = entry
+        end
+    end
+
+    return errors, unresolvedEntries
 end
 
 local function captureSnapshot(plan, api)
@@ -118,6 +138,15 @@ function Engine.Apply(presetID, plan, api, database)
         return {
             ok = false,
             error = "Cannot apply setup while in combat.",
+        }
+    end
+
+    if database.lastSnapshot
+        and database.lastSnapshot.recoveryOnly
+    then
+        return {
+            ok = false,
+            error = "Finish Undo recovery before applying another setup.",
         }
     end
 
@@ -166,10 +195,16 @@ function Engine.Apply(presetID, plan, api, database)
     end
 
     if failure then
-        local rollbackErrors = restoreEntries(api, applied)
+        local rollbackErrors, unresolved = restoreEntries(api, applied)
         database.pendingSnapshot = nil
         if #rollbackErrors > 0 then
-            database.lastSnapshot = snapshot
+            database.lastSnapshot = {
+                entries = unresolved,
+                presetID = snapshot.presetID,
+                recoveryOnly = true,
+                timestamp = snapshot.timestamp,
+            }
+            database.recoveryErrors = rollbackErrors
         end
 
         return {
@@ -182,6 +217,7 @@ function Engine.Apply(presetID, plan, api, database)
 
     database.pendingSnapshot = nil
     database.lastSnapshot = snapshot
+    database.recoveryErrors = nil
     database.lastApply = {
         presetID = presetID,
         timestamp = snapshot.timestamp,
@@ -212,8 +248,18 @@ function Engine.Undo(api, database)
         }
     end
 
-    local errors = restoreEntries(api, snapshot.entries or {})
+    local errors, unresolved = restoreEntries(
+        api,
+        snapshot.entries or {}
+    )
     if #errors > 0 then
+        database.lastSnapshot = {
+            entries = unresolved,
+            presetID = snapshot.presetID,
+            recoveryOnly = true,
+            timestamp = snapshot.timestamp,
+        }
+        database.recoveryErrors = errors
         return {
             ok = false,
             error = "Some previous settings could not be restored.",
@@ -222,6 +268,7 @@ function Engine.Undo(api, database)
     end
 
     database.lastSnapshot = nil
+    database.recoveryErrors = nil
     if database.lastAppliedPresetID == snapshot.presetID then
         database.lastAppliedPresetID = nil
         database.lastAppliedPresetVersion = nil

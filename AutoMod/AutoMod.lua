@@ -1,4 +1,4 @@
-local addonName, AutoMod = ...
+local _, AutoMod = ...
 
 local function printMessage(message)
     DEFAULT_CHAT_FRAME:AddMessage(
@@ -38,7 +38,11 @@ local function initialize()
     end
 
     local preset = AutoMod.Preset
-    local needsReview = AutoModDB.lastAppliedPresetID ~= preset.id
+    local needsReview = (
+        AutoModDB.lastSnapshot
+        and AutoModDB.lastSnapshot.recoveryOnly
+    )
+        or AutoModDB.lastAppliedPresetID ~= preset.id
         or AutoModDB.lastAppliedPresetVersion ~= preset.version
 
     if needsReview then

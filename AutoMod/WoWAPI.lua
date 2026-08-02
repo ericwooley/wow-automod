@@ -63,7 +63,12 @@ function API:GetMacro(name)
         }
     end
 
-    local macroName, icon, body, perCharacter = GetMacroInfo(index)
+    local macroName, icon, body = GetMacroInfo(index)
+    local perCharacter
+    if type(MAX_ACCOUNT_MACROS) == "number" then
+        perCharacter = index > MAX_ACCOUNT_MACROS
+    end
+
     return {
         exists = true,
         index = index,
@@ -224,9 +229,11 @@ function API:ApplyMacro(change)
     local current = self:GetMacro(change.name)
 
     if current.exists then
-        if current.perCharacter ~= nil
-            and current.perCharacter ~= desired.perCharacter
-        then
+        if current.perCharacter == nil then
+            return false, "Macro scope could not be determined safely."
+        end
+
+        if current.perCharacter ~= desired.perCharacter then
             return false, "Macro exists in a different scope."
         end
 
@@ -261,12 +268,23 @@ function API:RestoreMacro(before, change)
 
     if not before.exists then
         if current.exists then
+            if current.perCharacter == nil
+                or current.perCharacter ~= change.after.perCharacter
+            then
+                return false, "Replacement macro has a different scope."
+            end
             DeleteMacro(current.index)
         end
         return not self:GetMacro(change.name).exists
     end
 
     if current.exists then
+        if current.perCharacter == nil
+            or current.perCharacter ~= before.perCharacter
+        then
+            return false, "Macro scope changed before restore."
+        end
+
         EditMacro(
             current.index,
             before.name,
@@ -274,6 +292,10 @@ function API:RestoreMacro(before, change)
             before.body
         )
     else
+        if before.perCharacter == nil then
+            return false, "Macro scope is unavailable during restore."
+        end
+
         local created = CreateMacro(
             before.name,
             before.icon,

@@ -231,6 +231,42 @@ Test.run("rolls back the failing entry when it mutates before failing", function
     Test.falsy(database.lastSnapshot)
 end)
 
+Test.run("failed rollback retains only unresolved attempted entries", function()
+    local api = fakeAPI()
+    api.failOn = "apply:action"
+    local shouldFailMacroRestore = true
+    local restoreMacro = api.RestoreMacro
+    function api:RestoreMacro(before, change)
+        if shouldFailMacroRestore then
+            table.insert(self.calls, "restore:macro")
+            return false, "forced restore:macro failure"
+        end
+
+        return restoreMacro(self, before, change)
+    end
+    local database = {}
+
+    local result = Engine.Apply("mage-level-8-v1", plan(), api, database)
+
+    Test.falsy(result.ok)
+    Test.equal(#result.rollbackErrors, 1)
+    Test.equal(result.rollbackErrors[1].category, "macros")
+    Test.equal(#database.lastSnapshot.entries, 1)
+    Test.equal(database.lastSnapshot.entries[1].category, "macros")
+    Test.truthy(database.lastSnapshot.recoveryOnly)
+    Test.equal(database.recoveryErrors[1].category, "macros")
+
+    api.failOn = nil
+    shouldFailMacroRestore = false
+    api.cvars.alwaysShowActionBars = "player change"
+
+    local undoResult = Engine.Undo(api, database)
+
+    Test.truthy(undoResult.ok)
+    Test.equal(api.cvars.alwaysShowActionBars, "player change")
+    Test.falsy(database.recoveryErrors)
+end)
+
 Test.run("does nothing in combat", function()
     local api = fakeAPI()
     api.inCombat = true
@@ -240,6 +276,25 @@ Test.run("does nothing in combat", function()
 
     Test.falsy(result.ok)
     Test.equal(result.error, "Cannot apply setup while in combat.")
+    Test.equal(#api.calls, 0)
+end)
+
+Test.run("does not apply over an incomplete recovery snapshot", function()
+    local api = fakeAPI()
+    local database = {
+        lastSnapshot = {
+            recoveryOnly = true,
+            entries = {},
+        },
+    }
+
+    local result = Engine.Apply("mage-level-8-v1", plan(), api, database)
+
+    Test.falsy(result.ok)
+    Test.equal(
+        result.error,
+        "Finish Undo recovery before applying another setup."
+    )
     Test.equal(#api.calls, 0)
 end)
 
@@ -282,6 +337,32 @@ Test.run("undo retains the snapshot when restoration fails", function()
 
     Test.falsy(result.ok)
     Test.truthy(database.lastSnapshot)
+end)
+
+Test.run("failed undo retains only entries still needing recovery", function()
+    local api = fakeAPI()
+    local database = {}
+    Test.truthy(
+        Engine.Apply("mage-level-8-v1", plan(), api, database).ok
+    )
+    api.failOn = "restore:action"
+
+    local firstUndo = Engine.Undo(api, database)
+
+    Test.falsy(firstUndo.ok)
+    Test.equal(#database.lastSnapshot.entries, 1)
+    Test.equal(database.lastSnapshot.entries[1].category, "actions")
+    Test.truthy(database.lastSnapshot.recoveryOnly)
+    Test.equal(database.recoveryErrors[1].category, "actions")
+
+    api.failOn = nil
+    api.cvars.alwaysShowActionBars = "player change"
+
+    local secondUndo = Engine.Undo(api, database)
+
+    Test.truthy(secondUndo.ok)
+    Test.equal(api.cvars.alwaysShowActionBars, "player change")
+    Test.falsy(database.recoveryErrors)
 end)
 
 Test.finish()

@@ -175,6 +175,15 @@ function Planner.ValidatePreset(preset)
                 'Action "' .. tostring(action.name) .. '" has invalid optional.'
             )
         end
+
+        if action.label ~= nil
+            and not isNonEmptyString(action.label)
+        then
+            append(
+                errors,
+                'Action "' .. tostring(action.name) .. '" has invalid label.'
+            )
+        end
     end
 
     local bindingKeys = {}
@@ -293,7 +302,14 @@ function Planner.BuildPlan(preset, state)
             and current.perCharacter ~= nil
             and current.perCharacter ~= desired.perCharacter
 
-        if scopeMismatch then
+        if current.exists and current.perCharacter == nil then
+            append(
+                plan.errors,
+                'Macro "'
+                    .. desired.name
+                    .. '" scope could not be determined safely.'
+            )
+        elseif scopeMismatch then
             append(
                 plan.errors,
                 'Macro "'
@@ -322,9 +338,11 @@ function Planner.BuildPlan(preset, state)
     end
 
     local skippedSlots = {}
+    local actionLabels = {}
     local actions = state.actions or {}
     local spells = state.spells or {}
     for _, desired in ipairs(preset.actions or {}) do
+        actionLabels[desired.slot] = desired.label or desired.name
         local after
         if desired.kind == "spell" then
             local spellID = spells[desired.name]
@@ -374,7 +392,7 @@ function Planner.BuildPlan(preset, state)
                         before = current,
                         after = after,
                         description = "Put "
-                            .. desired.name
+                            .. (desired.label or desired.name)
                             .. " in action slot "
                             .. desired.slot,
                     })
@@ -392,6 +410,7 @@ function Planner.BuildPlan(preset, state)
                 append(plan.bindings, {
                     key = desired.key,
                     slot = desired.slot,
+                    actionName = actionLabels[desired.slot],
                     before = current,
                     after = command,
                     description = "Bind "
