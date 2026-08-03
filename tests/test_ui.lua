@@ -182,6 +182,26 @@ Test.run("describes practical setup usage notes", function()
     Test.equal(rows[2], "• Use Mouse 4 to sheep a mouseover target.")
 end)
 
+Test.run("previews all twelve main action bar slots", function()
+    local preview = namespace.UI.ActionPreview({
+        actions = {
+            {
+                slot = 3,
+                name = "Fireball",
+            },
+            {
+                slot = 11,
+                name = "FrostNova",
+                label = "Frost Nova",
+            },
+        },
+    })
+
+    Test.truthy(string.find(preview, "[3 Fireball]", 1, true))
+    Test.truthy(string.find(preview, "[11 Frost Nova]", 1, true))
+    Test.truthy(string.find(preview, "[12 —]", 1, true))
+end)
+
 Test.run("initializes the history controls with basic WoW frame APIs", function()
     local widget
     widget = function()

@@ -77,31 +77,34 @@ Commands:
 
 | Slot | Action | Binding |
 |---:|---|---|
-| 1 | Frostbolt | `1`, `Mouse 4` |
-| 2 | `FireBlast` macro | `2`, `Mouse 5` |
-| 3 | `FrostNova` macro | `3`, `R` |
+| 1 | Frostbolt | `1`, `Mouse 5` |
+| 2 | `FireBlast` macro | `2`, `Mouse 4` |
+| 3 | Fireball | `3` |
 | 4 | `Wand` macro | `4` |
-| 5 | `PolyMouse` macro | `5`, `Shift+Mouse 4` |
+| 5 | `PolyMouse` macro | `5`, `R` |
 | 6 | `Escape` macro | `6`, `Shift+Mouse 5` |
 | 7 | `SmartInt` macro | `Shift+1` |
 | 8 | Frost Armor | `Shift+2` |
 | 9 | Conjure Water | `Shift+3` |
 | 10 | Conjure Food | `Shift+4` |
+| 11 | `FrostNova` macro | `Shift+Mouse 4` |
 
 Unknown optional spells are skipped until the character learns them. Their
 bindings are skipped too.
 
 ### How to use this control iteration
 
-- Use `Mouse 4` (or `1`) for Frostbolt, your primary pull and steady attack.
-- Use `Mouse 5` (or `2`) for instant Fire Blast while moving or to finish a
+- Use `Mouse 5` (or `1`) for Frostbolt, your primary pull and steady attack.
+- Use `Mouse 4` (or `2`) for instant Fire Blast while moving or to finish a
   low-health enemy. It stops your current cast.
-- Use `Shift+Mouse 4` (or `5`) to Polymorph a hostile mouseover. Without one,
-  it Polymorphs your target; either path stops your current cast.
+- Mouse over a hostile enemy and press `R` (or `5`) to Polymorph it. Without a
+  hostile mouseover, it Polymorphs your target; either path stops your current
+  cast.
+- Use `Shift+Mouse 4` for emergency Frost Nova, then move away before attacking
+  again. It also stops your current cast.
 - Use `Shift+Mouse 5` (or `6`) for Escape Artist when rooted or slowed; it
   stops your current cast.
-- Use `R` (or `3`) for emergency Frost Nova, then move away before attacking
-  again. It also stops your current cast.
+- Press `3` for Fireball when you want the longer Fire cast.
 - Tap `4` once to start wanding; the macro avoids accidentally toggling Shoot
   off.
 - Use `Shift+1` for Arcane Intellect, `Shift+2` for Frost Armor, and

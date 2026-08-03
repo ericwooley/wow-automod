@@ -11,9 +11,9 @@ Test.run("ships a valid Gnome Mage preset", function()
     Test.equal(namespace.Preset.requirements.class, "MAGE")
     Test.equal(namespace.Preset.requirements.race, "Gnome")
     Test.truthy(namespace.Preset.autoApply)
-    Test.equal(namespace.Preset.version, 5)
+    Test.equal(namespace.Preset.version, 6)
     Test.equal(#namespace.Preset.macros, 6)
-    Test.equal(#namespace.Preset.actions, 10)
+    Test.equal(#namespace.Preset.actions, 11)
     Test.equal(#namespace.Preset.bindings, 15)
 end)
 
@@ -35,7 +35,7 @@ Test.run("includes practical notes for the current control iteration", function(
     end
 end)
 
-Test.run("uses the requested level 10 mouse control scheme", function()
+Test.run("uses the requested level 10 mouse and keyboard control scheme", function()
     local actionBySlot = {}
     for _, action in ipairs(namespace.Preset.actions) do
         actionBySlot[action.slot] = action
@@ -48,24 +48,29 @@ Test.run("uses the requested level 10 mouse control scheme", function()
 
     Test.equal(actionBySlot[1].name, "Frostbolt")
     Test.equal(actionBySlot[2].name, "FireBlast")
-    Test.equal(actionBySlot[3].name, "FrostNova")
+    Test.equal(actionBySlot[3].name, "Fireball")
     Test.equal(actionBySlot[5].name, "PolyMouse")
     Test.equal(actionBySlot[6].name, "Escape")
+    Test.equal(actionBySlot[11].name, "FrostNova")
 
-    Test.equal(slotByKey.BUTTON4, 1)
-    Test.equal(slotByKey.BUTTON5, 2)
-    Test.equal(slotByKey["SHIFT-BUTTON4"], 5)
+    Test.equal(slotByKey.BUTTON4, 2)
+    Test.equal(slotByKey.BUTTON5, 1)
+    Test.equal(slotByKey["SHIFT-BUTTON4"], 11)
     Test.equal(slotByKey["SHIFT-BUTTON5"], 6)
-    Test.equal(slotByKey.R, 3)
+    Test.equal(slotByKey.R, 5)
+    Test.equal(slotByKey["3"], 3)
 end)
 
-Test.run("documents the practical mouse and frost nova flow", function()
+Test.run("documents the practical mouse polymorph fireball and frost nova flow", function()
     local notes = table.concat(namespace.Preset.usageNotes, "\n")
 
     Test.truthy(string.find(notes, "Mouse Button 4", 1, true))
     Test.truthy(string.find(notes, "Mouse Button 5", 1, true))
     Test.truthy(string.find(notes, "Shift+Mouse Button 4", 1, true))
     Test.truthy(string.find(notes, "Shift+Mouse Button 5", 1, true))
+    Test.truthy(string.find(notes, "R", 1, true))
+    Test.truthy(string.find(notes, "Polymorph", 1, true))
+    Test.truthy(string.find(notes, "Fireball", 1, true))
     Test.truthy(string.find(notes, "Frost Nova", 1, true))
 end)
 

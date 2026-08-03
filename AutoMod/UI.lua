@@ -236,27 +236,27 @@ function UI.SnapshotPreview(snapshot)
     }
 end
 
-local function actionPreview(preset)
+function UI.ActionPreview(preset)
     local slots = {}
     for _, action in ipairs(preset.actions or {}) do
-        if action.slot <= 10 then
+        if action.slot <= 12 then
             slots[action.slot] = action.label or action.name
         end
     end
 
-    local first = {}
-    local second = {}
-    for slot = 1, 10 do
+    local lines = { {}, {}, {} }
+    for slot = 1, 12 do
         local label = slots[slot] or "—"
         local text = string.format("[%d %s]", slot, label)
-        if slot <= 5 then
-            first[#first + 1] = text
-        else
-            second[#second + 1] = text
-        end
+        local lineIndex = math.floor((slot - 1) / 4) + 1
+        lines[lineIndex][#lines[lineIndex] + 1] = text
     end
 
-    return table.concat(first, "  ") .. "\n" .. table.concat(second, "  ")
+    return table.concat(lines[1], "  ")
+        .. "\n"
+        .. table.concat(lines[2], "  ")
+        .. "\n"
+        .. table.concat(lines[3], "  ")
 end
 
 function UI.DescribeChange(category, change)
@@ -724,7 +724,7 @@ function UI:AddCategory(name, changes)
     )
 
     if name == "actions" then
-        self:AddRow(actionPreview(AutoMod.Preset), COLORS.muted, 8)
+        self:AddRow(UI.ActionPreview(AutoMod.Preset), COLORS.muted, 8)
     end
 
     for _, change in ipairs(changes) do
