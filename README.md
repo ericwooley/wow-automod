@@ -75,6 +75,11 @@ Commands:
 Unknown optional spells are skipped until the character learns them. Their
 bindings are skipped too.
 
+The Gnome Mage profile leaves action-bar visibility to WoW or the installed
+action-bar addon. Some action-bar owners immediately reject changes to
+`alwaysShowActionBars`, which would otherwise make the transactional Apply roll
+back the macro and layout changes.
+
 ## Safety behavior
 
 - The preset is fully validated before mutation begins.

@@ -8,7 +8,7 @@ AutoMod = AutoMod or {}
 AutoMod.Preset = {
     id = "gnome-mage-leveling-v1",
     title = "Gnome Mage Leveling",
-    version = 2,
+    version = 3,
     autoApply = true,
     description = "A compact Classic Era setup for safe early Mage leveling.",
     requirements = {
@@ -91,7 +91,7 @@ AutoMod.Preset = {
         { slot = 9, key = "SHIFT-3" },
         { slot = 10, key = "SHIFT-4" },
     },
-    cvars = {
-        { name = "alwaysShowActionBars", value = "1" },
-    },
+    -- Action-bar addons can own visibility at runtime, so this profile does
+    -- not force the cosmetic alwaysShowActionBars setting.
+    cvars = {},
 }
