@@ -114,7 +114,7 @@ local function initialize()
             AutoMod.UI:ShowHistory()
         elseif command == "help" then
             printMessage(
-                "New versions of the active profile apply on login or /reload. /automod opens Profiles, including Copy / Import; /automod history opens this character's Restore Points; /automod apply applies the selected profile; /automod undo restores the latest point."
+                "New versions of the active profile apply on login or /reload. /automod opens Profiles, including Profile Tools for copy, LLM prompts, and import; /automod history opens this character's Restore Points; /automod apply applies the selected profile; /automod undo restores the latest point."
             )
         else
             AutoMod.UI:Toggle()

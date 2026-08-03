@@ -495,7 +495,7 @@ function UI:Initialize(database)
     self.profileTextButton = profileTextButton
     profileTextButton:SetSize(140, 30)
     profileTextButton:SetPoint("BOTTOM", 0, 42)
-    profileTextButton:SetText("Copy / Import")
+    profileTextButton:SetText("Profile Tools")
     profileTextButton:SetScript("OnClick", function()
         self:ShowProfileText()
     end)
@@ -794,7 +794,7 @@ function UI:InitializeProfileTextFrame()
     frame:Hide()
 
     if frame.TitleText then
-        frame.TitleText:SetText("Copy / Import Profile")
+        frame.TitleText:SetText("Profile Tools")
     end
 
     local instructions = frame:CreateFontString(
@@ -808,7 +808,7 @@ function UI:InitializeProfileTextFrame()
     instructions:SetJustifyV("TOP")
     instructions:SetWordWrap(true)
     instructions:SetText(
-        "Copy: use Cmd/Ctrl+A, then Cmd/Ctrl+C. Import: replace this text, paste a profile, then click Import or Replace. Pasted text is validated as data and never executed as Lua."
+        "Show Profile displays raw import text. Create LLM Prompt lists this character and tells an LLM to interview you first. Paste its final raw profile here, then click Import or Replace."
     )
 
     local container = CreateFrame("Frame", nil, frame)
@@ -835,7 +835,10 @@ function UI:InitializeProfileTextFrame()
     input:SetHeight(390)
     input:SetAutoFocus(false)
     input:SetMultiLine(true)
-    input:SetMaxLetters(AutoMod.ProfileCodec.MAX_TEXT_LENGTH)
+    input:SetMaxLetters(math.max(
+        AutoMod.ProfileCodec.MAX_TEXT_LENGTH or 65535,
+        AutoMod.LLMPrompt.MAX_TEXT_LENGTH or 65535
+    ))
     input:SetFontObject(
         _G.GameFontHighlightSmall or GameFontHighlightSmall
     )
@@ -855,11 +858,25 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileTextExportButton = exportButton
-    exportButton:SetSize(220, 30)
+    exportButton:SetSize(174, 30)
     exportButton:SetPoint("BOTTOMLEFT", 18, 48)
-    exportButton:SetText("Show Selected Profile")
+    exportButton:SetText("Show Profile")
     exportButton:SetScript("OnClick", function()
         self:ShowProfileText()
+    end)
+
+    local promptButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.profileTextPromptButton = promptButton
+    promptButton:SetSize(174, 30)
+    promptButton:SetPoint("BOTTOM", 0, 48)
+    promptButton:SetText("Create LLM Prompt")
+    promptButton:SetScript("OnClick", function()
+        self:ShowLLMPrompt()
     end)
 
     local importButton = CreateFrame(
@@ -869,7 +886,7 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileTextImportButton = importButton
-    importButton:SetSize(220, 30)
+    importButton:SetSize(174, 30)
     importButton:SetPoint("BOTTOMRIGHT", -18, 48)
     importButton:SetText("Import or Replace")
     importButton:SetScript("OnClick", function()
@@ -1326,13 +1343,65 @@ function UI:ShowProfileText()
         return
     end
 
+    self:SetCopyableProfileText(text)
+    self:SetProfileTextStatus(
+        "Copy the selected text with Cmd/Ctrl+C. Editing this box changes nothing until Import or Replace is clicked.",
+        COLORS.normal
+    )
+end
+
+function UI:SetCopyableProfileText(text)
+    self.profileTextFrame:Show()
     self.profileTextInput:SetText(text)
     self.profileTextInput:SetHeight(UI.ProfileTextHeight(text))
     self.profileTextScroll:UpdateScrollChildRect()
     self.profileTextInput:SetFocus()
     self.profileTextInput:HighlightText()
+end
+
+function UI:ShowLLMPrompt()
+    self.profileTextFrame:Show()
+    local captured, context = pcall(
+        AutoMod.API.CaptureCharacterContext,
+        AutoMod.API
+    )
+    if not captured then
+        self:SetProfileTextStatus(
+            "Could not read this character: " .. tostring(context),
+            COLORS.red
+        )
+        return
+    end
+
+    local exported, profileText = pcall(
+        AutoMod.ProfileCodec.Export,
+        AutoMod.Preset
+    )
+    if not exported then
+        self:SetProfileTextStatus(
+            "Could not export the selected profile: "
+                .. tostring(profileText),
+            COLORS.red
+        )
+        return
+    end
+
+    local built, prompt = pcall(
+        AutoMod.LLMPrompt.Build,
+        context,
+        profileText
+    )
+    if not built then
+        self:SetProfileTextStatus(
+            "Could not build the LLM prompt: " .. tostring(prompt),
+            COLORS.red
+        )
+        return
+    end
+
+    self:SetCopyableProfileText(prompt)
     self:SetProfileTextStatus(
-        "Copy the selected text with Cmd/Ctrl+C. Editing this box changes nothing until Import or Replace is clicked.",
+        "Prompt selected. Review and copy it into your LLM; it includes this character's name and setup. AutoMod sends nothing. Paste the LLM's final raw profile over it to import.",
         COLORS.normal
     )
 end

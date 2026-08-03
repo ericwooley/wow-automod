@@ -46,11 +46,11 @@ and group recovery.
 
 ### Copying and importing profiles
 
-Click **Copy / Import** in the Profiles footer.
+Click **Profile Tools** in the Profiles footer.
 
 To copy the selected profile:
 
-1. Click **Show Selected Profile** if needed.
+1. Click **Show Profile** if needed.
 2. Use `Cmd+A`, then `Cmd+C` on macOS (`Ctrl+A`, then `Ctrl+C` elsewhere).
 3. Paste the profile text wherever you want to save or share it.
 
@@ -66,6 +66,29 @@ profile preview until Apply. Imported profiles are stored per character in
 `AutoModDB` and load again on the next login or `/reload`. When edited text
 replaces an existing profile without advancing its version, AutoMod advances
 the imported version automatically.
+
+### Creating a profile with an LLM
+
+Open **Profile Tools**, then click **Create LLM Prompt**. AutoMod fills and
+selects a prompt containing the current character's:
+
+- name, realm, level, race, class, and faction;
+- known spellbook abilities, ranks, and spell IDs;
+- skill lines and professions;
+- learned talents;
+- main action-bar contents and keys; and
+- currently selected AutoMod profile as valid import text.
+
+Review the text, copy it, and paste it into the LLM you want to use. AutoMod
+does not contact an LLM or send this information anywhere. The prompt tells the
+LLM to ask a concise batch of questions about the activity, play style, and
+controls you want before creating anything.
+
+After you answer, the LLM is instructed to return only raw
+`AUTOMOD_PROFILE_V1` text in AutoMod's exact tab-separated, percent-encoded
+format. Replace the prompt in **Profile Tools** with that final response, click
+**Import or Replace**, review the complete preview and usage notes, then click
+**Apply Profile**.
 
 The exported `AUTOMOD_PROFILE_V1` format is percent-encoded data, not Lua.
 Import accepts only its fixed record types and validates the complete profile

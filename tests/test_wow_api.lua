@@ -308,4 +308,142 @@ Test.run("applies and restores supported cvars", function()
     Test.equal(cvars.alwaysShowActionBars, "0")
 end)
 
+Test.run("captures complete character context for an LLM prompt", function()
+    BOOKTYPE_SPELL = "spell"
+    GetNumSpellTabs = function()
+        return 2
+    end
+    GetSpellTabInfo = function(index)
+        if index == 1 then
+            return "Arcane", nil, 0, 1
+        end
+        return "Frost", nil, 1, 1
+    end
+    GetSpellBookItemName = function(index)
+        if index == 1 then
+            return "Arcane Intellect", "Rank 1"
+        end
+        return "Frostbolt", "Rank 2"
+    end
+    GetSpellBookItemInfo = function(index)
+        return "SPELL", index == 1 and 1459 or 205
+    end
+
+    local skillLines = {
+        { "Professions", true, nil, nil, nil, nil, nil },
+        { "Tailoring", false, nil, 42, 0, 3, 75 },
+    }
+    GetNumSkillLines = function()
+        return #skillLines
+    end
+    GetSkillLineInfo = function(index)
+        return unpack(skillLines[index])
+    end
+
+    GetNumTalentTabs = function()
+        return 1
+    end
+    GetTalentTabInfo = function()
+        return "Frost"
+    end
+    GetNumTalents = function()
+        return 1
+    end
+    GetTalentInfo = function()
+        return "Improved Frostbolt", nil, 1, 1, 1, 5
+    end
+
+    UnitName = function()
+        return "Omamagadin"
+    end
+    GetRealmName = function()
+        return "Whitemane"
+    end
+    UnitLevel = function()
+        return 10
+    end
+    UnitClass = function()
+        return "Mage", "MAGE"
+    end
+    UnitRace = function()
+        return "Gnome", "Gnome"
+    end
+    UnitFactionGroup = function()
+        return "Alliance"
+    end
+    GetBindingKey = function(command)
+        if command == "ACTIONBUTTON1" then
+            return "1", "BUTTON5"
+        end
+    end
+
+    local context = namespace.API:CaptureCharacterContext()
+
+    Test.equal(context.name, "Omamagadin")
+    Test.equal(context.realm, "Whitemane")
+    Test.equal(context.level, 10)
+    Test.equal(context.classToken, "MAGE")
+    Test.equal(context.raceName, "Gnome")
+    Test.equal(context.faction, "Alliance")
+    Test.equal(#context.abilities, 2)
+    Test.equal(context.abilities[1].section, "Arcane")
+    Test.equal(context.abilities[1].rank, "Rank 1")
+    Test.equal(context.abilities[2].spellID, 205)
+    Test.equal(#context.skills, 1)
+    Test.equal(context.skills[1].category, "Professions")
+    Test.equal(context.skills[1].rank, 42)
+    Test.equal(context.skills[1].modifier, 3)
+    Test.equal(#context.talents, 1)
+    Test.equal(context.talents[1].name, "Improved Frostbolt")
+    Test.equal(context.talents[1].rank, 1)
+    Test.equal(#context.actions, 12)
+    Test.equal(context.actions[1].slot, 1)
+    Test.equal(context.actions[1].kind, "spell")
+    Test.equal(context.actions[1].keys[1], "1")
+    Test.equal(context.actions[1].keys[2], "BUTTON5")
+end)
+
+Test.run("captures abilities through the modern Classic spellbook API", function()
+    Enum = {
+        SpellBookSpellBank = {
+            Player = 1,
+        },
+    }
+    C_Spell.GetSpellSubtext = function(spellID)
+        return spellID == 1459 and "Rank 1" or "Rank 2"
+    end
+    C_SpellBook = {
+        GetNumSpellBookSkillLines = function()
+            return 1
+        end,
+        GetSpellBookSkillLineInfo = function()
+            return {
+                name = "Arcane",
+                itemIndexOffset = 0,
+                numSpellBookItems = 2,
+            }
+        end,
+        GetSpellBookItemName = function(index)
+            return index == 1 and "Arcane Intellect" or "Arcane Explosion"
+        end,
+        GetSpellBookItemInfo = function(index)
+            return {
+                spellID = index == 1 and 1459 or 1449,
+            }
+        end,
+    }
+
+    local abilities = namespace.API:GetSpellbookAbilities()
+
+    Test.equal(#abilities, 2)
+    Test.equal(abilities[1].section, "Arcane")
+    Test.equal(abilities[1].name, "Arcane Intellect")
+    Test.equal(abilities[1].rank, "Rank 1")
+    Test.equal(abilities[2].spellID, 1449)
+
+    C_SpellBook = nil
+    C_Spell.GetSpellSubtext = nil
+    Enum = nil
+end)
+
 Test.finish()

@@ -431,6 +431,85 @@ Test.run("opens copy text for the selected profile without changing it", functio
     Test.truthy(string.find(status.text, "Copy", 1, true))
 end)
 
+Test.run("builds a copyable LLM prompt from live character context", function()
+    local selected = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    local context = {
+        name = "Omamagadin",
+        level = 10,
+    }
+    namespace.Preset = selected
+    namespace.API = {
+        CaptureCharacterContext = function()
+            return context
+        end,
+    }
+    namespace.ProfileCodec = {
+        Export = function(profile)
+            Test.equal(profile, selected)
+            return "selected profile text"
+        end,
+    }
+    namespace.LLMPrompt = {
+        MAX_TEXT_LENGTH = 65535,
+        Build = function(actualContext, profileText)
+            Test.equal(actualContext, context)
+            Test.equal(profileText, "selected profile text")
+            return "copyable LLM prompt"
+        end,
+    }
+
+    local input = {
+        SetText = function(self, text)
+            self.text = text
+        end,
+        SetHeight = function() end,
+        SetFocus = function(self)
+            self.focused = true
+        end,
+        HighlightText = function(self)
+            self.highlighted = true
+        end,
+    }
+    local frame = {
+        Show = function(self)
+            self.shown = true
+        end,
+    }
+    local status = {
+        SetText = function(self, text)
+            self.text = text
+        end,
+        SetTextColor = function() end,
+    }
+    local controller = setmetatable({
+        profileTextInput = input,
+        profileTextFrame = frame,
+        profileTextStatus = status,
+        profileTextScroll = {
+            UpdateScrollChildRect = function() end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+
+    controller:ShowLLMPrompt()
+
+    Test.equal(input.text, "copyable LLM prompt")
+    Test.truthy(input.focused)
+    Test.truthy(input.highlighted)
+    Test.truthy(frame.shown)
+    Test.truthy(string.find(
+        status.text,
+        "AutoMod sends nothing",
+        1,
+        true
+    ))
+end)
+
 Test.run("imports a replacement as a preview and remembers the known source", function()
     local registry = namespace.Profiles.New()
     local leveling = {
@@ -799,6 +878,11 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.profileTextInput)
     Test.truthy(namespace.UI.profileTextImportButton)
     Test.equal(namespace.UI.profileTextImportButton.text, "Import or Replace")
+    Test.truthy(namespace.UI.profileTextPromptButton)
+    Test.equal(
+        namespace.UI.profileTextPromptButton.text,
+        "Create LLM Prompt"
+    )
     Test.equal(#namespace.UI.profileRows, 2)
     Test.equal(namespace.UI.selectedSnapshotID, 1)
     namespace.UI:SelectSnapshot(1)

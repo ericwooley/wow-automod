@@ -123,9 +123,8 @@ function API:GetAction(slot)
     return action
 end
 
-function API:GetKnownSpells()
-    local spells = {}
-
+function API:GetSpellbookAbilities()
+    local abilities = {}
     if C_SpellBook
         and C_SpellBook.GetNumSpellBookSkillLines
         and C_SpellBook.GetSpellBookSkillLineInfo
@@ -142,7 +141,7 @@ function API:GetKnownSpells()
                 local first = (line.itemIndexOffset or 0) + 1
                 local last = first + (line.numSpellBookItems or 0) - 1
                 for itemIndex = first, last do
-                    local name = C_SpellBook.GetSpellBookItemName(
+                    local name, rank = C_SpellBook.GetSpellBookItemName(
                         itemIndex,
                         bank
                     )
@@ -150,14 +149,31 @@ function API:GetKnownSpells()
                         itemIndex,
                         bank
                     )
+                    if type(name) == "table" then
+                        rank = name.subName or name.rank
+                        name = name.name
+                    end
+                    if (not rank or rank == "")
+                        and info
+                        and info.spellID
+                        and C_Spell
+                        and C_Spell.GetSpellSubtext
+                    then
+                        rank = C_Spell.GetSpellSubtext(info.spellID)
+                    end
                     if name and info and info.spellID then
-                        spells[name] = info.spellID
+                        abilities[#abilities + 1] = {
+                            section = line.name or "Spellbook",
+                            name = name,
+                            rank = rank,
+                            spellID = info.spellID,
+                        }
                     end
                 end
             end
         end
 
-        return spells
+        return abilities
     end
 
     if GetNumSpellTabs
@@ -166,9 +182,9 @@ function API:GetKnownSpells()
         and GetSpellBookItemInfo
     then
         for tabIndex = 1, GetNumSpellTabs() do
-            local _, _, offset, count = GetSpellTabInfo(tabIndex)
+            local section, _, offset, count = GetSpellTabInfo(tabIndex)
             for itemIndex = offset + 1, offset + count do
-                local name = GetSpellBookItemName(
+                local name, rank = GetSpellBookItemName(
                     itemIndex,
                     BOOKTYPE_SPELL
                 )
@@ -177,13 +193,165 @@ function API:GetKnownSpells()
                     BOOKTYPE_SPELL
                 )
                 if name and spellID then
-                    spells[name] = spellID
+                    abilities[#abilities + 1] = {
+                        section = section or "Spellbook",
+                        name = name,
+                        rank = rank,
+                        spellID = spellID,
+                    }
                 end
             end
         end
     end
 
+    return abilities
+end
+
+function API:GetKnownSpells()
+    local spells = {}
+    for _, ability in ipairs(self:GetSpellbookAbilities()) do
+        spells[ability.name] = ability.spellID
+    end
     return spells
+end
+
+function API:GetSkillLines()
+    local skills = {}
+    if not GetNumSkillLines or not GetSkillLineInfo then
+        return skills
+    end
+
+    local category = "General"
+    for index = 1, GetNumSkillLines() do
+        local name,
+            isHeader,
+            _,
+            rank,
+            _,
+            modifier,
+            maxRank = GetSkillLineInfo(index)
+        if name and isHeader then
+            category = name
+        elseif name then
+            skills[#skills + 1] = {
+                category = category,
+                name = name,
+                rank = rank or 0,
+                modifier = modifier or 0,
+                maxRank = maxRank or 0,
+            }
+        end
+    end
+
+    return skills
+end
+
+function API:GetLearnedTalents()
+    local talents = {}
+    if not GetNumTalentTabs
+        or not GetTalentTabInfo
+        or not GetNumTalents
+        or not GetTalentInfo
+    then
+        return talents
+    end
+
+    for tabIndex = 1, GetNumTalentTabs() do
+        local tree = GetTalentTabInfo(tabIndex)
+        for talentIndex = 1, GetNumTalents(tabIndex) do
+            local name,
+                _,
+                _,
+                _,
+                rank,
+                maxRank = GetTalentInfo(tabIndex, talentIndex)
+            if name and (rank or 0) > 0 then
+                talents[#talents + 1] = {
+                    tree = tree or "Talents",
+                    name = name,
+                    rank = rank,
+                    maxRank = maxRank or rank,
+                }
+            end
+        end
+    end
+
+    return talents
+end
+
+local function itemName(itemID)
+    if C_Item and C_Item.GetItemNameByID then
+        return C_Item.GetItemNameByID(itemID)
+    end
+    if GetItemInfo then
+        return GetItemInfo(itemID)
+    end
+end
+
+function API:GetMainActionBarContext()
+    local actions = {}
+    for slot = 1, 12 do
+        local action = self:GetAction(slot)
+        local name = action.name
+        if not name and action.kind == "item" then
+            name = itemName(action.id)
+        end
+        if not name and action.id then
+            name = tostring(action.id)
+        end
+
+        local keys = {}
+        if GetBindingKey then
+            local first, second = GetBindingKey("ACTIONBUTTON" .. slot)
+            if first then
+                keys[#keys + 1] = first
+            end
+            if second then
+                keys[#keys + 1] = second
+            end
+        end
+
+        actions[#actions + 1] = {
+            slot = slot,
+            kind = action.kind or "empty",
+            name = name or "empty",
+            id = action.id,
+            keys = keys,
+        }
+    end
+
+    return actions
+end
+
+function API:CaptureCharacterContext()
+    local name = UnitName and UnitName("player")
+    local className, classToken
+    if UnitClass then
+        className, classToken = UnitClass("player")
+    end
+    local raceName, raceToken
+    if UnitRace then
+        raceName, raceToken = UnitRace("player")
+    end
+    local faction
+    if UnitFactionGroup then
+        faction = UnitFactionGroup("player")
+    end
+
+    return {
+        name = name,
+        realm = GetRealmName and GetRealmName() or nil,
+        level = UnitLevel and UnitLevel("player") or nil,
+        className = className,
+        classToken = classToken,
+        raceName = raceName,
+        raceToken = raceToken,
+        faction = faction,
+        abilities = self:GetSpellbookAbilities(),
+        skills = self:GetSkillLines(),
+        talents = self:GetLearnedTalents(),
+        actions = self:GetMainActionBarContext(),
+    }
 end
 
 function API:CaptureState(preset)
