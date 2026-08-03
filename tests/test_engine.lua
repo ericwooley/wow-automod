@@ -1,6 +1,7 @@
 local Test = dofile("tests/testlib.lua")
 local namespace = {}
 
+assert(loadfile("AutoMod/History.lua"))("AutoMod", namespace)
 assert(loadfile("AutoMod/Engine.lua"))("AutoMod", namespace)
 
 local Engine = namespace.Engine
@@ -183,7 +184,9 @@ end
 
 Test.run("applies all categories and stores an undo snapshot", function()
     local api = fakeAPI()
-    local database = {}
+    local database = {
+        currentControlNotes = "Use the previous control setup this way.",
+    }
 
     local result = Engine.Apply(
         "mage-level-8-v1",
@@ -199,8 +202,13 @@ Test.run("applies all categories and stores an undo snapshot", function()
     Test.equal(api.actions[3].kind, "macro")
     Test.equal(api.bindings["3"], "ACTIONBUTTON3")
     Test.equal(api.cvars.alwaysShowActionBars, "1")
-    Test.truthy(database.lastSnapshot)
-    Test.equal(database.lastSnapshot.presetVersion, 2)
+    Test.equal(#database.snapshots, 1)
+    Test.equal(database.snapshots[1].presetVersion, 2)
+    Test.equal(
+        database.snapshots[1].notes,
+        "Use the previous control setup this way."
+    )
+    Test.equal(database.snapshots[1].id, result.snapshotID)
     Test.equal(database.lastApply.presetID, "mage-level-8-v1")
     Test.equal(database.lastApply.timestamp, 12345)
     Test.equal(api.calls[#api.calls], "save:bindings")
@@ -297,9 +305,9 @@ Test.run("failed rollback retains only unresolved attempted entries", function()
     Test.falsy(result.ok)
     Test.equal(#result.rollbackErrors, 1)
     Test.equal(result.rollbackErrors[1].category, "macros")
-    Test.equal(#database.lastSnapshot.entries, 1)
-    Test.equal(database.lastSnapshot.entries[1].category, "macros")
-    Test.truthy(database.lastSnapshot.recoveryOnly)
+    Test.equal(#database.recoverySnapshot.entries, 1)
+    Test.equal(database.recoverySnapshot.entries[1].category, "macros")
+    Test.truthy(database.recoverySnapshot.recoveryOnly)
     Test.equal(database.recoveryErrors[1].category, "macros")
 
     api.failOn = nil
@@ -382,12 +390,15 @@ Test.run("undo retains the snapshot when restoration fails", function()
     local result = Engine.Undo(api, database)
 
     Test.falsy(result.ok)
-    Test.truthy(database.lastSnapshot)
+    Test.truthy(database.recoverySnapshot)
 end)
 
 Test.run("failed undo retains only entries still needing recovery", function()
     local api = fakeAPI()
-    local database = {}
+    local database = {
+        lastAppliedPresetID = "mage-level-8-v1",
+        lastAppliedPresetVersion = 3,
+    }
     Test.truthy(
         Engine.Apply("mage-level-8-v1", plan(), api, database).ok
     )
@@ -396,9 +407,9 @@ Test.run("failed undo retains only entries still needing recovery", function()
     local firstUndo = Engine.Undo(api, database)
 
     Test.falsy(firstUndo.ok)
-    Test.equal(#database.lastSnapshot.entries, 1)
-    Test.equal(database.lastSnapshot.entries[1].category, "actions")
-    Test.truthy(database.lastSnapshot.recoveryOnly)
+    Test.equal(#database.recoverySnapshot.entries, 1)
+    Test.equal(database.recoverySnapshot.entries[1].category, "actions")
+    Test.truthy(database.recoverySnapshot.recoveryOnly)
     Test.equal(database.recoveryErrors[1].category, "actions")
 
     api.failOn = nil
@@ -409,6 +420,8 @@ Test.run("failed undo retains only entries still needing recovery", function()
     Test.truthy(secondUndo.ok)
     Test.equal(api.cvars.alwaysShowActionBars, "player change")
     Test.falsy(database.recoveryErrors)
+    Test.equal(database.lastAppliedPresetID, "mage-level-8-v1")
+    Test.equal(database.lastAppliedPresetVersion, 3)
 end)
 
 Test.run("save-only binding recovery does not replay restored bindings", function()
@@ -422,8 +435,8 @@ Test.run("save-only binding recovery does not replay restored bindings", functio
     local firstUndo = Engine.Undo(api, database)
 
     Test.falsy(firstUndo.ok)
-    Test.equal(#database.lastSnapshot.entries, 0)
-    Test.truthy(database.lastSnapshot.needsBindingSave)
+    Test.equal(#database.recoverySnapshot.entries, 0)
+    Test.truthy(database.recoverySnapshot.needsBindingSave)
 
     api.bindings["3"] = "PLAYER_CHANGED"
     api.failOn = nil
@@ -435,7 +448,7 @@ Test.run("save-only binding recovery does not replay restored bindings", functio
     Test.equal(api.bindings["3"], "PLAYER_CHANGED")
     Test.equal(#api.calls, 1)
     Test.equal(api.calls[1], "save:bindings")
-    Test.falsy(database.lastSnapshot)
+    Test.falsy(database.recoverySnapshot)
 end)
 
 Test.run("apply rollback retries only binding persistence", function()
@@ -451,8 +464,8 @@ Test.run("apply rollback retries only binding persistence", function()
     )
 
     Test.falsy(applyResult.ok)
-    Test.equal(#database.lastSnapshot.entries, 0)
-    Test.truthy(database.lastSnapshot.needsBindingSave)
+    Test.equal(#database.recoverySnapshot.entries, 0)
+    Test.truthy(database.recoverySnapshot.needsBindingSave)
 
     api.bindings["3"] = "PLAYER_CHANGED"
     api.failOn = nil
@@ -464,6 +477,91 @@ Test.run("apply rollback retries only binding persistence", function()
     Test.equal(api.bindings["3"], "PLAYER_CHANGED")
     Test.equal(#api.calls, 1)
     Test.equal(api.calls[1], "save:bindings")
+end)
+
+Test.run("restores a selected snapshot and saves the displaced setup", function()
+    local api = fakeAPI()
+    local database = {}
+    local applyResult = Engine.Apply(
+        "mage-level-8-v1",
+        plan(),
+        api,
+        database,
+        3,
+        "Gnome Mage Leveling"
+    )
+    Test.truthy(applyResult.ok)
+    local targetID = applyResult.snapshotID
+
+    api.macros.FireBlast.body = "player iteration"
+    api.actions[3] = { kind = "spell", id = 116 }
+    api.bindings["3"] = "PLAYER_CHANGED"
+    api.cvars.alwaysShowActionBars = "player change"
+
+    local result = Engine.RestoreSnapshot(targetID, api, database)
+
+    Test.truthy(result.ok)
+    Test.equal(api.macros.FireBlast.body, "old body")
+    Test.equal(api.actions[3].kind, "spell")
+    Test.equal(api.actions[3].id, 133)
+    Test.equal(api.bindings["3"], "ACTIONBUTTON9")
+    Test.equal(api.cvars.alwaysShowActionBars, "0")
+    Test.equal(#database.snapshots, 2)
+    Test.equal(
+        database.snapshots[1].name,
+        "Before restoring Before Gnome Mage Leveling v3"
+    )
+    Test.equal(database.snapshots[1].entries[1].before.body, "player iteration")
+    Test.equal(database.snapshots[2].id, targetID)
+    Test.equal(result.savedSnapshotID, database.snapshots[1].id)
+end)
+
+Test.run("does not mutate when the selected snapshot is missing", function()
+    local api = fakeAPI()
+    local database = {}
+
+    local result = Engine.RestoreSnapshot(999, api, database)
+
+    Test.falsy(result.ok)
+    Test.equal(result.error, "That snapshot is no longer available.")
+    Test.equal(#api.calls, 0)
+end)
+
+Test.run("rolls back a failed selected restore transaction", function()
+    local api = fakeAPI()
+    local database = {}
+    local applyResult = Engine.Apply(
+        "mage-level-8-v1",
+        plan(),
+        api,
+        database,
+        3,
+        "Gnome Mage Leveling"
+    )
+    Test.truthy(applyResult.ok)
+
+    local failedOnce = false
+    local restoreAction = api.RestoreAction
+    function api:RestoreAction(before, change)
+        if not failedOnce then
+            failedOnce = true
+            return false, "forced selected restore failure"
+        end
+        return restoreAction(self, before, change)
+    end
+
+    local result = Engine.RestoreSnapshot(
+        applyResult.snapshotID,
+        api,
+        database
+    )
+
+    Test.falsy(result.ok)
+    Test.truthy(result.rolledBack)
+    Test.equal(api.macros.FireBlast.body, "new body")
+    Test.equal(api.actions[3].kind, "macro")
+    Test.equal(#database.snapshots, 1)
+    Test.falsy(database.recoverySnapshot)
 end)
 
 Test.finish()

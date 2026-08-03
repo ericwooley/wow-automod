@@ -17,9 +17,18 @@ local function validationFailure(message)
     }
 end
 
+local function joinedUsageNotes(profile)
+    local notes = {}
+    for _, note in ipairs(profile.usageNotes or {}) do
+        notes[#notes + 1] = tostring(note)
+    end
+    return table.concat(notes, "\n")
+end
+
 function Reconciler.MarkAppliedRevision(profile, database)
     database.lastAppliedPresetID = profile.id
     database.lastAppliedPresetVersion = profile.version
+    database.currentControlNotes = joinedUsageNotes(profile)
     database.autoApplySuppressedPresetID = nil
     database.autoApplySuppressedPresetVersion = nil
 end
@@ -82,9 +91,7 @@ function Reconciler.Reconcile(profile, database, dependencies)
         }
     end
 
-    if database.lastSnapshot
-        and database.lastSnapshot.recoveryOnly
-    then
+    if database.recoverySnapshot then
         return {
             status = "recovery",
             error = "Finish Undo recovery before applying this profile.",
@@ -168,7 +175,8 @@ function Reconciler.Reconcile(profile, database, dependencies)
         plan,
         api,
         database,
-        profile.version
+        profile.version,
+        profile.title
     )
     if not applied then
         return {

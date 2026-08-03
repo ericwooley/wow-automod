@@ -8,9 +8,17 @@ AutoMod = AutoMod or {}
 AutoMod.Preset = {
     id = "gnome-mage-leveling-v1",
     title = "Gnome Mage Leveling",
-    version = 3,
+    version = 4,
     autoApply = true,
     description = "A compact Classic Era setup for safe early Mage leveling.",
+    usageNotes = {
+        "Use 1 (Frostbolt) for most pulls and steady damage. Use 2 (Fireball) when you want a fire opener.",
+        "Use 3 (Fire Blast) while moving or to finish a low-health enemy. It stops your current cast first.",
+        "Tap 4 (Wand) once to start wanding without accidentally toggling Shoot off.",
+        "Use Mouse Button 4 to Polymorph a hostile mouseover; without one, it Polymorphs your target. It stops your current cast.",
+        "Use R for Escape Artist when rooted or slowed. It also stops your current cast so it fires immediately.",
+        "Use Shift+1 for Arcane Intellect, Shift+2 for Frost Armor, and Shift+3/Shift+4 to make water and food.",
+    },
     requirements = {
         class = "MAGE",
         race = "Gnome",

@@ -9,7 +9,8 @@ The current preset is for a Gnome Mage. It can:
 - place known spells and managed macros on action-bar slots;
 - set action-slot keybindings that work with the default bar and Bartender4;
 - apply a small allowlist of supported settings; and
-- restore the affected state with **Undo Last Apply**.
+- keep named snapshot history with editable notes; and
+- restore any saved AutoMod-managed setup.
 
 AutoMod never executes combat abilities or plays the game. It refuses to apply
 or undo changes during combat.
@@ -36,24 +37,38 @@ makes a newly edited profile eligible again.
 
 The addon snapshots every affected macro, action slot, binding, and setting
 before it changes anything. If applying one change fails, it attempts to roll
-back changes already made. A successful apply leaves **Undo Last Apply**
-available.
+back changes already made. A successful Apply adds a named entry to History.
+Restoring an older entry first snapshots the setup being replaced, so that
+restore can also be undone.
+
+AutoMod keeps the ten newest ordinary snapshots. History, names, and notes live
+in `AutoModDB`, which the TOC declares with `SavedVariablesPerCharacter`, so
+each character has a separate list. A snapshot can contain changes to the
+character's active WoW keybinding set or to account-shared settings; restoring
+that snapshot changes those included values even though the history record
+itself belongs to one character.
+
+Each snapshot can be selected, renamed, annotated, restored, or deleted from
+the **History** view. Recovery-only state is kept separately, cannot be
+deleted, and must be completed before another restore.
 
 If only part of a restore succeeds, AutoMod keeps only the entries that still
 need recovery, identifies their categories, and directs you to retry
-**Undo Last Apply**. A new Apply is blocked until that recovery finishes.
+**Undo Latest**. A new Apply or Restore is blocked until that recovery
+finishes.
 
 Automatic application waits for combat to end. Validation or apply failures
 open the review panel and leave the manual **Apply Setup** and
-**Undo Last Apply** controls available. After a successful Undo, automatic
+**Undo Latest** controls available. After a successful restore, automatic
 application of that same profile version stays suppressed; a newer version or
 a manual Apply clears the suppression.
 
 Commands:
 
 - `/automod` opens or closes the review panel.
+- `/automod history` opens this character's snapshot history.
 - `/automod apply` opens the panel and manually reapplies the profile.
-- `/automod undo` restores the state from the last successful apply.
+- `/automod undo` restores the newest snapshot or finishes recovery.
 - `/automod status` opens the current review.
 - `/automod help` prints command help.
 
@@ -75,6 +90,25 @@ Commands:
 Unknown optional spells are skipped until the character learns them. Their
 bindings are skipped too.
 
+### How to use this control iteration
+
+- Use `1` (Frostbolt) for most pulls and steady damage. Use `2` (Fireball) when
+  you want a fire opener.
+- Use `3` (Fire Blast) while moving or to finish a low-health enemy. Its macro
+  stops the current cast first.
+- Tap `4` once to start wanding; the macro avoids accidentally toggling Shoot
+  off.
+- Use `Mouse 4` to Polymorph a hostile mouseover. Without one, it Polymorphs
+  your target. The macro stops the current cast first.
+- Use `R` for Escape Artist when rooted or slowed. It stops the current cast so
+  the escape fires immediately.
+- Use `Shift+1` for Arcane Intellect, `Shift+2` for Frost Armor, and
+  `Shift+3`/`Shift+4` to make water and food.
+
+These notes are stored in `Preset.lua` beside the controls and appear in the
+Setup view. When AutoMod saves a control iteration, its notes are retained with
+the snapshot and can be edited in History.
+
 The Gnome Mage profile leaves action-bar visibility to WoW or the installed
 action-bar addon. Some action-bar owners immediately reject changes to
 `alwaysShowActionBars`, which would otherwise make the transactional Apply roll
@@ -93,9 +127,9 @@ back the macro and layout changes.
 - Replacing an existing addon installation moves it to a timestamped backup
   outside the `AddOns` directory.
 
-WoW writes SavedVariables during a normal logout or `/reload`. Undo is
-available immediately in the current session; log out normally if you want the
-snapshot persisted for a later session.
+WoW writes SavedVariables during a normal logout or `/reload`. History is
+available immediately in the current session; log out normally if you want new
+snapshots, names, and notes persisted for a later session.
 
 ## Development
 
@@ -108,7 +142,8 @@ Run:
 Tests use LuaJIT and cover profile validation, pure change planning, automatic
 revision reconciliation, startup combat deferral, side-effect sequencing,
 rollback and narrowed recovery, combat refusal, macro scope, WoW adapter
-boundaries, player-facing UI descriptions, and Undo.
+boundaries, per-character history migration and limits, named notes, selected
+transactional restores, player-facing UI descriptions, and Undo.
 
 Install only while WoW is closed:
 

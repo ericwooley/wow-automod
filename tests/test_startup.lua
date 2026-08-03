@@ -9,8 +9,18 @@ local namespace = {
     Engine = {},
 }
 
+local historyInitialized = 0
+namespace.History = {
+    Initialize = function(database)
+        historyInitialized = historyInitialized + 1
+        database.schemaVersion = 2
+        database.snapshots = database.snapshots or {}
+    end,
+}
+
 local initializedDatabase
 local shown = 0
+local historyShown = 0
 namespace.UI = {
     Initialize = function(_, database)
         initializedDatabase = database
@@ -19,6 +29,9 @@ namespace.UI = {
         shown = shown + 1
     end,
     Toggle = function() end,
+    ShowHistory = function()
+        historyShown = historyShown + 1
+    end,
     Apply = function() end,
     Undo = function() end,
 }
@@ -86,6 +99,8 @@ Test.run("retries a combat-deferred startup profile after combat", function()
     eventHandler(nil, "PLAYER_LOGIN")
 
     Test.truthy(initializedDatabase)
+    Test.equal(historyInitialized, 1)
+    Test.equal(initializedDatabase.schemaVersion, 2)
     Test.equal(#timers, 1)
     Test.equal(timers[1].delay, 1)
 
@@ -111,6 +126,12 @@ end)
 Test.run("registers login and out-of-combat events", function()
     Test.contains(registered, "PLAYER_LOGIN")
     Test.contains(registered, "PLAYER_REGEN_ENABLED")
+end)
+
+Test.run("opens per-character snapshot history from the slash command", function()
+    SlashCmdList.AUTOMOD("history")
+
+    Test.equal(historyShown, 1)
 end)
 
 Test.finish()

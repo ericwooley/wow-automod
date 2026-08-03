@@ -66,9 +66,10 @@ end
 
 local function initialize()
     AutoModDB = AutoModDB or {
-        schemaVersion = 1,
+        schemaVersion = 2,
     }
 
+    AutoMod.History.Initialize(AutoModDB)
     AutoMod.Database = AutoModDB
     AutoMod.UI:Initialize(AutoModDB)
 
@@ -86,9 +87,11 @@ local function initialize()
             AutoMod.UI:Undo()
         elseif command == "status" then
             AutoMod.UI:Show()
+        elseif command == "history" then
+            AutoMod.UI:ShowHistory()
         elseif command == "help" then
             printMessage(
-                "New profile versions apply on login or /reload. /automod opens setup; /automod apply reapplies it; /automod undo restores the last setup."
+                "New profile versions apply on login or /reload. /automod opens setup; /automod history opens this character's snapshots; /automod apply reapplies the profile; /automod undo restores the latest snapshot."
             )
         else
             AutoMod.UI:Toggle()

@@ -2,6 +2,7 @@ local Test = dofile("tests/testlib.lua")
 local namespace = {}
 
 assert(loadfile("AutoMod/Reconciler.lua"))("AutoMod", namespace)
+assert(loadfile("AutoMod/History.lua"))("AutoMod", namespace)
 assert(loadfile("AutoMod/Engine.lua"))("AutoMod", namespace)
 
 local Reconciler = namespace.Reconciler
@@ -13,6 +14,10 @@ local function profile()
         title = "Mage Leveling",
         version = 2,
         autoApply = true,
+        usageNotes = {
+            "Use 1 for Frostbolt.",
+            "Use Mouse 4 for Polymorph.",
+        },
     }
 end
 
@@ -74,6 +79,10 @@ Test.run("applies a new profile revision and records it", function()
     Test.equal(result.appliedCount, 2)
     Test.equal(database.lastAppliedPresetID, "mage-leveling")
     Test.equal(database.lastAppliedPresetVersion, 2)
+    Test.equal(
+        database.currentControlNotes,
+        "Use 1 for Frostbolt.\nUse Mouse 4 for Polymorph."
+    )
     Test.falsy(database.autoApplySuppressedPresetID)
     Test.equal(deps.calls[#deps.calls], "apply")
 end)
@@ -231,7 +240,7 @@ end)
 Test.run("blocks automatic changes while recovery is incomplete", function()
     local deps = dependencies()
     local database = {
-        lastSnapshot = {
+        recoverySnapshot = {
             recoveryOnly = true,
         },
     }

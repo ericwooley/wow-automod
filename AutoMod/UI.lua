@@ -4,6 +4,8 @@ AutoMod = AutoMod or {}
 
 local UI = {
     rows = {},
+    historyRows = {},
+    mode = "setup",
 }
 AutoMod.UI = UI
 
@@ -65,6 +67,47 @@ local ACTION_KIND_LABELS = {
     macro = "Macro",
     spell = "Spell",
 }
+
+function UI.HistoryScopeText(characterName)
+    return "Saved for "
+        .. tostring(characterName or "this character")
+        .. ". Restoring can also change account-shared keybindings or settings included in a snapshot."
+end
+
+function UI.SnapshotMetadata(snapshot, timestampFormatter)
+    local formatted
+    if timestampFormatter then
+        formatted = timestampFormatter(snapshot.timestamp)
+    elseif type(date) == "function" and snapshot.timestamp then
+        formatted = date("%b %d, %I:%M %p", snapshot.timestamp)
+    else
+        formatted = tostring(snapshot.timestamp or "Unknown time")
+    end
+
+    local changeCount = #(snapshot.entries or {})
+        + (snapshot.needsBindingSave and 1 or 0)
+    return formatted
+        .. " · "
+        .. changeCount
+        .. (changeCount == 1 and " change" or " changes")
+end
+
+function UI.UsageNoteRows(notes)
+    local rows = {}
+    for _, note in ipairs(notes or {}) do
+        rows[#rows + 1] = "• " .. note
+    end
+    return rows
+end
+
+function UI.TruncateSnapshotName(name)
+    name = tostring(name or "Unnamed snapshot")
+    if #name <= 48 then
+        return name
+    end
+
+    return string.sub(name, 1, 45) .. "..."
+end
 
 local function displayKey(key)
     if KEY_LABELS[key] then
@@ -198,6 +241,7 @@ end
 
 function UI:Initialize(database)
     self.database = database
+    AutoMod.History.Initialize(database)
 
     local frame = CreateFrame(
         "Frame",
@@ -206,7 +250,7 @@ function UI:Initialize(database)
         "BasicFrameTemplateWithInset"
     )
     self.frame = frame
-    frame:SetSize(480, 560)
+    frame:SetSize(500, 620)
     frame:SetPoint("CENTER")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
@@ -252,6 +296,33 @@ function UI:Initialize(database)
     status:SetJustifyH("LEFT")
     status:SetWordWrap(true)
 
+    local setupTab = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.setupTab = setupTab
+    setupTab:SetSize(110, 22)
+    setupTab:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -8)
+    setupTab:SetText("Setup")
+    setupTab:SetScript("OnClick", function()
+        self:SetMode("setup")
+    end)
+
+    local historyTab = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.historyTab = historyTab
+    historyTab:SetSize(130, 22)
+    historyTab:SetPoint("LEFT", setupTab, "RIGHT", 6, 0)
+    historyTab:SetScript("OnClick", function()
+        self:SetMode("history")
+    end)
+
     local scroll = CreateFrame(
         "ScrollFrame",
         "AutoModScrollFrame",
@@ -259,15 +330,16 @@ function UI:Initialize(database)
         "UIPanelScrollFrameTemplate"
     )
     self.scroll = scroll
-    scroll:SetPoint("TOPLEFT", status, "BOTTOMLEFT", -2, -10)
+    scroll:SetPoint("TOPLEFT", setupTab, "BOTTOMLEFT", -2, -8)
     scroll:SetPoint("BOTTOMRIGHT", -34, 92)
 
     local content = CreateFrame("Frame", nil, scroll)
     self.content = content
-    content:SetSize(418, 1)
+    content:SetSize(438, 1)
     scroll:SetScrollChild(content)
 
     local footerLine = frame:CreateTexture(nil, "ARTWORK")
+    self.footerLine = footerLine
     footerLine:SetColorTexture(0.34, 0.28, 0.16, 0.75)
     footerLine:SetPoint("BOTTOMLEFT", 14, 82)
     footerLine:SetPoint("BOTTOMRIGHT", -14, 82)
@@ -284,7 +356,7 @@ function UI:Initialize(database)
     applyButton:SetPoint("BOTTOMRIGHT", -18, 42)
     applyButton:SetText("Apply Setup")
     applyButton:SetScript("OnClick", function()
-        self:Apply()
+        self:PrimaryAction()
     end)
 
     local undoButton = CreateFrame(
@@ -298,8 +370,75 @@ function UI:Initialize(database)
     undoButton:SetPoint("BOTTOMLEFT", 18, 42)
     undoButton:SetText("Undo Last Apply")
     undoButton:SetScript("OnClick", function()
-        self:Undo()
+        self:SecondaryAction()
     end)
+
+    local detailButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.detailButton = detailButton
+    detailButton:SetSize(140, 28)
+    detailButton:SetPoint("BOTTOM", 0, 40)
+    detailButton:SetText("Save Details")
+    detailButton:SetScript("OnClick", function()
+        self:SaveSnapshotDetails()
+    end)
+    detailButton:Hide()
+
+    local nameLabel = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontNormalSmall"
+    )
+    self.nameLabel = nameLabel
+    nameLabel:SetPoint("BOTTOMLEFT", 20, 174)
+    nameLabel:SetText("Selected snapshot name")
+    nameLabel:Hide()
+
+    local nameInput = CreateFrame(
+        "EditBox",
+        nil,
+        frame,
+        "InputBoxTemplate"
+    )
+    self.nameInput = nameInput
+    nameInput:SetPoint("BOTTOMLEFT", 24, 148)
+    nameInput:SetPoint("BOTTOMRIGHT", -24, 148)
+    nameInput:SetHeight(24)
+    nameInput:SetAutoFocus(false)
+    nameInput:SetMaxLetters(AutoMod.History.MAX_NAME_LENGTH)
+    nameInput:Hide()
+
+    local notesLabel = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontNormalSmall"
+    )
+    self.notesLabel = notesLabel
+    notesLabel:SetPoint("BOTTOMLEFT", 20, 130)
+    notesLabel:SetText("Notes for this control iteration")
+    notesLabel:Hide()
+
+    local notesInput = CreateFrame(
+        "EditBox",
+        nil,
+        frame,
+        "InputBoxTemplate"
+    )
+    self.notesInput = notesInput
+    notesInput:SetPoint("BOTTOMLEFT", 24, 78)
+    notesInput:SetPoint("BOTTOMRIGHT", -24, 78)
+    notesInput:SetHeight(48)
+    notesInput:SetAutoFocus(false)
+    notesInput:SetMultiLine(true)
+    notesInput:SetMaxLetters(AutoMod.History.MAX_NOTES_LENGTH)
+    notesInput:SetFontObject(
+        _G.GameFontHighlightSmall or GameFontHighlightSmall
+    )
+    notesInput:Hide()
 
     local hint = frame:CreateFontString(
         nil,
@@ -310,6 +449,33 @@ function UI:Initialize(database)
     hint:SetPoint("BOTTOMLEFT", 18, 18)
     hint:SetPoint("BOTTOMRIGHT", -18, 18)
     hint:SetText("Changes apply only out of combat. Type /automod anytime.")
+
+    if StaticPopupDialogs then
+        StaticPopupDialogs.AUTOMOD_RESTORE_SNAPSHOT = {
+            text = "Restore \"%s\"?\n\nAutoMod will save your current setup first.",
+            button1 = "Restore",
+            button2 = "Cancel",
+            OnAccept = function()
+                AutoMod.UI:RestoreSelected()
+            end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+            preferredIndex = 3,
+        }
+        StaticPopupDialogs.AUTOMOD_DELETE_SNAPSHOT = {
+            text = "Delete \"%s\"?\n\nThis removes the saved snapshot permanently.",
+            button1 = "Delete",
+            button2 = "Cancel",
+            OnAccept = function()
+                AutoMod.UI:DeleteSelected()
+            end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+            preferredIndex = 3,
+        }
+    end
 
     if UISpecialFrames then
         table.insert(UISpecialFrames, "AutoModFrame")
@@ -339,12 +505,95 @@ function UI:AcquireRow()
         row:SetJustifyH("LEFT")
         row:SetJustifyV("TOP")
         row:SetWordWrap(true)
-        row:SetWidth(410)
+        row:SetWidth(430)
         self.rows[index] = row
     end
 
     row:Show()
     return row
+end
+
+function UI:AcquireHistoryRow(index)
+    local row = self.historyRows[index]
+    if not row then
+        row = CreateFrame("Button", nil, self.content)
+        row:SetSize(430, 44)
+
+        local background = row:CreateTexture(nil, "BACKGROUND")
+        row.background = background
+        background:SetAllPoints()
+        background:SetColorTexture(0.08, 0.06, 0.03, 0.65)
+
+        local highlight = row:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints()
+        highlight:SetColorTexture(0.35, 0.28, 0.12, 0.35)
+        row:SetHighlightTexture(highlight)
+
+        local name = row:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontHighlightSmall"
+        )
+        row.name = name
+        name:SetPoint("TOPLEFT", 10, -7)
+        name:SetPoint("TOPRIGHT", -10, -7)
+        name:SetJustifyH("LEFT")
+
+        local metadata = row:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontDisableSmall"
+        )
+        row.metadata = metadata
+        metadata:SetPoint("BOTTOMLEFT", 10, 6)
+        metadata:SetPoint("BOTTOMRIGHT", -10, 6)
+        metadata:SetJustifyH("LEFT")
+
+        row:SetScript("OnClick", function(clicked)
+            self:SelectSnapshot(clicked.snapshotID)
+        end)
+        self.historyRows[index] = row
+    end
+
+    row:Show()
+    return row
+end
+
+function UI:AddHistoryRow(snapshot, index)
+    local row = self:AcquireHistoryRow(index)
+    row.snapshotID = snapshot.id
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", 2, -self.contentHeight)
+
+    local selected = snapshot.id == self.selectedSnapshotID
+    row.name:SetText(
+        (selected and "▶ " or "   ")
+            .. UI.TruncateSnapshotName(snapshot.name)
+    )
+    if selected then
+        row.name:SetTextColor(
+            COLORS.gold[1],
+            COLORS.gold[2],
+            COLORS.gold[3]
+        )
+        row.background:SetColorTexture(0.20, 0.15, 0.06, 0.9)
+    else
+        row.name:SetTextColor(
+            COLORS.normal[1],
+            COLORS.normal[2],
+            COLORS.normal[3]
+        )
+        row.background:SetColorTexture(0.08, 0.06, 0.03, 0.65)
+    end
+    row.metadata:SetText(UI.SnapshotMetadata(snapshot))
+
+    self.contentHeight = self.contentHeight + 48
+end
+
+function UI:HideHistoryRows()
+    for _, row in ipairs(self.historyRows) do
+        row:Hide()
+    end
 end
 
 function UI:AddRow(text, color, spacing, fontObject)
@@ -406,7 +655,231 @@ function UI:SetButtonEnabled(button, enabled)
     end
 end
 
+function UI:SetMode(mode)
+    if mode ~= "history" then
+        mode = "setup"
+    end
+
+    self.mode = mode
+    self.notice = nil
+    self:Refresh()
+end
+
+function UI:SelectSnapshot(snapshotID)
+    self.selectedSnapshotID = snapshotID
+    self.notice = nil
+    self:Refresh()
+end
+
+function UI:ConfigureSetupFooter()
+    self.scroll:ClearAllPoints()
+    self.scroll:SetPoint("TOPLEFT", self.setupTab, "BOTTOMLEFT", -2, -8)
+    self.scroll:SetPoint("BOTTOMRIGHT", -34, 92)
+
+    self.footerLine:ClearAllPoints()
+    self.footerLine:SetPoint("BOTTOMLEFT", 14, 82)
+    self.footerLine:SetPoint("BOTTOMRIGHT", -14, 82)
+
+    self.undoButton:ClearAllPoints()
+    self.undoButton:SetSize(220, 30)
+    self.undoButton:SetPoint("BOTTOMLEFT", 18, 42)
+    self.undoButton:SetText("Undo Latest")
+
+    self.applyButton:ClearAllPoints()
+    self.applyButton:SetSize(220, 30)
+    self.applyButton:SetPoint("BOTTOMRIGHT", -18, 42)
+    self.applyButton:SetText("Apply Setup")
+
+    self.detailButton:Hide()
+    self.nameLabel:Hide()
+    self.nameInput:Hide()
+    self.notesLabel:Hide()
+    self.notesInput:Hide()
+    self.hint:SetText(
+        "Changes apply only out of combat. Type /automod anytime."
+    )
+end
+
+function UI:ConfigureHistoryFooter(selected, recovery)
+    self.scroll:ClearAllPoints()
+    self.scroll:SetPoint("TOPLEFT", self.setupTab, "BOTTOMLEFT", -2, -8)
+    self.scroll:SetPoint("BOTTOMRIGHT", -34, 204)
+
+    self.footerLine:ClearAllPoints()
+    self.footerLine:SetPoint("BOTTOMLEFT", 14, 194)
+    self.footerLine:SetPoint("BOTTOMRIGHT", -14, 194)
+
+    self.undoButton:ClearAllPoints()
+    self.undoButton:SetSize(140, 28)
+    self.undoButton:SetPoint("BOTTOMLEFT", 18, 40)
+    self.undoButton:SetText(recovery and "Finish Recovery" or "Delete")
+
+    self.detailButton:ClearAllPoints()
+    self.detailButton:SetSize(140, 28)
+    self.detailButton:SetPoint("BOTTOM", 0, 40)
+    self.detailButton:SetText("Save Details")
+    self.detailButton:Show()
+
+    self.applyButton:ClearAllPoints()
+    self.applyButton:SetSize(140, 28)
+    self.applyButton:SetPoint("BOTTOMRIGHT", -18, 40)
+    self.applyButton:SetText("Restore")
+
+    local showEditor = selected ~= nil
+    if showEditor then
+        self.nameLabel:Show()
+        self.nameInput:Show()
+        self.notesLabel:Show()
+        self.notesInput:Show()
+        if not self.nameInput:HasFocus() then
+            self.nameInput:SetText(selected.name or "")
+        end
+        if not self.notesInput:HasFocus() then
+            self.notesInput:SetText(selected.notes or "")
+        end
+    else
+        self.nameLabel:Hide()
+        self.nameInput:Hide()
+        self.notesLabel:Hide()
+        self.notesInput:Hide()
+    end
+
+    self.hint:SetText(
+        "Snapshot history is per character. Restore and recovery wait for combat to end."
+    )
+
+    local outOfCombat = not AutoMod.API:IsInCombat()
+    self:SetButtonEnabled(
+        self.undoButton,
+        (recovery ~= nil and outOfCombat)
+            or (recovery == nil and selected ~= nil)
+    )
+    self:SetButtonEnabled(
+        self.detailButton,
+        selected ~= nil and recovery == nil
+    )
+    self:SetButtonEnabled(
+        self.applyButton,
+        outOfCombat and selected ~= nil and recovery == nil
+    )
+    if showEditor and recovery == nil then
+        self.nameInput:Enable()
+        self.notesInput:Enable()
+    else
+        self.nameInput:Disable()
+        self.notesInput:Disable()
+    end
+end
+
+local function characterName()
+    if type(UnitName) == "function" then
+        local name = UnitName("player")
+        if name and name ~= "" then
+            return name
+        end
+    end
+
+    return "this character"
+end
+
+function UI:RefreshHistory(preset, plan)
+    local snapshots = self.database.snapshots or {}
+    local recovery = AutoMod.History.GetRecovery(self.database)
+
+    self.subtitle:SetText(
+        preset.title
+            .. "  •  "
+            .. characterName()
+            .. "  •  "
+            .. #snapshots
+            .. " saved"
+    )
+
+    if self.notice then
+        self:SetStatus(self.notice.text, self.notice.color)
+    elseif recovery then
+        self:SetStatus(
+            "Recovery is needed before another snapshot can be restored.",
+            COLORS.red
+        )
+    elseif AutoMod.API:IsInCombat() then
+        self:SetStatus(
+            "You can browse and edit notes now; restore waits until combat ends.",
+            COLORS.orange
+        )
+    elseif #snapshots == 0 then
+        self:SetStatus(
+            "Apply a setup to create this character's first snapshot.",
+            COLORS.muted
+        )
+    else
+        self:SetStatus(
+            "Select a snapshot to rename it, edit its notes, or restore it.",
+            COLORS.normal
+        )
+    end
+
+    self:AddRow(
+        "Snapshot History · " .. #snapshots,
+        COLORS.gold,
+        5,
+        "GameFontNormal"
+    )
+    self:AddRow(
+        UI.HistoryScopeText(characterName()),
+        COLORS.muted,
+        8
+    )
+
+    if recovery then
+        self:AddRow(
+            "Recovery needed",
+            COLORS.red,
+            4,
+            "GameFontNormal"
+        )
+        self:AddRow(
+            "• Finish restoring the interrupted setup before using history.",
+            COLORS.normal,
+            3
+        )
+        for _, detail in ipairs(
+            UI.FormatRecoveryErrors(self.database.recoveryErrors)
+        ) do
+            self:AddRow("• " .. detail, COLORS.normal, 3)
+        end
+        self.contentHeight = self.contentHeight + 6
+    end
+
+    if #snapshots == 0 then
+        self.selectedSnapshotID = nil
+        self:AddRow(
+            "No snapshots yet. AutoMod saves one before each successful Apply or Restore.",
+            COLORS.muted,
+            4
+        )
+    else
+        if not AutoMod.History.Get(
+            self.database,
+            self.selectedSnapshotID
+        ) then
+            self.selectedSnapshotID = snapshots[1].id
+        end
+        for index, snapshot in ipairs(snapshots) do
+            self:AddHistoryRow(snapshot, index)
+        end
+    end
+
+    local selected = AutoMod.History.Get(
+        self.database,
+        self.selectedSnapshotID
+    )
+    self.content:SetHeight(math.max(self.contentHeight, 1))
+    self:ConfigureHistoryFooter(selected, recovery)
+end
+
 function UI:Refresh()
+    AutoMod.History.Initialize(self.database)
     local preset = AutoMod.Preset
     local state = AutoMod.API:CaptureState(preset)
     local plan = AutoMod.Planner.BuildPlan(preset, state)
@@ -426,6 +899,17 @@ function UI:Refresh()
     for _, row in ipairs(self.rows) do
         row:Hide()
     end
+    self:HideHistoryRows()
+
+    local snapshotCount = #(self.database.snapshots or {})
+    self.setupTab:SetText("Setup")
+    self.historyTab:SetText("History · " .. snapshotCount)
+    if self.mode == "history" then
+        self:RefreshHistory(preset, plan)
+        return
+    end
+
+    self:ConfigureSetupFooter()
 
     if #plan.errors > 0 then
         if self.notice then
@@ -443,11 +927,9 @@ function UI:Refresh()
     else
         if self.notice then
             self:SetStatus(self.notice.text, self.notice.color)
-        elseif self.database.lastSnapshot
-            and self.database.lastSnapshot.recoveryOnly
-        then
+        elseif AutoMod.History.GetRecovery(self.database) then
             self:SetStatus(
-                "Recovery is still needed. Click Undo Last Apply to retry.",
+                "Recovery is still needed. Click Undo Latest to retry.",
                 COLORS.red
             )
         elseif AutoMod.API:IsInCombat() then
@@ -460,7 +942,7 @@ function UI:Refresh()
         else
             self:SetStatus(
                 plan.totalChanges
-                    .. " changes are ready. Your current setup will be saved for Undo.",
+                    .. " changes are ready. Your current setup will be saved in History.",
                 COLORS.normal
             )
         end
@@ -496,12 +978,24 @@ function UI:Refresh()
                 "GameFontNormal"
             )
         end
+
+        local usageRows = UI.UsageNoteRows(preset.usageNotes)
+        if #usageRows > 0 then
+            self:AddRow(
+                "How to use this setup",
+                COLORS.gold,
+                6,
+                "GameFontNormal"
+            )
+            for _, note in ipairs(usageRows) do
+                self:AddRow(note, COLORS.normal, 4)
+            end
+        end
     end
 
     local recoveryDetails = self.notice and self.notice.details
     if not recoveryDetails
-        and self.database.lastSnapshot
-        and self.database.lastSnapshot.recoveryOnly
+        and AutoMod.History.GetRecovery(self.database)
     then
         recoveryDetails = UI.FormatRecoveryErrors(
             self.database.recoveryErrors
@@ -520,16 +1014,36 @@ function UI:Refresh()
     local canApply = not AutoMod.API:IsInCombat()
         and #plan.errors == 0
         and plan.totalChanges > 0
-        and not (
-            self.database.lastSnapshot
-            and self.database.lastSnapshot.recoveryOnly
-        )
+        and not AutoMod.History.GetRecovery(self.database)
     self:SetButtonEnabled(self.applyButton, canApply)
     self:SetButtonEnabled(
         self.undoButton,
         not AutoMod.API:IsInCombat()
-            and self.database.lastSnapshot ~= nil
+            and (
+                AutoMod.History.GetRecovery(self.database) ~= nil
+                or AutoMod.History.Latest(self.database) ~= nil
+            )
     )
+end
+
+function UI:PrimaryAction()
+    if self.mode == "history" then
+        self:RequestRestoreSelected()
+    else
+        self:Apply()
+    end
+end
+
+function UI:SecondaryAction()
+    if self.mode == "history" then
+        if AutoMod.History.GetRecovery(self.database) then
+            self:Undo()
+        else
+            self:RequestDeleteSelected()
+        end
+    else
+        self:Undo()
+    end
 end
 
 function UI:Apply()
@@ -541,7 +1055,8 @@ function UI:Apply()
         self.plan,
         AutoMod.API,
         self.database,
-        AutoMod.Preset.version
+        AutoMod.Preset.version,
+        AutoMod.Preset.title
     )
 
     if result.ok then
@@ -551,7 +1066,7 @@ function UI:Apply()
         )
         self.notice = {
             text = result.appliedCount
-                .. " changes applied. Undo is available below.",
+                .. " changes applied. Your previous setup is saved in History.",
             color = COLORS.green,
         }
     elseif result.rolledBack then
@@ -562,13 +1077,157 @@ function UI:Apply()
         }
     elseif result.rollbackErrors and #result.rollbackErrors > 0 then
         self.notice = {
-            text = "Some changes could not be restored. Click Undo Last Apply to retry.",
+            text = "Some changes could not be restored. Click Undo Latest to retry.",
             color = COLORS.red,
             details = UI.FormatRecoveryErrors(result.rollbackErrors),
         }
     else
         self.notice = {
             text = "Setup was not fully applied: " .. result.error,
+            color = COLORS.red,
+        }
+    end
+
+    self:Refresh()
+end
+
+function UI:SaveSnapshotDetails()
+    local snapshot = AutoMod.History.Get(
+        self.database,
+        self.selectedSnapshotID
+    )
+    if not snapshot then
+        self.notice = {
+            text = "Select a snapshot first.",
+            color = COLORS.red,
+        }
+        self:Refresh()
+        return
+    end
+
+    local renamed = AutoMod.History.Rename(
+        self.database,
+        snapshot.id,
+        self.nameInput:GetText()
+    )
+    if not renamed.ok then
+        self.notice = {
+            text = renamed.error,
+            color = COLORS.red,
+        }
+        self:Refresh()
+        return
+    end
+
+    local noted = AutoMod.History.SetNotes(
+        self.database,
+        snapshot.id,
+        self.notesInput:GetText()
+    )
+    if not noted.ok then
+        self.notice = {
+            text = noted.error,
+            color = COLORS.red,
+        }
+        self:Refresh()
+        return
+    end
+
+    self.notice = {
+        text = "Snapshot name and notes saved.",
+        color = COLORS.green,
+    }
+    self:Refresh()
+end
+
+function UI:RequestRestoreSelected()
+    local snapshot = AutoMod.History.Get(
+        self.database,
+        self.selectedSnapshotID
+    )
+    if not snapshot then
+        return
+    end
+
+    if type(StaticPopup_Show) == "function" then
+        StaticPopup_Show("AUTOMOD_RESTORE_SNAPSHOT", snapshot.name)
+    else
+        self:RestoreSelected()
+    end
+end
+
+function UI:RestoreSelected()
+    self.notice = nil
+    local result = AutoMod.Engine.RestoreSnapshot(
+        self.selectedSnapshotID,
+        AutoMod.API,
+        self.database
+    )
+
+    if result.ok then
+        AutoMod.Reconciler.SuppressAfterUndo(
+            AutoMod.Preset,
+            result,
+            self.database
+        )
+        self.notice = {
+            text = result.restoredCount
+                .. " settings restored. The setup you replaced was saved as a new snapshot.",
+            color = COLORS.green,
+        }
+    elseif result.rolledBack then
+        self.notice = {
+            text = "Restore stopped safely and the setup you had was put back: "
+                .. result.error,
+            color = COLORS.orange,
+        }
+    elseif result.rollbackErrors and #result.rollbackErrors > 0 then
+        self.notice = {
+            text = "Restore needs recovery before history can be used again.",
+            color = COLORS.red,
+            details = UI.FormatRecoveryErrors(result.rollbackErrors),
+        }
+    else
+        self.notice = {
+            text = result.error,
+            color = COLORS.red,
+        }
+    end
+
+    self:Refresh()
+end
+
+function UI:RequestDeleteSelected()
+    local snapshot = AutoMod.History.Get(
+        self.database,
+        self.selectedSnapshotID
+    )
+    if not snapshot then
+        return
+    end
+
+    if type(StaticPopup_Show) == "function" then
+        StaticPopup_Show("AUTOMOD_DELETE_SNAPSHOT", snapshot.name)
+    else
+        self:DeleteSelected()
+    end
+end
+
+function UI:DeleteSelected()
+    local result = AutoMod.History.Delete(
+        self.database,
+        self.selectedSnapshotID
+    )
+    if result.ok then
+        local latest = AutoMod.History.Latest(self.database)
+        self.selectedSnapshotID = latest and latest.id or nil
+        self.notice = {
+            text = "Snapshot deleted.",
+            color = COLORS.green,
+        }
+    else
+        self.notice = {
+            text = result.error,
             color = COLORS.red,
         }
     end
@@ -588,12 +1247,12 @@ function UI:Undo()
         )
         self.notice = {
             text = result.restoredCount
-                .. " previous settings restored.",
+                .. " previous settings restored. The setup you replaced is saved in History.",
             color = COLORS.green,
         }
     elseif result.restoreErrors and #result.restoreErrors > 0 then
         self.notice = {
-            text = "Some previous settings could not be restored. Click Undo Last Apply to retry.",
+            text = "Some previous settings could not be restored. Click Undo Latest to retry.",
             color = COLORS.red,
             details = UI.FormatRecoveryErrors(result.restoreErrors),
         }
@@ -611,6 +1270,11 @@ function UI:Show()
     self.notice = nil
     self.frame:Show()
     self:Refresh()
+end
+
+function UI:ShowHistory()
+    self.mode = "history"
+    self:Show()
 end
 
 function UI:Toggle()
