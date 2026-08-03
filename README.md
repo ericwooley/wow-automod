@@ -57,7 +57,7 @@ To copy the selected profile:
 To import or replace a profile:
 
 1. Replace the text in the window with the copied profile text.
-2. Click **Import / Replace**.
+2. Click **Import or Replace**.
 3. Review the selected profile's full change preview and notes.
 4. Click **Apply Profile** when you want to change the character.
 

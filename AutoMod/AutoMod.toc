@@ -2,7 +2,7 @@
 ## Title: AutoMod
 ## Notes: Preview, import, apply, and restore declarative profiles for macros, action bars, bindings, and safe settings.
 ## Author: Eric Wooley
-## Version: 0.6.0
+## Version: 0.6.1
 ## SavedVariablesPerCharacter: AutoModDB
 
 Planner.lua

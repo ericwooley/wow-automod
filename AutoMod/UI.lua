@@ -785,7 +785,7 @@ function UI:InitializeProfileTextFrame()
     instructions:SetJustifyV("TOP")
     instructions:SetWordWrap(true)
     instructions:SetText(
-        "Copy: use Cmd/Ctrl+A, then Cmd/Ctrl+C. Import: replace this text, paste a profile, then click Import / Replace. Pasted text is validated as data and never executed as Lua."
+        "Copy: use Cmd/Ctrl+A, then Cmd/Ctrl+C. Import: replace this text, paste a profile, then click Import or Replace. Pasted text is validated as data and never executed as Lua."
     )
 
     local container = CreateFrame("Frame", nil, frame)
@@ -848,7 +848,7 @@ function UI:InitializeProfileTextFrame()
     self.profileTextImportButton = importButton
     importButton:SetSize(220, 30)
     importButton:SetPoint("BOTTOMRIGHT", -18, 48)
-    importButton:SetText("Import / Replace")
+    importButton:SetText("Import or Replace")
     importButton:SetScript("OnClick", function()
         self:ImportProfileText()
     end)
@@ -1234,7 +1234,7 @@ function UI:ShowProfileText()
     self.profileTextInput:SetFocus()
     self.profileTextInput:HighlightText()
     self:SetProfileTextStatus(
-        "Copy the selected text with Cmd/Ctrl+C. Editing this box changes nothing until Import / Replace is clicked.",
+        "Copy the selected text with Cmd/Ctrl+C. Editing this box changes nothing until Import or Replace is clicked.",
         COLORS.normal
     )
 end

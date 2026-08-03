@@ -787,6 +787,7 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.profileTextFrame)
     Test.truthy(namespace.UI.profileTextInput)
     Test.truthy(namespace.UI.profileTextImportButton)
+    Test.equal(namespace.UI.profileTextImportButton.text, "Import or Replace")
     Test.equal(#namespace.UI.profileRows, 2)
     Test.equal(namespace.UI.selectedSnapshotID, 1)
     namespace.UI:SelectSnapshot(1)
