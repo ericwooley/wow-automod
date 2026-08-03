@@ -274,10 +274,8 @@ function Engine.Undo(api, database)
 
     database.lastSnapshot = nil
     database.recoveryErrors = nil
-    if database.lastAppliedPresetID == snapshot.presetID then
-        database.lastAppliedPresetID = nil
-        database.lastAppliedPresetVersion = nil
-    end
+    database.lastAppliedPresetID = nil
+    database.lastAppliedPresetVersion = nil
     database.lastUndo = {
         presetID = snapshot.presetID,
         timestamp = api:GetTimestamp(),

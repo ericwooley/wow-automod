@@ -2,8 +2,10 @@ local Test = dofile("tests/testlib.lua")
 local namespace = {}
 
 assert(loadfile("AutoMod/Reconciler.lua"))("AutoMod", namespace)
+assert(loadfile("AutoMod/Engine.lua"))("AutoMod", namespace)
 
 local Reconciler = namespace.Reconciler
+local Engine = namespace.Engine
 
 local function profile()
     return {
@@ -136,6 +138,44 @@ Test.run("legacy same-profile undo suppresses the promoted revision", function()
         dependencies()
     )
     Test.equal(nextLogin.status, "suppressed")
+end)
+
+Test.run("unrelated-profile undo invalidates the current revision", function()
+    local deps = dependencies()
+    local database = {
+        lastAppliedPresetID = "mage-leveling",
+        lastAppliedPresetVersion = 2,
+        lastSnapshot = {
+            entries = {},
+            presetID = "older-profile",
+            presetVersion = 4,
+        },
+    }
+    local undoResult = Engine.Undo({
+        IsInCombat = function()
+            return false
+        end,
+        GetTimestamp = function()
+            return 12345
+        end,
+    }, database)
+
+    Test.truthy(undoResult.ok)
+    Test.falsy(
+        Reconciler.SuppressAfterUndo(
+            profile(),
+            undoResult,
+            database
+        )
+    )
+
+    local nextLogin = Reconciler.Reconcile(
+        profile(),
+        database,
+        deps
+    )
+    Test.equal(nextLogin.status, "applied")
+    Test.equal(deps.calls[#deps.calls], "apply")
 end)
 
 Test.run("defers without reading state while in combat", function()
