@@ -18,6 +18,20 @@ Test.run("describes bindings with player-facing labels", function()
     )
 end)
 
+Test.run("describes modified mouse bindings with player-facing labels", function()
+    local text = namespace.UI.DescribeChange("bindings", {
+        key = "SHIFT-BUTTON4",
+        slot = 5,
+        actionName = "Polymorph (mouseover)",
+        before = "",
+    })
+
+    Test.equal(
+        text,
+        "Shift+Mouse Button 4 → Polymorph (mouseover)"
+    )
+end)
+
 Test.run("describes settings without raw cvar identifiers", function()
     local text = namespace.UI.DescribeChange("cvars", {
         name = "alwaysShowActionBars",

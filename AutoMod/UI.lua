@@ -122,6 +122,8 @@ local function displayKey(key)
             part = "Ctrl"
         elseif part == "ALT" then
             part = "Alt"
+        elseif KEY_LABELS[part] then
+            part = KEY_LABELS[part]
         end
         parts[#parts + 1] = part
     end
