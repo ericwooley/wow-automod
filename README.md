@@ -9,7 +9,7 @@ The current preset is for a Gnome Mage. It can:
 - place known spells and managed macros on action-bar slots;
 - set action-slot keybindings that work with the default bar and Bartender4;
 - apply a small allowlist of supported settings; and
-- keep named snapshot history with editable notes; and
+- keep named restore points with editable notes; and
 - restore any saved AutoMod-managed setup.
 
 AutoMod never executes combat abilities or plays the game. It refuses to apply
@@ -37,21 +37,23 @@ makes a newly edited profile eligible again.
 
 The addon snapshots every affected macro, action slot, binding, and setting
 before it changes anything. If applying one change fails, it attempts to roll
-back changes already made. A successful Apply adds a named entry to History.
-Restoring an older entry first snapshots the setup being replaced, so that
+back changes already made. A successful Apply adds a named Restore Point.
+Restoring an older point first snapshots the setup being replaced, so that
 restore can also be undone.
 
-AutoMod keeps the fifty newest ordinary snapshots for each character. History,
-names, and notes live in `AutoModDB`, which the TOC declares with
-`SavedVariablesPerCharacter`, so each character has a separate list. A snapshot
-can contain changes to the character's active WoW keybinding set or to
-account-shared settings; restoring that snapshot changes those included values
-even though the history record itself belongs to one character.
+AutoMod keeps the fifty newest ordinary restore points for each character.
+Their names and notes live in `AutoModDB`, which the TOC declares with
+`SavedVariablesPerCharacter`, so each character has a separate list. A restore
+point can contain changes to the character's active WoW keybinding set or to
+account-shared settings; restoring that point changes those included values
+even though the record itself belongs to one character.
 
-Each snapshot can be selected, renamed, annotated, restored, or deleted from
-the **History** view. Selecting one expands its complete name, full notes, and
-each managed value that Restore will put back. Recovery-only state is kept
-separately, cannot be deleted, and must be completed before another restore.
+Each point appears in the compact **Restore Points** list. Selecting one opens a
+separate draggable **Restore Point Details** window with its complete name, full
+notes, and every managed value that **Restore This Setup** will put back.
+Opening or editing details does not change the character. Recovery-only state
+is kept separately, cannot be deleted, and must be completed before another
+restore.
 
 If only part of a restore succeeds, AutoMod keeps only the entries that still
 need recovery, identifies their categories, and directs you to retry
@@ -66,10 +68,10 @@ a manual Apply clears the suppression.
 
 Commands:
 
-- `/automod` opens or closes the review panel.
-- `/automod history` opens this character's snapshot history.
+- `/automod` opens or closes **Recommended Setup**.
+- `/automod history` opens this character's **Restore Points**.
 - `/automod apply` opens the panel and manually reapplies the profile.
-- `/automod undo` restores the newest snapshot or finishes recovery.
+- `/automod undo` restores the newest Restore Point or finishes recovery.
 - `/automod status` opens the current review.
 - `/automod help` prints command help.
 
@@ -110,9 +112,10 @@ bindings are skipped too.
 - Use `Shift+1` for Arcane Intellect, `Shift+2` for Frost Armor, and
   `Shift+3`/`Shift+4` to make water and food.
 
-These notes are stored in `Preset.lua` beside the controls and appear in the
-Setup view. When AutoMod saves a control iteration, its notes are retained with
-the snapshot and can be edited in History.
+These notes are stored in `Preset.lua` beside the controls and appear in
+**Recommended Setup**. When AutoMod saves a control iteration, its notes are
+retained with the restore point and can be edited in
+**Restore Point Details**.
 
 The Gnome Mage profile leaves action-bar visibility to WoW or the installed
 action-bar addon. Some action-bar owners immediately reject changes to
@@ -132,9 +135,9 @@ back the macro and layout changes.
 - Replacing an existing addon installation moves it to a timestamped backup
   outside the `AddOns` directory.
 
-WoW writes SavedVariables during a normal logout or `/reload`. History is
-available immediately in the current session; log out normally if you want new
-snapshots, names, and notes persisted for a later session.
+WoW writes SavedVariables during a normal logout or `/reload`. Restore Points
+are available immediately in the current session; log out normally if you want
+new points, names, and notes persisted for a later session.
 
 ## Development
 

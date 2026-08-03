@@ -92,8 +92,15 @@ end)
 Test.run("explains character history scope without overstating shared settings", function()
     Test.equal(
         namespace.UI.HistoryScopeText("Fizzwick"),
-        "Saved for Fizzwick. Restoring can also change account-shared keybindings or settings included in a snapshot."
+        "Restore points are saved for Fizzwick. Restoring can also change account-shared keybindings or settings included in that point."
     )
+end)
+
+Test.run("names proposed profiles and rollback history by user goal", function()
+    local labels = namespace.UI.NavigationLabels(5)
+
+    Test.equal(labels.setup, "Recommended Setup")
+    Test.equal(labels.history, "Restore Points · 5")
 end)
 
 Test.run("formats selected snapshot metadata for the history list", function()
@@ -169,6 +176,41 @@ Test.run("previews the full selected snapshot name notes and restore state", fun
     Test.equal(
         preview.changes[5],
         "Save the restored keybindings"
+    )
+end)
+
+Test.run("selecting a restore point opens its dedicated details window", function()
+    local mainRefreshed = false
+    local detailsRefreshed = false
+    local detailsShown = false
+    local controller = setmetatable({
+        detailsFrame = {
+            Show = function()
+                detailsShown = true
+            end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function()
+        mainRefreshed = true
+    end
+    controller.RefreshSnapshotDetails = function()
+        detailsRefreshed = true
+    end
+
+    controller:SelectSnapshot(42)
+
+    Test.equal(controller.selectedSnapshotID, 42)
+    Test.truthy(mainRefreshed)
+    Test.truthy(detailsRefreshed)
+    Test.truthy(detailsShown)
+end)
+
+Test.run("expands the dedicated notes editor for complete long notes", function()
+    Test.equal(namespace.UI.NotesEditorHeight("Short note."), 96)
+    Test.truthy(
+        namespace.UI.NotesEditorHeight(string.rep("Long notes ", 50)) > 96
     )
 end)
 
@@ -316,9 +358,16 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
 
     Test.truthy(namespace.UI.frame)
     Test.truthy(namespace.UI.historyTab)
-    Test.truthy(namespace.UI.nameInput)
-    Test.truthy(namespace.UI.notesInput)
+    Test.equal(namespace.UI.setupTab.text, "Recommended Setup")
+    Test.equal(namespace.UI.historyTab.text, "Restore Points · 1")
+    Test.truthy(namespace.UI.detailsFrame)
+    Test.truthy(namespace.UI.detailsNameInput)
+    Test.truthy(namespace.UI.detailsNotesInput)
+    Test.truthy(namespace.UI.detailsChangesContent)
+    Test.truthy(namespace.UI.detailsRestoreButton)
     Test.equal(namespace.UI.selectedSnapshotID, 1)
+    namespace.UI:SelectSnapshot(1)
+    Test.truthy(namespace.UI.detailsFrame:IsShown())
     Test.truthy(StaticPopupDialogs.AUTOMOD_RESTORE_SNAPSHOT)
     Test.truthy(StaticPopupDialogs.AUTOMOD_DELETE_SNAPSHOT)
 end)
