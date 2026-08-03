@@ -218,9 +218,11 @@ function Engine.Apply(
     api,
     database,
     presetVersion,
-    presetTitle
+    presetTitle,
+    options
 )
     database = database or {}
+    options = options or {}
     local initialized, initializationError =
         initializeHistory(database)
     if not initialized then
@@ -319,19 +321,23 @@ function Engine.Apply(
     end
 
     database.pendingSnapshot = nil
-    local saved = history().Add(database, snapshot)
+    local saved
+    if options.retainRestorePoint ~= false then
+        saved = history().Add(database, snapshot)
+    end
     history().ClearRecovery(database)
     database.lastApply = {
         presetID = presetID,
         timestamp = snapshot.timestamp,
         changeCount = #snapshot.entries,
-        snapshotID = saved.id,
+        snapshotID = saved and saved.id or nil,
     }
 
     return {
         ok = true,
         appliedCount = #snapshot.entries,
-        snapshotID = saved.id,
+        restorePointCreated = saved ~= nil,
+        snapshotID = saved and saved.id or nil,
     }
 end
 

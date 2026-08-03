@@ -84,6 +84,55 @@ Test.run("selecting previews a profile without changing the active profile", fun
     Test.equal(registry:Active(database), dungeons)
 end)
 
+Test.run("matches the active profile first when profiles share controls", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")
+    local dungeons = profile("gnome-mage-dungeons-v1", "Gnome Mage Dungeons")
+    registry:Register(leveling, { default = true })
+    registry:Register(dungeons)
+
+    local visited = {}
+    local matched = registry:FindMatching({
+        activeProfileID = dungeons.id,
+        selectedProfileID = leveling.id,
+    }, function(candidate)
+        visited[#visited + 1] = candidate.id
+        return {
+            errors = {},
+            totalChanges = 0,
+        }
+    end)
+
+    Test.equal(matched, dungeons)
+    Test.equal(visited[1], dungeons.id)
+    Test.equal(#visited, 1)
+end)
+
+Test.run("reports a custom setup when no registered profile matches", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")
+    local dungeons = profile("gnome-mage-dungeons-v1", "Gnome Mage Dungeons")
+    registry:Register(leveling, { default = true })
+    registry:Register(dungeons)
+
+    local matched = registry:FindMatching({
+        activeProfileID = leveling.id,
+    }, function(candidate)
+        if candidate.id == leveling.id then
+            return {
+                errors = {},
+                totalChanges = 1,
+            }
+        end
+        return {
+            errors = { "not available for this character" },
+            totalChanges = 0,
+        }
+    end)
+
+    Test.falsy(matched)
+end)
+
 Test.run("falls back safely when stored profile identifiers are stale", function()
     local registry = namespace.Profiles.New()
     local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")

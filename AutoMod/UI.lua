@@ -1329,6 +1329,17 @@ function UI:Refresh()
     local state = AutoMod.API:CaptureState(preset)
     local plan = AutoMod.Planner.BuildPlan(preset, state)
     self.plan = plan
+    self.currentProfileMatch = AutoMod.Profiles:FindMatching(
+        self.database,
+        function(candidate)
+            if candidate.id == preset.id then
+                return plan
+            end
+
+            local candidateState = AutoMod.API:CaptureState(candidate)
+            return AutoMod.Planner.BuildPlan(candidate, candidateState)
+        end
+    )
 
     self.subtitle:SetText(
         preset.title
@@ -1436,11 +1447,21 @@ function UI:Refresh()
                 )
             end
         else
-            self:SetStatus(
-                plan.totalChanges
-                    .. " changes are ready. Your current setup will be saved as a Restore Point.",
-                COLORS.normal
-            )
+            if self.currentProfileMatch then
+                self:SetStatus(
+                    plan.totalChanges
+                        .. " changes switch from "
+                        .. self.currentProfileMatch.title
+                        .. ". Known profiles switch without a Restore Point.",
+                    COLORS.normal
+                )
+            else
+                self:SetStatus(
+                    plan.totalChanges
+                        .. " changes are ready. Your custom setup will be saved as a Restore Point.",
+                    COLORS.normal
+                )
+            end
         end
 
         self:AddCategory("macros", plan.macros)
@@ -1549,6 +1570,7 @@ function UI:Apply()
     self:Refresh()
 
     local profile = AutoMod.Preset
+    local previousProfile = self.currentProfileMatch
     if AutoMod.API:IsInCombat() then
         self.notice = {
             text = "Finish combat before applying a profile.",
@@ -1592,7 +1614,10 @@ function UI:Apply()
         AutoMod.API,
         self.database,
         profile.version,
-        profile.title
+        profile.title,
+        {
+            retainRestorePoint = previousProfile == nil,
+        }
     )
 
     if result.ok then
@@ -1602,10 +1627,14 @@ function UI:Apply()
             self.database
         )
         self.notice = {
-            text = profile.title
-                .. " is now active. "
+            text = profile.title .. " is now active. "
                 .. result.appliedCount
-                .. " changes applied. Your previous setup is saved as a Restore Point.",
+                .. " changes applied. "
+                .. (
+                    result.restorePointCreated
+                        and "Your custom setup is saved as a Restore Point."
+                        or "Switched from a known profile without creating a Restore Point."
+                ),
             color = COLORS.green,
         }
     elseif result.rolledBack then

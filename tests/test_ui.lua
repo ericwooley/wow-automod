@@ -238,6 +238,76 @@ Test.run("activates a matching selected profile without creating a restore point
     ))
 end)
 
+Test.run("switches known profiles without retaining a restore point", function()
+    local registry = namespace.Profiles.New()
+    local leveling = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    local dungeons = {
+        id = "gnome-mage-dungeons-v1",
+        title = "Gnome Mage Dungeons",
+        version = 1,
+        usageNotes = {},
+    }
+    registry:Register(leveling, { default = true })
+    registry:Register(dungeons)
+    namespace.Profiles = registry
+    namespace.Preset = dungeons
+
+    local database = {
+        activeProfileID = leveling.id,
+        selectedProfileID = dungeons.id,
+        snapshots = {},
+    }
+    local controller = setmetatable({
+        currentProfileMatch = leveling,
+        database = database,
+        plan = {
+            errors = {},
+            totalChanges = 2,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function() end
+    namespace.API = {
+        IsInCombat = function()
+            return false
+        end,
+    }
+    local applyOptions
+    namespace.Engine = {
+        Apply = function(_, _, _, _, _, _, options)
+            applyOptions = options
+            return {
+                ok = true,
+                appliedCount = 2,
+                restorePointCreated = false,
+            }
+        end,
+    }
+    namespace.Reconciler = {
+        MarkAppliedRevision = function(profile, target)
+            target.lastAppliedPresetID = profile.id
+            target.lastAppliedPresetVersion = profile.version
+        end,
+    }
+
+    controller:Apply()
+
+    Test.falsy(applyOptions.retainRestorePoint)
+    Test.equal(database.activeProfileID, dungeons.id)
+    Test.equal(#database.snapshots, 0)
+    Test.truthy(string.find(
+        controller.notice.text,
+        "without creating a Restore Point",
+        1,
+        true
+    ))
+end)
+
 Test.run("suppresses the restored profile instead of the selected preview", function()
     local registry = namespace.Profiles.New()
     local leveling = {

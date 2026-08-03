@@ -86,6 +86,46 @@ function Registry:Selected(database)
         or self:Default()
 end
 
+function Registry:MatchingOrder(database)
+    database = database or {}
+    local ordered = {}
+    local included = {}
+    local active = self:Get(database.activeProfileID)
+
+    if active then
+        ordered[#ordered + 1] = active
+        included[active.id] = true
+    end
+
+    for _, profile in ipairs(self.ordered) do
+        if not included[profile.id] then
+            ordered[#ordered + 1] = profile
+            included[profile.id] = true
+        end
+    end
+
+    return ordered
+end
+
+function Registry:FindMatching(database, planProfile)
+    if type(planProfile) ~= "function" then
+        return nil
+    end
+
+    for _, profile in ipairs(self:MatchingOrder(database)) do
+        local planned, plan = pcall(planProfile, profile)
+        if planned
+            and type(plan) == "table"
+            and #(plan.errors or {}) == 0
+            and plan.totalChanges == 0
+        then
+            return profile
+        end
+    end
+
+    return nil
+end
+
 function Registry:Initialize(database)
     database = database or {}
 

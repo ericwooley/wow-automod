@@ -214,6 +214,57 @@ Test.run("applies all categories and stores an undo snapshot", function()
     Test.equal(api.calls[#api.calls], "save:bindings")
 end)
 
+Test.run("discards the rollback snapshot after a known profile switch", function()
+    local api = fakeAPI()
+    local database = {}
+
+    local result = Engine.Apply(
+        "gnome-mage-dungeons-v1",
+        plan(),
+        api,
+        database,
+        1,
+        "Gnome Mage Dungeons",
+        {
+            retainRestorePoint = false,
+        }
+    )
+
+    Test.truthy(result.ok)
+    Test.equal(result.appliedCount, 4)
+    Test.falsy(result.restorePointCreated)
+    Test.falsy(result.snapshotID)
+    Test.equal(#database.snapshots, 0)
+    Test.falsy(database.pendingSnapshot)
+    Test.falsy(database.lastApply.snapshotID)
+    Test.equal(api.macros.FireBlast.body, "new body")
+end)
+
+Test.run("still rolls back a failed known profile switch", function()
+    local api = fakeAPI()
+    api.failOn = "apply:action"
+    local database = {}
+
+    local result = Engine.Apply(
+        "gnome-mage-dungeons-v1",
+        plan(),
+        api,
+        database,
+        1,
+        "Gnome Mage Dungeons",
+        {
+            retainRestorePoint = false,
+        }
+    )
+
+    Test.falsy(result.ok)
+    Test.truthy(result.rolledBack)
+    Test.equal(api.macros.FireBlast.body, "old body")
+    Test.equal(api.actions[3].kind, "spell")
+    Test.equal(#database.snapshots, 0)
+    Test.falsy(database.pendingSnapshot)
+end)
+
 Test.run("undo identifies the restored profile revision", function()
     local api = fakeAPI()
     local database = {}
