@@ -567,10 +567,47 @@ function Codec.Import(text, database, registry, planner)
     end
 
     local profile = decoded.profile
+    if registry:Get(profile.id) then
+        return failure(
+            'Profile id "'
+                .. profile.id
+                .. '" already exists. Use Replace to overwrite it.'
+        )
+    end
+
+    local registered = registry:Register(profile)
+    if not registered.ok then
+        return registered
+    end
+
+    storeImported(database, profile)
+    return {
+        ok = true,
+        profile = profile,
+        replaced = false,
+        versionAdjusted = false,
+    }
+end
+
+function Codec.Replace(text, database, registry, planner)
+    database = database or {}
+    local decoded = Codec.Decode(text, planner)
+    if not decoded.ok then
+        return decoded
+    end
+
+    local profile = decoded.profile
     local previous = registry:Get(profile.id)
+    if not previous then
+        return failure(
+            'Profile id "'
+                .. profile.id
+                .. '" does not exist. Use Import to add it.'
+        )
+    end
+
     local versionAdjusted = false
-    if previous
-        and Codec.Export(previous) ~= Codec.Export(profile)
+    if Codec.Export(previous) ~= Codec.Export(profile)
         and profile.version <= previous.version
     then
         profile.version = previous.version + 1
@@ -586,7 +623,7 @@ function Codec.Import(text, database, registry, planner)
     return {
         ok = true,
         profile = profile,
-        replaced = previous ~= nil,
+        replaced = true,
         versionAdjusted = versionAdjusted,
     }
 end

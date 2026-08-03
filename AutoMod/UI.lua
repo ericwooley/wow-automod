@@ -535,6 +535,21 @@ function UI:Initialize(database)
             hideOnEscape = true,
             preferredIndex = 3,
         }
+        StaticPopupDialogs.AUTOMOD_REPLACE_PROFILE = {
+            text = "Replace \"%s\"?\n\nThis overwrites that saved profile for this character. Your controls do not change until you click Apply Profile.",
+            button1 = "Replace Profile",
+            button2 = "Cancel",
+            OnAccept = function()
+                AutoMod.UI:ConfirmReplaceProfileText()
+            end,
+            OnCancel = function()
+                AutoMod.UI:CancelReplaceProfileText()
+            end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+            preferredIndex = 3,
+        }
     end
 
     if UISpecialFrames then
@@ -808,12 +823,12 @@ function UI:InitializeProfileTextFrame()
     instructions:SetJustifyV("TOP")
     instructions:SetWordWrap(true)
     instructions:SetText(
-        "Show Profile displays raw import text. Create LLM Prompt lists this character and tells an LLM to interview you first. Paste its final raw profile here, then click Import or Replace."
+        "Show Profile displays raw profile text. Create LLM Prompt prepares an LLM interview. Import adds a new profile ID; Replace overwrites an existing ID only after confirmation."
     )
 
     local container = CreateFrame("Frame", nil, frame)
     container:SetPoint("TOPLEFT", 18, -88)
-    container:SetPoint("BOTTOMRIGHT", -18, 102)
+    container:SetPoint("BOTTOMRIGHT", -18, 128)
 
     local background = container:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints()
@@ -858,8 +873,8 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileTextExportButton = exportButton
-    exportButton:SetSize(174, 30)
-    exportButton:SetPoint("BOTTOMLEFT", 18, 48)
+    exportButton:SetSize(220, 30)
+    exportButton:SetPoint("BOTTOMLEFT", 18, 84)
     exportButton:SetText("Show Profile")
     exportButton:SetScript("OnClick", function()
         self:ShowProfileText()
@@ -872,8 +887,8 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileTextPromptButton = promptButton
-    promptButton:SetSize(174, 30)
-    promptButton:SetPoint("BOTTOM", 0, 48)
+    promptButton:SetSize(220, 30)
+    promptButton:SetPoint("BOTTOMRIGHT", -18, 84)
     promptButton:SetText("Create LLM Prompt")
     promptButton:SetScript("OnClick", function()
         self:ShowLLMPrompt()
@@ -886,11 +901,25 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileTextImportButton = importButton
-    importButton:SetSize(174, 30)
-    importButton:SetPoint("BOTTOMRIGHT", -18, 48)
-    importButton:SetText("Import or Replace")
+    importButton:SetSize(220, 30)
+    importButton:SetPoint("BOTTOMLEFT", 18, 48)
+    importButton:SetText("Import New Profile")
     importButton:SetScript("OnClick", function()
         self:ImportProfileText()
+    end)
+
+    local replaceButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.profileTextReplaceButton = replaceButton
+    replaceButton:SetSize(220, 30)
+    replaceButton:SetPoint("BOTTOMRIGHT", -18, 48)
+    replaceButton:SetText("Replace Profile")
+    replaceButton:SetScript("OnClick", function()
+        self:RequestReplaceProfileText()
     end)
 
     local status = frame:CreateFontString(
@@ -904,7 +933,7 @@ function UI:InitializeProfileTextFrame()
     status:SetJustifyH("CENTER")
     status:SetWordWrap(true)
     status:SetText(
-        "Importing changes the profile preview only. Apply Profile remains a separate step."
+        "Both operations change only the profile preview. Apply Profile remains a separate step."
     )
 
     if UISpecialFrames then
@@ -1345,7 +1374,7 @@ function UI:ShowProfileText()
 
     self:SetCopyableProfileText(text)
     self:SetProfileTextStatus(
-        "Copy the selected text with Cmd/Ctrl+C. Editing this box changes nothing until Import or Replace is clicked.",
+        "Copy with Cmd/Ctrl+C. Use Import for a new profile ID or Replace for an existing one.",
         COLORS.normal
     )
 end
@@ -1406,18 +1435,18 @@ function UI:ShowLLMPrompt()
     )
 end
 
-function UI:ImportProfileText()
+function UI:ApplyProfileText(operation, text, successVerb)
     local previousMatch = self.currentProfileMatch
     local imported, result = pcall(
-        AutoMod.ProfileCodec.Import,
-        self.profileTextInput:GetText(),
+        operation,
+        text,
         self.database,
         AutoMod.Profiles,
         AutoMod.Planner
     )
     if not imported then
         self:SetProfileTextStatus(
-            "Profile import failed safely: " .. tostring(result),
+            "Profile operation failed safely: " .. tostring(result),
             COLORS.red
         )
         return
@@ -1447,7 +1476,8 @@ function UI:ImportProfileText()
                 .. "."
         or ""
     self:SetProfileTextStatus(
-        "Imported "
+        successVerb
+            .. " "
             .. result.profile.title
             .. "."
             .. versionNote
@@ -1455,13 +1485,97 @@ function UI:ImportProfileText()
         COLORS.green
     )
     self.notice = {
-        text = "Imported "
+        text = successVerb
+            .. " "
             .. result.profile.title
             .. " as a preview. Nothing has changed on your character.",
         color = COLORS.green,
     }
     self.mode = "setup"
     self:Refresh()
+end
+
+function UI:ImportProfileText()
+    self:ApplyProfileText(
+        AutoMod.ProfileCodec.Import,
+        self.profileTextInput:GetText(),
+        "Imported"
+    )
+end
+
+function UI:RequestReplaceProfileText()
+    self.pendingProfileReplacementText = nil
+    local text = self.profileTextInput:GetText()
+    local decoded, result = pcall(
+        AutoMod.ProfileCodec.Decode,
+        text,
+        AutoMod.Planner
+    )
+    if not decoded then
+        self:SetProfileTextStatus(
+            "Profile validation failed safely: " .. tostring(result),
+            COLORS.red
+        )
+        return
+    end
+    if not result.ok then
+        self:SetProfileTextStatus(result.error, COLORS.red)
+        return
+    end
+    if not AutoMod.Profiles:Get(result.profile.id) then
+        self:SetProfileTextStatus(
+            'Profile id "'
+                .. result.profile.id
+                .. '" does not exist. Use Import to add it.',
+            COLORS.red
+        )
+        return
+    end
+    if not StaticPopup_Show then
+        self:SetProfileTextStatus(
+            "Replace confirmation is unavailable. Nothing changed.",
+            COLORS.red
+        )
+        return
+    end
+
+    self.pendingProfileReplacementText = text
+    self:SetProfileTextStatus(
+        "Confirm Replace Profile to overwrite "
+            .. result.profile.title
+            .. ".",
+        COLORS.orange
+    )
+    StaticPopup_Show(
+        "AUTOMOD_REPLACE_PROFILE",
+        result.profile.title
+    )
+end
+
+function UI:ConfirmReplaceProfileText()
+    local text = self.pendingProfileReplacementText
+    self.pendingProfileReplacementText = nil
+    if not text then
+        self:SetProfileTextStatus(
+            "No profile replacement is waiting for confirmation.",
+            COLORS.red
+        )
+        return
+    end
+
+    self:ApplyProfileText(
+        AutoMod.ProfileCodec.Replace,
+        text,
+        "Replaced"
+    )
+end
+
+function UI:CancelReplaceProfileText()
+    self.pendingProfileReplacementText = nil
+    self:SetProfileTextStatus(
+        "Replace canceled. Nothing changed.",
+        COLORS.normal
+    )
 end
 
 function UI:SelectSnapshot(snapshotID)

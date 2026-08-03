@@ -54,18 +54,27 @@ To copy the selected profile:
 2. Use `Cmd+A`, then `Cmd+C` on macOS (`Ctrl+A`, then `Ctrl+C` elsewhere).
 3. Paste the profile text wherever you want to save or share it.
 
-To import or replace a profile:
+To import a new profile:
 
-1. Replace the text in the window with the copied profile text.
-2. Click **Import or Replace**.
+1. Replace the text in the window with profile text that has a new profile ID.
+2. Click **Import New Profile**.
 3. Review the selected profile's full change preview and notes.
 4. Click **Apply Profile** when you want to change the character.
 
-Import is immediate and does not require a reload, but it changes only the
-profile preview until Apply. Imported profiles are stored per character in
-`AutoModDB` and load again on the next login or `/reload`. When edited text
-replaces an existing profile without advancing its version, AutoMod advances
-the imported version automatically.
+Import refuses to overwrite an existing profile ID. To replace an existing
+profile:
+
+1. Paste profile text using the existing profile's ID.
+2. Click **Replace Profile**.
+3. Review the confirmation dialog, then click **Replace Profile** again to
+   confirm the overwrite.
+4. Review the profile preview and click **Apply Profile** when ready.
+
+Both operations are immediate and do not require a reload, but they change only
+the profile preview until Apply. Imported profiles and replacements are stored
+per character in `AutoModDB` and load again on the next login or `/reload`.
+When replacement text changes an existing profile without advancing its
+version, AutoMod advances the replacement's version automatically.
 
 ### Creating a profile with an LLM
 
@@ -87,8 +96,9 @@ controls you want before creating anything.
 After you answer, the LLM is instructed to return only raw
 `AUTOMOD_PROFILE_V1` text in AutoMod's exact tab-separated, percent-encoded
 format. Replace the prompt in **Profile Tools** with that final response, click
-**Import or Replace**, review the complete preview and usage notes, then click
-**Apply Profile**.
+**Import New Profile** for a new ID or **Replace Profile** for an existing ID,
+confirm a replacement when prompted, review the complete preview and usage
+notes, then click **Apply Profile**.
 
 The exported `AUTOMOD_PROFILE_V1` format is percent-encoded data, not Lua.
 Import accepts only its fixed record types and validates the complete profile

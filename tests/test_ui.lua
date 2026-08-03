@@ -510,7 +510,7 @@ Test.run("builds a copyable LLM prompt from live character context", function()
     ))
 end)
 
-Test.run("imports a replacement as a preview and remembers the known source", function()
+Test.run("imports a new profile as a preview without replacing one", function()
     local registry = namespace.Profiles.New()
     local leveling = {
         id = "gnome-mage-leveling-v1",
@@ -521,22 +521,22 @@ Test.run("imports a replacement as a preview and remembers the known source", fu
     namespace.Profiles = registry
     namespace.Preset = leveling
     local imported = {
-        id = leveling.id,
-        title = "My Gnome Mage Leveling",
-        version = 7,
+        id = "gnome-mage-farming-v1",
+        title = "Gnome Mage Farming",
+        version = 1,
     }
     namespace.ProfileCodec = {
         Import = function(text, database, targetRegistry, planner)
             Test.equal(text, "pasted profile text")
             Test.equal(targetRegistry, registry)
             Test.equal(planner, namespace.Planner)
-            targetRegistry:Replace(imported)
+            targetRegistry:Register(imported)
             database.importedProfiles = { imported }
             return {
                 ok = true,
                 profile = imported,
-                replaced = true,
-                versionAdjusted = true,
+                replaced = false,
+                versionAdjusted = false,
             }
         end,
         Export = function()
@@ -584,7 +584,7 @@ Test.run("imports a replacement as a preview and remembers the known source", fu
     Test.truthy(refreshed)
     Test.equal(namespace.Preset, imported)
     Test.equal(database.selectedProfileID, imported.id)
-    Test.equal(database.profileTransitionSource, leveling)
+    Test.falsy(database.profileTransitionSource)
     Test.truthy(string.find(status.text, "Imported", 1, true))
     Test.truthy(string.find(
         controller.notice.text,
@@ -592,6 +592,114 @@ Test.run("imports a replacement as a preview and remembers the known source", fu
         1,
         true
     ))
+end)
+
+Test.run("requires confirmation before replacing a profile", function()
+    local registry = namespace.Profiles.New()
+    local leveling = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    local replacement = {
+        id = leveling.id,
+        title = "My Gnome Mage Leveling",
+        version = 7,
+    }
+    registry:Register(leveling, { default = true })
+    namespace.Profiles = registry
+    namespace.Preset = leveling
+
+    local replaceCalls = 0
+    namespace.ProfileCodec = {
+        Decode = function(text, planner)
+            Test.equal(text, "replacement profile text")
+            Test.equal(planner, namespace.Planner)
+            return {
+                ok = true,
+                profile = replacement,
+            }
+        end,
+        Replace = function(text, database, targetRegistry, planner)
+            replaceCalls = replaceCalls + 1
+            Test.equal(text, "replacement profile text")
+            Test.equal(targetRegistry, registry)
+            Test.equal(planner, namespace.Planner)
+            targetRegistry:Replace(replacement)
+            database.importedProfiles = { replacement }
+            return {
+                ok = true,
+                profile = replacement,
+                replaced = true,
+                versionAdjusted = false,
+            }
+        end,
+        Export = function()
+            return "normalized replacement profile"
+        end,
+    }
+
+    local input = {
+        GetText = function()
+            return "replacement profile text"
+        end,
+        SetText = function(self, text)
+            self.text = text
+        end,
+        SetHeight = function() end,
+    }
+    local status = {
+        SetText = function(self, text)
+            self.text = text
+        end,
+        SetTextColor = function() end,
+    }
+    local database = {
+        activeProfileID = leveling.id,
+        selectedProfileID = leveling.id,
+    }
+    local refreshed = false
+    local controller = setmetatable({
+        currentProfileMatch = leveling,
+        database = database,
+        profileTextInput = input,
+        profileTextStatus = status,
+        profileTextScroll = {
+            UpdateScrollChildRect = function() end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function()
+        refreshed = true
+    end
+
+    local popup
+    StaticPopup_Show = function(key, title)
+        popup = {
+            key = key,
+            title = title,
+        }
+    end
+
+    controller:RequestReplaceProfileText()
+
+    Test.equal(replaceCalls, 0)
+    Test.equal(popup.key, "AUTOMOD_REPLACE_PROFILE")
+    Test.equal(popup.title, replacement.title)
+    Test.equal(
+        controller.pendingProfileReplacementText,
+        "replacement profile text"
+    )
+
+    controller:ConfirmReplaceProfileText()
+
+    Test.equal(replaceCalls, 1)
+    Test.truthy(refreshed)
+    Test.equal(namespace.Preset, replacement)
+    Test.equal(database.selectedProfileID, replacement.id)
+    Test.equal(database.profileTransitionSource, leveling)
+    Test.truthy(string.find(status.text, "Replaced", 1, true))
 end)
 
 Test.run("previews the full selected snapshot name notes and restore state", function()
@@ -877,7 +985,15 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.profileTextFrame)
     Test.truthy(namespace.UI.profileTextInput)
     Test.truthy(namespace.UI.profileTextImportButton)
-    Test.equal(namespace.UI.profileTextImportButton.text, "Import or Replace")
+    Test.equal(
+        namespace.UI.profileTextImportButton.text,
+        "Import New Profile"
+    )
+    Test.truthy(namespace.UI.profileTextReplaceButton)
+    Test.equal(
+        namespace.UI.profileTextReplaceButton.text,
+        "Replace Profile"
+    )
     Test.truthy(namespace.UI.profileTextPromptButton)
     Test.equal(
         namespace.UI.profileTextPromptButton.text,
@@ -889,6 +1005,11 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.detailsFrame:IsShown())
     Test.truthy(StaticPopupDialogs.AUTOMOD_RESTORE_SNAPSHOT)
     Test.truthy(StaticPopupDialogs.AUTOMOD_DELETE_SNAPSHOT)
+    Test.truthy(StaticPopupDialogs.AUTOMOD_REPLACE_PROFILE)
+    Test.equal(
+        StaticPopupDialogs.AUTOMOD_REPLACE_PROFILE.button1,
+        "Replace Profile"
+    )
 end)
 
 Test.finish()

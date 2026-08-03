@@ -131,7 +131,58 @@ Test.run("rejects executable Lua and malformed encoded text", function()
     ))
 end)
 
-Test.run("imports and replaces a profile for one character", function()
+Test.run("imports only a new profile for one character", function()
+    local registry = namespace.Profiles.New()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    registry:Register(leveling, { default = true })
+
+    local farming = decodedCopy(leveling)
+    farming.id = "gnome-mage-farming-v1"
+    farming.title = "Gnome Mage Farming"
+    farming.version = 1
+    local database = {}
+
+    local result = Codec.Import(
+        Codec.Export(farming),
+        database,
+        registry,
+        namespace.Planner
+    )
+
+    Test.truthy(result.ok, result.error)
+    Test.falsy(result.replaced)
+    Test.falsy(result.versionAdjusted)
+    Test.equal(registry:Get(farming.id).title, "Gnome Mage Farming")
+    Test.equal(#database.importedProfiles, 1)
+    Test.equal(database.importedProfiles[1], result.profile)
+end)
+
+Test.run("refuses to import over an existing profile", function()
+    local registry = namespace.Profiles.New()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    registry:Register(leveling, { default = true })
+
+    local duplicate = decodedCopy(leveling)
+    duplicate.title = "Accidental Replacement"
+    local database = {}
+    local result = Codec.Import(
+        Codec.Export(duplicate),
+        database,
+        registry,
+        namespace.Planner
+    )
+
+    Test.falsy(result.ok)
+    Test.truthy(string.find(result.error, "Use Replace", 1, true))
+    Test.equal(registry:Get(leveling.id), leveling)
+    Test.equal(#(database.importedProfiles or {}), 0)
+end)
+
+Test.run("replaces only an existing profile for one character", function()
     local registry = namespace.Profiles.New()
     local leveling = decodedCopy(
         namespace.Profiles:Get("gnome-mage-leveling-v1")
@@ -147,7 +198,7 @@ Test.run("imports and replaces a profile for one character", function()
         selectedProfileID = leveling.id,
     }
 
-    local result = Codec.Import(
+    local result = Codec.Replace(
         Codec.Export(replacement),
         database,
         registry,
@@ -166,6 +217,30 @@ Test.run("imports and replaces a profile for one character", function()
     Test.equal(database.importedProfiles[1], result.profile)
     Test.equal(database.activeProfileID, leveling.id)
     Test.equal(database.selectedProfileID, leveling.id)
+end)
+
+Test.run("refuses to replace a profile that does not exist", function()
+    local registry = namespace.Profiles.New()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    registry:Register(leveling, { default = true })
+
+    local farming = decodedCopy(leveling)
+    farming.id = "gnome-mage-farming-v1"
+    farming.title = "Gnome Mage Farming"
+    local database = {}
+    local result = Codec.Replace(
+        Codec.Export(farming),
+        database,
+        registry,
+        namespace.Planner
+    )
+
+    Test.falsy(result.ok)
+    Test.truthy(string.find(result.error, "Use Import", 1, true))
+    Test.falsy(registry:Get(farming.id))
+    Test.equal(#(database.importedProfiles or {}), 0)
 end)
 
 Test.run("loads saved imports into a fresh registry in stored order", function()
