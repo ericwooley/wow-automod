@@ -15,7 +15,15 @@ Test.run("ships a valid Gnome Mage preset", function()
     Test.equal(#namespace.Preset.macros, 5)
     Test.equal(#namespace.Preset.actions, 10)
     Test.equal(#namespace.Preset.bindings, 10)
-    Test.equal(#namespace.Preset.cvars, 0)
+end)
+
+Test.run("does not manage runtime-owned action bar visibility", function()
+    for _, cvar in ipairs(namespace.Preset.cvars or {}) do
+        Test.falsy(
+            cvar.name == "alwaysShowActionBars",
+            "Gnome Mage profile must leave alwaysShowActionBars to the action bar owner"
+        )
+    end
 end)
 
 Test.finish()
