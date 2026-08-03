@@ -28,10 +28,51 @@ on login or `/reload`. If two profiles currently produce identical controls,
 switching between them still updates the active profile and its practical notes
 without creating an empty Restore Point.
 
+AutoMod identifies the current profile from live WoW APIs whenever the panel
+refreshes and again before Apply. No reload is required. Switching from one
+registered profile to another does not keep a Restore Point. AutoMod still
+captures a temporary rollback snapshot during the transaction and uses it if
+anything fails. The temporary snapshot is discarded after a successful switch.
+
+A Restore Point is retained only when the current AutoMod-managed macros,
+action slots, bindings, or supported settings match no registered profile.
+Unmanaged parts of the character's setup are not used to classify it as
+custom.
+
 The two initial profiles intentionally use the same familiar mouse-first
 controls. **Leveling** explains solo pulls, escapes, and finishing attacks.
 **Dungeons** explains tank threat, marked Polymorph targets, mana conservation,
 and group recovery.
+
+### Copying and importing profiles
+
+Click **Copy / Import** in the Profiles footer.
+
+To copy the selected profile:
+
+1. Click **Show Selected Profile** if needed.
+2. Use `Cmd+A`, then `Cmd+C` on macOS (`Ctrl+A`, then `Ctrl+C` elsewhere).
+3. Paste the profile text wherever you want to save or share it.
+
+To import or replace a profile:
+
+1. Replace the text in the window with the copied profile text.
+2. Click **Import / Replace**.
+3. Review the selected profile's full change preview and notes.
+4. Click **Apply Profile** when you want to change the character.
+
+Import is immediate and does not require a reload, but it changes only the
+profile preview until Apply. Imported profiles are stored per character in
+`AutoModDB` and load again on the next login or `/reload`. When edited text
+replaces an existing profile without advancing its version, AutoMod advances
+the imported version automatically.
+
+The exported `AUTOMOD_PROFILE_V1` format is percent-encoded data, not Lua.
+Import accepts only its fixed record types and validates the complete profile
+before adding or replacing anything. Macro bodies remain readable in the
+export and appear in full in the Apply preview. Imported macros using
+`/run`, `/script`, `/dump`, `/console`, or `/click` are rejected. Pasted Lua or
+malformed text is rejected and never executed.
 
 ## Declarative profile authoring
 
@@ -58,9 +99,10 @@ profile's `version` makes that profile eligible again while it is active.
 
 The addon snapshots every affected macro, action slot, binding, and setting
 before it changes anything. If applying one change fails, it attempts to roll
-back changes already made. A successful Apply adds a named Restore Point.
-Restoring an older point first snapshots the setup being replaced, so that
-restore can also be undone.
+back changes already made. A successful Apply from a custom setup adds a named
+Restore Point. Known-profile switches discard their temporary rollback
+snapshot after success. Restoring an older point first snapshots the setup
+being replaced, so that restore can also be undone.
 
 AutoMod keeps the fifty newest ordinary restore points for each character.
 Their names and notes live in `AutoModDB`, which the TOC declares with
@@ -146,6 +188,8 @@ back the macro and layout changes.
 ## Safety behavior
 
 - The selected profile is fully validated before mutation begins.
+- Imported profile text is parsed as non-executable data and fully validated
+  before it can replace a profile.
 - The included profiles are restricted to a Gnome Mage.
 - Unsupported actions in affected slots block Apply rather than being
   overwritten without a restorable snapshot.
@@ -169,11 +213,13 @@ Run:
 ```
 
 Tests use LuaJIT and cover profile registration and per-character selection,
-profile validation, pure change planning, automatic active-profile revision
-reconciliation, startup combat deferral, side-effect sequencing, rollback and
-narrowed recovery, combat refusal, macro scope, WoW adapter boundaries,
-per-character history migration and retention, named notes, selected
-transactional restores, player-facing UI descriptions, and Undo.
+live known-profile matching, safe text export/import and replacement, profile
+validation, pure change planning, automatic active-profile revision
+reconciliation, startup combat deferral, side-effect sequencing, transient and
+retained rollback snapshots, narrowed recovery, combat refusal, macro scope,
+WoW adapter boundaries, per-character history migration and retention, named
+notes, selected transactional restores, player-facing UI descriptions, and
+Undo.
 
 Install only while WoW is closed:
 

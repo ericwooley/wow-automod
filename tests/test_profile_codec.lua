@@ -1,0 +1,232 @@
+local Test = dofile("tests/testlib.lua")
+local namespace = {}
+
+assert(loadfile("AutoMod/Planner.lua"))("AutoMod", namespace)
+assert(loadfile("AutoMod/Profiles.lua"))("AutoMod", namespace)
+assert(loadfile("AutoMod/Preset.lua"))("AutoMod", namespace)
+assert(loadfile("AutoMod/ProfileCodec.lua"))("AutoMod", namespace)
+
+local Codec = namespace.ProfileCodec
+
+local function decodedCopy(profile)
+    local result = Codec.Decode(Codec.Export(profile), namespace.Planner)
+    Test.truthy(result.ok, result.error)
+    return result.profile
+end
+
+Test.run("round trips a complete profile with multiline macros", function()
+    local source = namespace.Profiles:Get("gnome-mage-leveling-v1")
+    local exported = Codec.Export(source)
+    local decoded = Codec.Decode(exported, namespace.Planner)
+
+    Test.truthy(string.find(
+        exported,
+        "AUTOMOD_PROFILE_V1",
+        1,
+        true
+    ) == 1)
+    Test.truthy(decoded.ok, decoded.error)
+    Test.truthy(string.find(
+        exported,
+        "/cast [@mouseover",
+        1,
+        true
+    ))
+    Test.equal(decoded.profile.id, source.id)
+    Test.equal(decoded.profile.title, source.title)
+    Test.equal(
+        decoded.profile.macros[1].body,
+        source.macros[1].body
+    )
+    Test.equal(Codec.Export(decoded.profile), exported)
+    Test.equal(
+        #namespace.Planner.ValidatePreset(decoded.profile),
+        0
+    )
+end)
+
+Test.run("rejects executable script commands in imported macros", function()
+    local profile = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    profile.macros[1].body = '/run print("unexpected")'
+
+    local result = Codec.Decode(
+        Codec.Export(profile),
+        namespace.Planner
+    )
+
+    Test.falsy(result.ok)
+    Test.truthy(string.find(
+        result.error,
+        "unsupported imported command /run",
+        1,
+        true
+    ))
+end)
+
+Test.run("round trips string macro icons supported by the profile contract", function()
+    local profile = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    profile.macros[1].icon = "Interface\\Icons\\Spell_Nature_Polymorph"
+
+    local result = Codec.Decode(
+        Codec.Export(profile),
+        namespace.Planner
+    )
+
+    Test.truthy(result.ok, result.error)
+    Test.equal(
+        result.profile.macros[1].icon,
+        "Interface\\Icons\\Spell_Nature_Polymorph"
+    )
+end)
+
+Test.run("rejects imported metadata that would overwhelm the profile UI", function()
+    local profile = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    profile.title = string.rep("x", 81)
+
+    local result = Codec.Decode(
+        Codec.Export(profile),
+        namespace.Planner
+    )
+
+    Test.falsy(result.ok)
+    Test.truthy(string.find(
+        result.error,
+        "title",
+        1,
+        true
+    ))
+end)
+
+Test.run("rejects executable Lua and malformed encoded text", function()
+    local luaResult = Codec.Decode(
+        'return { id = "unsafe", title = "Unsafe" }',
+        namespace.Planner
+    )
+    Test.falsy(luaResult.ok)
+    Test.truthy(string.find(
+        luaResult.error,
+        "AUTOMOD_PROFILE_V1",
+        1,
+        true
+    ))
+
+    local malformed = table.concat({
+        "AUTOMOD_PROFILE_V1",
+        "profile\tbad%ZZ\tBroken\t1\t1\t\tMAGE\tGnome",
+        "end",
+    }, "\n")
+    local malformedResult = Codec.Decode(malformed, namespace.Planner)
+    Test.falsy(malformedResult.ok)
+    Test.truthy(string.find(
+        malformedResult.error,
+        "percent encoding",
+        1,
+        true
+    ))
+end)
+
+Test.run("imports and replaces a profile for one character", function()
+    local registry = namespace.Profiles.New()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    registry:Register(leveling, { default = true })
+
+    local replacement = decodedCopy(leveling)
+    replacement.title = "My Gnome Mage Leveling"
+    replacement.description = "A personal leveling variation."
+    replacement.version = leveling.version
+    local database = {
+        activeProfileID = leveling.id,
+        selectedProfileID = leveling.id,
+    }
+
+    local result = Codec.Import(
+        Codec.Export(replacement),
+        database,
+        registry,
+        namespace.Planner
+    )
+
+    Test.truthy(result.ok, result.error)
+    Test.truthy(result.replaced)
+    Test.truthy(result.versionAdjusted)
+    Test.equal(result.profile.version, leveling.version + 1)
+    Test.equal(
+        registry:Get(leveling.id).title,
+        "My Gnome Mage Leveling"
+    )
+    Test.equal(#database.importedProfiles, 1)
+    Test.equal(database.importedProfiles[1], result.profile)
+    Test.equal(database.activeProfileID, leveling.id)
+    Test.equal(database.selectedProfileID, leveling.id)
+end)
+
+Test.run("loads saved imports into a fresh registry in stored order", function()
+    local builtInLeveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local builtInDungeons = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-dungeons-v1")
+    )
+    local replacement = decodedCopy(builtInDungeons)
+    replacement.title = "My Dungeon Profile"
+    replacement.version = builtInDungeons.version + 1
+    local extra = decodedCopy(builtInLeveling)
+    extra.id = "gnome-mage-farming-v1"
+    extra.title = "Gnome Mage Farming"
+    extra.version = 1
+
+    local registry = namespace.Profiles.New()
+    registry:Register(builtInLeveling, { default = true })
+    registry:Register(builtInDungeons)
+    local database = {
+        importedProfiles = {
+            replacement,
+            extra,
+        },
+    }
+
+    local result = Codec.LoadImported(
+        database,
+        registry,
+        namespace.Planner
+    )
+    local all = registry:All()
+
+    Test.equal(#result.errors, 0)
+    Test.equal(all[1].id, builtInLeveling.id)
+    Test.equal(all[2].title, "My Dungeon Profile")
+    Test.equal(all[3].id, extra.id)
+end)
+
+Test.run("does not replace a profile when validation fails", function()
+    local registry = namespace.Profiles.New()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    registry:Register(leveling, { default = true })
+
+    local invalid = decodedCopy(leveling)
+    invalid.title = "Invalid Duplicate Binding"
+    invalid.bindings[2].key = invalid.bindings[1].key
+    local database = {}
+    local result = Codec.Import(
+        Codec.Export(invalid),
+        database,
+        registry,
+        namespace.Planner
+    )
+
+    Test.falsy(result.ok)
+    Test.equal(registry:Get(leveling.id), leveling)
+    Test.equal(#(database.importedProfiles or {}), 0)
+end)
+
+Test.finish()

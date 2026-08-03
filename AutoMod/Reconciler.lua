@@ -140,6 +140,20 @@ function Reconciler.Reconcile(profile, database, dependencies)
         }
     end
 
+    local retainRestorePoint =
+        dependencies.retainRestorePoint ~= false
+    if dependencies.transitionProfile
+        and type(dependencies.profileMatches) == "function"
+    then
+        local matched, isMatch = pcall(
+            dependencies.profileMatches,
+            dependencies.transitionProfile
+        )
+        if matched and isMatch then
+            retainRestorePoint = false
+        end
+    end
+
     local captured, state = pcall(api.CaptureState, api, profile)
     if not captured then
         return validationFailure(
@@ -163,6 +177,9 @@ function Reconciler.Reconcile(profile, database, dependencies)
 
     if plan.totalChanges == 0 then
         Reconciler.MarkAppliedRevision(profile, database)
+        if not retainRestorePoint then
+            database.profileTransitionSource = nil
+        end
         return {
             status = "current",
             plan = plan,
@@ -180,7 +197,10 @@ function Reconciler.Reconcile(profile, database, dependencies)
         api,
         database,
         profile.version,
-        profile.title
+        profile.title,
+        {
+            retainRestorePoint = retainRestorePoint,
+        }
     )
     if not applied then
         return {
@@ -194,6 +214,9 @@ function Reconciler.Reconcile(profile, database, dependencies)
     end
 
     Reconciler.MarkAppliedRevision(profile, database)
+    if not retainRestorePoint then
+        database.profileTransitionSource = nil
+    end
     return {
         status = "applied",
         appliedCount = result.appliedCount,

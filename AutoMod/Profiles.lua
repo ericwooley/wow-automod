@@ -12,6 +12,24 @@ local function invalidRegistration(message)
     }
 end
 
+local function registrationError(profile)
+    if type(profile) ~= "table" then
+        return "Profile must be a table."
+    end
+
+    if type(profile.id) ~= "string" or profile.id == "" then
+        return "Profile must have a non-empty id."
+    end
+
+    if type(profile.title) ~= "string" or profile.title == "" then
+        return "Profile must have a non-empty title."
+    end
+
+    if type(profile.version) ~= "number" then
+        return "Profile must have a numeric version."
+    end
+end
+
 function Registry.New()
     return setmetatable({
         ordered = {},
@@ -22,21 +40,9 @@ end
 
 function Registry:Register(profile, options)
     options = options or {}
-
-    if type(profile) ~= "table" then
-        return invalidRegistration("Profile must be a table.")
-    end
-
-    if type(profile.id) ~= "string" or profile.id == "" then
-        return invalidRegistration("Profile must have a non-empty id.")
-    end
-
-    if type(profile.title) ~= "string" or profile.title == "" then
-        return invalidRegistration("Profile must have a non-empty title.")
-    end
-
-    if type(profile.version) ~= "number" then
-        return invalidRegistration("Profile must have a numeric version.")
+    local invalid = registrationError(profile)
+    if invalid then
+        return invalidRegistration(invalid)
     end
 
     if self.byID[profile.id] then
@@ -55,6 +61,33 @@ function Registry:Register(profile, options)
     return {
         ok = true,
         profile = profile,
+    }
+end
+
+function Registry:Replace(profile)
+    local invalid = registrationError(profile)
+    if invalid then
+        return invalidRegistration(invalid)
+    end
+
+    local previous = self.byID[profile.id]
+    if not previous then
+        return self:Register(profile)
+    end
+
+    for index, registered in ipairs(self.ordered) do
+        if registered.id == profile.id then
+            self.ordered[index] = profile
+            break
+        end
+    end
+    self.byID[profile.id] = profile
+
+    return {
+        ok = true,
+        profile = profile,
+        previous = previous,
+        replaced = true,
     }
 end
 
@@ -113,17 +146,24 @@ function Registry:FindMatching(database, planProfile)
     end
 
     for _, profile in ipairs(self:MatchingOrder(database)) do
-        local planned, plan = pcall(planProfile, profile)
-        if planned
-            and type(plan) == "table"
-            and #(plan.errors or {}) == 0
-            and plan.totalChanges == 0
-        then
+        if self:ProfileMatches(profile, planProfile) then
             return profile
         end
     end
 
     return nil
+end
+
+function Registry:ProfileMatches(profile, planProfile)
+    if type(profile) ~= "table" or type(planProfile) ~= "function" then
+        return false
+    end
+
+    local planned, plan = pcall(planProfile, profile)
+    return planned
+        and type(plan) == "table"
+        and #(plan.errors or {}) == 0
+        and plan.totalChanges == 0
 end
 
 function Registry:Initialize(database)

@@ -55,8 +55,9 @@ local function dependencies()
             appliedCount = 2,
         },
     }
-    function engine.Apply()
+    function engine.Apply(_, _, _, _, _, _, options)
         calls[#calls + 1] = "apply"
+        engine.options = options
         return engine.result
     end
 
@@ -271,6 +272,22 @@ Test.run("reports a failed apply without marking the revision", function()
     Test.equal(result.error, "forced failure")
     Test.truthy(result.rolledBack)
     Test.falsy(database.lastAppliedPresetVersion)
+end)
+
+Test.run("discards a persisted known transition after automatic apply", function()
+    local deps = dependencies()
+    deps.retainRestorePoint = false
+    local database = {
+        profileTransitionSource = {
+            id = "previous-profile-version",
+        },
+    }
+
+    local result = Reconciler.Reconcile(profile(), database, deps)
+
+    Test.equal(result.status, "applied")
+    Test.falsy(deps.engine.options.retainRestorePoint)
+    Test.falsy(database.profileTransitionSource)
 end)
 
 Test.finish()

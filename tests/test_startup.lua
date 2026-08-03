@@ -13,10 +13,37 @@ local namespace = {
     Planner = {},
     Engine = {},
 }
+namespace.API.CaptureState = function(_, profile)
+    return {
+        profileID = profile.id,
+    }
+end
+namespace.Planner.BuildPlan = function(profile, state)
+    Test.equal(profile.id, state.profileID)
+    return {
+        errors = {},
+        totalChanges = 0,
+    }
+end
 
 local profilesInitialized = 0
+local importedProfilesLoaded = 0
+namespace.ProfileCodec = {
+    LoadImported = function(database, registry, planner)
+        importedProfilesLoaded = importedProfilesLoaded + 1
+        Test.equal(registry, namespace.Profiles)
+        Test.equal(planner, namespace.Planner)
+        database.importedProfiles = database.importedProfiles or {}
+        database.profileTransitionSource = levelingProfile
+        return {
+            ok = true,
+            errors = {},
+        }
+    end,
+}
 namespace.Profiles = {
     Initialize = function(_, database)
+        Test.equal(importedProfilesLoaded, 1)
         profilesInitialized = profilesInitialized + 1
         database.activeProfileID = levelingProfile.id
         database.selectedProfileID = dungeonProfile.id
@@ -30,6 +57,10 @@ namespace.Profiles = {
     end,
     Selected = function()
         return dungeonProfile
+    end,
+    ProfileMatches = function(_, profile, planProfile)
+        local plan = planProfile(profile)
+        return #plan.errors == 0 and plan.totalChanges == 0
     end,
 }
 
@@ -69,6 +100,13 @@ namespace.Reconciler = {
         Test.equal(dependencies.api, namespace.API)
         Test.equal(dependencies.planner, namespace.Planner)
         Test.equal(dependencies.engine, namespace.Engine)
+        Test.equal(
+            dependencies.transitionProfile,
+            levelingProfile
+        )
+        Test.truthy(
+            dependencies.profileMatches(levelingProfile)
+        )
 
         if reconcileCalls == 1 then
             return {
@@ -123,6 +161,7 @@ Test.run("retries a combat-deferred startup profile after combat", function()
     eventHandler(nil, "PLAYER_LOGIN")
 
     Test.truthy(initializedDatabase)
+    Test.equal(importedProfilesLoaded, 1)
     Test.equal(profilesInitialized, 1)
     Test.equal(namespace.Preset, dungeonProfile)
     Test.equal(initializedDatabase.activeProfileID, levelingProfile.id)

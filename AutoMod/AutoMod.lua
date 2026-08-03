@@ -22,6 +22,21 @@ local function reconcileProfile()
             api = AutoMod.API,
             planner = AutoMod.Planner,
             engine = AutoMod.Engine,
+            transitionProfile = AutoModDB.profileTransitionSource,
+            profileMatches = function(candidate)
+                return AutoMod.Profiles:ProfileMatches(
+                    candidate,
+                    function(profileToMatch)
+                        local state = AutoMod.API:CaptureState(
+                            profileToMatch
+                        )
+                        return AutoMod.Planner.BuildPlan(
+                            profileToMatch,
+                            state
+                        )
+                    end
+                )
+            end,
         }
     )
 
@@ -71,6 +86,11 @@ local function initialize()
     }
 
     AutoMod.History.Initialize(AutoModDB)
+    AutoMod.ProfileCodec.LoadImported(
+        AutoModDB,
+        AutoMod.Profiles,
+        AutoMod.Planner
+    )
     local profileState = AutoMod.Profiles:Initialize(AutoModDB)
     AutoMod.Preset = profileState.selected
     AutoMod.Database = AutoModDB
@@ -94,7 +114,7 @@ local function initialize()
             AutoMod.UI:ShowHistory()
         elseif command == "help" then
             printMessage(
-                "New versions of the active profile apply on login or /reload. /automod opens Profiles; /automod history opens this character's Restore Points; /automod apply applies the selected profile; /automod undo restores the latest point."
+                "New versions of the active profile apply on login or /reload. /automod opens Profiles, including Copy / Import; /automod history opens this character's Restore Points; /automod apply applies the selected profile; /automod undo restores the latest point."
             )
         else
             AutoMod.UI:Toggle()

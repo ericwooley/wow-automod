@@ -42,6 +42,24 @@ Test.run("describes settings without raw cvar identifiers", function()
     Test.equal(text, "Always show action bars: On")
 end)
 
+Test.run("shows complete macro bodies in the apply preview", function()
+    local text = namespace.UI.DescribeChange("macros", {
+        name = "PolyMouse",
+        description = 'Update macro "PolyMouse"',
+        after = {
+            body = "#showtooltip Polymorph\n/stopcasting\n/cast [@mouseover,harm,nodead][] Polymorph",
+        },
+    })
+
+    Test.equal(
+        text,
+        'Update macro "PolyMouse":\n'
+            .. "#showtooltip Polymorph\n"
+            .. "/stopcasting\n"
+            .. "/cast [@mouseover,harm,nodead][] Polymorph"
+    )
+end)
+
 Test.run("formats recovery errors by affected category", function()
     local details = namespace.UI.FormatRecoveryErrors({
         {
@@ -349,6 +367,154 @@ Test.run("suppresses the restored profile instead of the selected preview", func
     Test.equal(suppressedProfile, leveling)
 end)
 
+Test.run("opens copy text for the selected profile without changing it", function()
+    local selected = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    namespace.Preset = selected
+    namespace.ProfileCodec = {
+        Export = function(profile)
+            Test.equal(profile, selected)
+            return "AUTOMOD_PROFILE_V1\nprofile text\nend"
+        end,
+    }
+
+    local input = {
+        text = "",
+        SetText = function(self, text)
+            self.text = text
+        end,
+        GetText = function(self)
+            return self.text
+        end,
+        HighlightText = function(self)
+            self.highlighted = true
+        end,
+        SetFocus = function(self)
+            self.focused = true
+        end,
+        SetHeight = function() end,
+    }
+    local frame = {
+        Show = function(self)
+            self.shown = true
+        end,
+    }
+    local status = {
+        SetText = function(self, text)
+            self.text = text
+        end,
+        SetTextColor = function() end,
+    }
+    local controller = setmetatable({
+        profileTextInput = input,
+        profileTextFrame = frame,
+        profileTextStatus = status,
+        profileTextScroll = {
+            UpdateScrollChildRect = function() end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+
+    controller:ShowProfileText()
+
+    Test.equal(
+        input.text,
+        "AUTOMOD_PROFILE_V1\nprofile text\nend"
+    )
+    Test.truthy(input.highlighted)
+    Test.truthy(input.focused)
+    Test.truthy(frame.shown)
+    Test.truthy(string.find(status.text, "Copy", 1, true))
+end)
+
+Test.run("imports a replacement as a preview and remembers the known source", function()
+    local registry = namespace.Profiles.New()
+    local leveling = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    registry:Register(leveling, { default = true })
+    namespace.Profiles = registry
+    namespace.Preset = leveling
+    local imported = {
+        id = leveling.id,
+        title = "My Gnome Mage Leveling",
+        version = 7,
+    }
+    namespace.ProfileCodec = {
+        Import = function(text, database, targetRegistry, planner)
+            Test.equal(text, "pasted profile text")
+            Test.equal(targetRegistry, registry)
+            Test.equal(planner, namespace.Planner)
+            targetRegistry:Replace(imported)
+            database.importedProfiles = { imported }
+            return {
+                ok = true,
+                profile = imported,
+                replaced = true,
+                versionAdjusted = true,
+            }
+        end,
+        Export = function()
+            return "normalized imported profile"
+        end,
+    }
+
+    local input = {
+        GetText = function()
+            return "pasted profile text"
+        end,
+        SetText = function(self, text)
+            self.text = text
+        end,
+        SetHeight = function() end,
+    }
+    local status = {
+        SetText = function(self, text)
+            self.text = text
+        end,
+        SetTextColor = function() end,
+    }
+    local refreshed = false
+    local database = {
+        activeProfileID = leveling.id,
+        selectedProfileID = leveling.id,
+    }
+    local controller = setmetatable({
+        currentProfileMatch = leveling,
+        database = database,
+        profileTextInput = input,
+        profileTextStatus = status,
+        profileTextScroll = {
+            UpdateScrollChildRect = function() end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function()
+        refreshed = true
+    end
+
+    controller:ImportProfileText()
+
+    Test.truthy(refreshed)
+    Test.equal(namespace.Preset, imported)
+    Test.equal(database.selectedProfileID, imported.id)
+    Test.equal(database.profileTransitionSource, leveling)
+    Test.truthy(string.find(status.text, "Imported", 1, true))
+    Test.truthy(string.find(
+        controller.notice.text,
+        "preview",
+        1,
+        true
+    ))
+end)
+
 Test.run("previews the full selected snapshot name notes and restore state", function()
     local fullName = "Before a very long control iteration with every detail visible"
     local fullNotes = table.concat({
@@ -617,6 +783,10 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.detailsNotesInput)
     Test.truthy(namespace.UI.detailsChangesContent)
     Test.truthy(namespace.UI.detailsRestoreButton)
+    Test.truthy(namespace.UI.profileTextButton)
+    Test.truthy(namespace.UI.profileTextFrame)
+    Test.truthy(namespace.UI.profileTextInput)
+    Test.truthy(namespace.UI.profileTextImportButton)
     Test.equal(#namespace.UI.profileRows, 2)
     Test.equal(namespace.UI.selectedSnapshotID, 1)
     namespace.UI:SelectSnapshot(1)

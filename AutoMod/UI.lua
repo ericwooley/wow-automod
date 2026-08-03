@@ -280,7 +280,14 @@ function UI.ActionPreview(preset)
 end
 
 function UI.DescribeChange(category, change)
-    if category == "bindings" then
+    if category == "macros"
+        and change.after
+        and type(change.after.body) == "string"
+    then
+        return tostring(change.description or "Update macro")
+            .. ":\n"
+            .. change.after.body
+    elseif category == "bindings" then
         local text = displayKey(change.key)
             .. " → "
             .. (change.actionName or "Action slot " .. change.slot)
@@ -435,7 +442,7 @@ function UI:Initialize(database)
         "UIPanelButtonTemplate"
     )
     self.applyButton = applyButton
-    applyButton:SetSize(210, 30)
+    applyButton:SetSize(140, 30)
     applyButton:SetPoint("BOTTOMRIGHT", -18, 42)
     applyButton:SetText("Apply Profile")
     applyButton:SetScript("OnClick", function()
@@ -449,11 +456,25 @@ function UI:Initialize(database)
         "UIPanelButtonTemplate"
     )
     self.undoButton = undoButton
-    undoButton:SetSize(210, 30)
+    undoButton:SetSize(140, 30)
     undoButton:SetPoint("BOTTOMLEFT", 18, 42)
     undoButton:SetText("Undo Last Apply")
     undoButton:SetScript("OnClick", function()
         self:SecondaryAction()
+    end)
+
+    local profileTextButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.profileTextButton = profileTextButton
+    profileTextButton:SetSize(140, 30)
+    profileTextButton:SetPoint("BOTTOM", 0, 42)
+    profileTextButton:SetText("Copy / Import")
+    profileTextButton:SetScript("OnClick", function()
+        self:ShowProfileText()
     end)
 
     local hint = frame:CreateFontString(
@@ -507,8 +528,10 @@ function UI:Initialize(database)
     end)
 
     self:InitializeDetailsFrame()
+    self:InitializeProfileTextFrame()
     frame:SetScript("OnHide", function()
         self.detailsFrame:Hide()
+        self.profileTextFrame:Hide()
     end)
 end
 
@@ -717,6 +740,135 @@ function UI:InitializeDetailsFrame()
 
     if UISpecialFrames then
         table.insert(UISpecialFrames, "AutoModRestorePointDetailsFrame")
+    end
+end
+
+function UI.ProfileTextHeight(text)
+    local lineCount = 0
+    for _ in string.gmatch(tostring(text or "") .. "\n", "(.-)\n") do
+        lineCount = lineCount + 1
+    end
+    return math.max(390, lineCount * 15 + 20)
+end
+
+function UI:InitializeProfileTextFrame()
+    local frame = CreateFrame(
+        "Frame",
+        "AutoModProfileTextFrame",
+        UIParent,
+        "BasicFrameTemplateWithInset"
+    )
+    self.profileTextFrame = frame
+    frame:SetSize(620, 570)
+    frame:SetPoint("CENTER")
+    frame:SetClampedToScreen(true)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:Hide()
+
+    if frame.TitleText then
+        frame.TitleText:SetText("Copy / Import Profile")
+    end
+
+    local instructions = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontHighlightSmall"
+    )
+    instructions:SetPoint("TOPLEFT", 18, -36)
+    instructions:SetPoint("TOPRIGHT", -18, -36)
+    instructions:SetJustifyH("LEFT")
+    instructions:SetJustifyV("TOP")
+    instructions:SetWordWrap(true)
+    instructions:SetText(
+        "Copy: use Cmd/Ctrl+A, then Cmd/Ctrl+C. Import: replace this text, paste a profile, then click Import / Replace. Pasted text is validated as data and never executed as Lua."
+    )
+
+    local container = CreateFrame("Frame", nil, frame)
+    container:SetPoint("TOPLEFT", 18, -88)
+    container:SetPoint("BOTTOMRIGHT", -18, 102)
+
+    local background = container:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints()
+    background:SetColorTexture(0.04, 0.04, 0.04, 0.9)
+
+    local scroll = CreateFrame(
+        "ScrollFrame",
+        "AutoModProfileTextScrollFrame",
+        container,
+        "UIPanelScrollFrameTemplate"
+    )
+    self.profileTextScroll = scroll
+    scroll:SetPoint("TOPLEFT", 8, -8)
+    scroll:SetPoint("BOTTOMRIGHT", -28, 8)
+
+    local input = CreateFrame("EditBox", nil, scroll)
+    self.profileTextInput = input
+    input:SetWidth(548)
+    input:SetHeight(390)
+    input:SetAutoFocus(false)
+    input:SetMultiLine(true)
+    input:SetMaxLetters(AutoMod.ProfileCodec.MAX_TEXT_LENGTH)
+    input:SetFontObject(
+        _G.GameFontHighlightSmall or GameFontHighlightSmall
+    )
+    input:SetScript("OnTextChanged", function(edit)
+        edit:SetHeight(UI.ProfileTextHeight(edit:GetText()))
+        scroll:UpdateScrollChildRect()
+    end)
+    input:SetScript("OnEscapePressed", function(edit)
+        edit:ClearFocus()
+    end)
+    scroll:SetScrollChild(input)
+
+    local exportButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.profileTextExportButton = exportButton
+    exportButton:SetSize(220, 30)
+    exportButton:SetPoint("BOTTOMLEFT", 18, 48)
+    exportButton:SetText("Show Selected Profile")
+    exportButton:SetScript("OnClick", function()
+        self:ShowProfileText()
+    end)
+
+    local importButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.profileTextImportButton = importButton
+    importButton:SetSize(220, 30)
+    importButton:SetPoint("BOTTOMRIGHT", -18, 48)
+    importButton:SetText("Import / Replace")
+    importButton:SetScript("OnClick", function()
+        self:ImportProfileText()
+    end)
+
+    local status = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontDisableSmall"
+    )
+    self.profileTextStatus = status
+    status:SetPoint("BOTTOMLEFT", 18, 18)
+    status:SetPoint("BOTTOMRIGHT", -18, 18)
+    status:SetJustifyH("CENTER")
+    status:SetWordWrap(true)
+    status:SetText(
+        "Importing changes the profile preview only. Apply Profile remains a separate step."
+    )
+
+    if UISpecialFrames then
+        table.insert(UISpecialFrames, "AutoModProfileTextFrame")
     end
 end
 
@@ -1053,6 +1205,98 @@ function UI:SelectProfile(profileID)
     self:Refresh()
 end
 
+function UI:SetProfileTextStatus(text, color)
+    self.profileTextStatus:SetText(text)
+    self.profileTextStatus:SetTextColor(
+        color[1],
+        color[2],
+        color[3]
+    )
+end
+
+function UI:ShowProfileText()
+    local exported, text = pcall(
+        AutoMod.ProfileCodec.Export,
+        AutoMod.Preset
+    )
+    self.profileTextFrame:Show()
+    if not exported then
+        self:SetProfileTextStatus(
+            "Could not export this profile: " .. tostring(text),
+            COLORS.red
+        )
+        return
+    end
+
+    self.profileTextInput:SetText(text)
+    self.profileTextInput:SetHeight(UI.ProfileTextHeight(text))
+    self.profileTextScroll:UpdateScrollChildRect()
+    self.profileTextInput:SetFocus()
+    self.profileTextInput:HighlightText()
+    self:SetProfileTextStatus(
+        "Copy the selected text with Cmd/Ctrl+C. Editing this box changes nothing until Import / Replace is clicked.",
+        COLORS.normal
+    )
+end
+
+function UI:ImportProfileText()
+    local previousMatch = self.currentProfileMatch
+    local imported, result = pcall(
+        AutoMod.ProfileCodec.Import,
+        self.profileTextInput:GetText(),
+        self.database,
+        AutoMod.Profiles,
+        AutoMod.Planner
+    )
+    if not imported then
+        self:SetProfileTextStatus(
+            "Profile import failed safely: " .. tostring(result),
+            COLORS.red
+        )
+        return
+    end
+    if not result.ok then
+        self:SetProfileTextStatus(result.error, COLORS.red)
+        return
+    end
+
+    if result.replaced
+        and previousMatch
+        and previousMatch.id == result.profile.id
+    then
+        self.database.profileTransitionSource = previousMatch
+    end
+
+    AutoMod.Profiles:Select(self.database, result.profile.id)
+    AutoMod.Preset = result.profile
+    local normalized = AutoMod.ProfileCodec.Export(result.profile)
+    self.profileTextInput:SetText(normalized)
+    self.profileTextInput:SetHeight(UI.ProfileTextHeight(normalized))
+    self.profileTextScroll:UpdateScrollChildRect()
+
+    local versionNote = result.versionAdjusted
+            and " Its version was advanced to v"
+                .. result.profile.version
+                .. "."
+        or ""
+    self:SetProfileTextStatus(
+        "Imported "
+            .. result.profile.title
+            .. "."
+            .. versionNote
+            .. " Review the preview, then use Apply Profile when ready.",
+        COLORS.green
+    )
+    self.notice = {
+        text = "Imported "
+            .. result.profile.title
+            .. " as a preview. Nothing has changed on your character.",
+        color = COLORS.green,
+    }
+    self.mode = "setup"
+    self:Refresh()
+end
+
 function UI:SelectSnapshot(snapshotID)
     self.selectedSnapshotID = snapshotID
     self.notice = nil
@@ -1071,16 +1315,21 @@ function UI:ConfigureSetupFooter()
     self.footerLine:SetPoint("BOTTOMRIGHT", -14, 82)
 
     self.undoButton:ClearAllPoints()
-    self.undoButton:SetSize(220, 30)
+    self.undoButton:SetSize(140, 30)
     self.undoButton:SetPoint("BOTTOMLEFT", 18, 42)
     self.undoButton:SetText("Undo Latest")
     self.undoButton:Show()
 
     self.applyButton:ClearAllPoints()
-    self.applyButton:SetSize(220, 30)
+    self.applyButton:SetSize(140, 30)
     self.applyButton:SetPoint("BOTTOMRIGHT", -18, 42)
     self.applyButton:SetText("Apply Profile")
     self.applyButton:Show()
+
+    self.profileTextButton:ClearAllPoints()
+    self.profileTextButton:SetSize(140, 30)
+    self.profileTextButton:SetPoint("BOTTOM", 0, 42)
+    self.profileTextButton:Show()
 
     self.hint:SetText(
         "Selecting previews only. Apply Profile changes controls out of combat."
@@ -1112,6 +1361,7 @@ function UI:ConfigureHistoryFooter(selected, recovery)
         self.applyButton:SetPoint("BOTTOM", 0, 42)
     end
     self.applyButton:Show()
+    self.profileTextButton:Hide()
 
     self.hint:SetText(
         "Restore points are per character. Opening details changes nothing."
@@ -1329,17 +1579,31 @@ function UI:Refresh()
     local state = AutoMod.API:CaptureState(preset)
     local plan = AutoMod.Planner.BuildPlan(preset, state)
     self.plan = plan
-    self.currentProfileMatch = AutoMod.Profiles:FindMatching(
-        self.database,
-        function(candidate)
-            if candidate.id == preset.id then
-                return plan
-            end
 
-            local candidateState = AutoMod.API:CaptureState(candidate)
-            return AutoMod.Planner.BuildPlan(candidate, candidateState)
+    local function planCandidate(candidate)
+        if candidate == preset then
+            return plan
         end
-    )
+
+        local candidateState = AutoMod.API:CaptureState(candidate)
+        return AutoMod.Planner.BuildPlan(candidate, candidateState)
+    end
+
+    local transitionSource = self.database.profileTransitionSource
+    if transitionSource
+        and AutoMod.Profiles:ProfileMatches(
+            transitionSource,
+            planCandidate
+        )
+    then
+        self.currentProfileMatch = transitionSource
+    else
+        self.database.profileTransitionSource = nil
+        self.currentProfileMatch = AutoMod.Profiles:FindMatching(
+            self.database,
+            planCandidate
+        )
+    end
 
     self.subtitle:SetText(
         preset.title
@@ -1599,6 +1863,7 @@ function UI:Apply()
     if self.plan.totalChanges == 0 then
         AutoMod.Profiles:Activate(self.database, profile.id)
         AutoMod.Reconciler.MarkAppliedRevision(profile, self.database)
+        self.database.profileTransitionSource = nil
         self.notice = {
             text = profile.title
                 .. " is now active. Your controls already matched, so no restore point was created.",
@@ -1626,6 +1891,7 @@ function UI:Apply()
             profile,
             self.database
         )
+        self.database.profileTransitionSource = nil
         self.notice = {
             text = profile.title .. " is now active. "
                 .. result.appliedCount
