@@ -79,6 +79,8 @@ Test.run("applies a new profile revision and records it", function()
     Test.equal(result.appliedCount, 2)
     Test.equal(database.lastAppliedPresetID, "mage-leveling")
     Test.equal(database.lastAppliedPresetVersion, 2)
+    Test.equal(database.activeProfileID, "mage-leveling")
+    Test.equal(database.activeProfileTitle, "Mage Leveling")
     Test.equal(
         database.currentControlNotes,
         "Use 1 for Frostbolt.\nUse Mouse 4 for Polymorph."
@@ -105,6 +107,8 @@ Test.run("honors undo suppression until the profile version changes", function()
     local deps = dependencies()
     local database = {}
     Reconciler.SuppressRevision(profile(), database)
+    Test.equal(database.activeProfileID, "mage-leveling")
+    Test.equal(database.activeProfileTitle, "Mage Leveling")
 
     local result = Reconciler.Reconcile(profile(), database, deps)
 
@@ -218,6 +222,7 @@ Test.run("records a matching profile without invoking the engine", function()
 
     Test.equal(result.status, "current")
     Test.equal(database.lastAppliedPresetVersion, 2)
+    Test.equal(database.activeProfileID, "mage-leveling")
     Test.equal(deps.calls[#deps.calls], "plan")
 end)
 

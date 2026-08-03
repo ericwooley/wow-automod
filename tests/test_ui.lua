@@ -2,6 +2,7 @@ local Test = dofile("tests/testlib.lua")
 local namespace = {}
 
 assert(loadfile("AutoMod/History.lua"))("AutoMod", namespace)
+assert(loadfile("AutoMod/Profiles.lua"))("AutoMod", namespace)
 assert(loadfile("AutoMod/UI.lua"))("AutoMod", namespace)
 
 Test.run("describes bindings with player-facing labels", function()
@@ -97,9 +98,9 @@ Test.run("explains character history scope without overstating shared settings",
 end)
 
 Test.run("names proposed profiles and rollback history by user goal", function()
-    local labels = namespace.UI.NavigationLabels(5)
+    local labels = namespace.UI.NavigationLabels(2, 5)
 
-    Test.equal(labels.setup, "Recommended Setup")
+    Test.equal(labels.setup, "Profiles · 2")
     Test.equal(labels.history, "Restore Points · 5")
 end)
 
@@ -113,6 +114,169 @@ Test.run("formats selected snapshot metadata for the history list", function()
         end),
         "Aug 03, 2:15 PM · 3 changes"
     )
+end)
+
+Test.run("labels restore points with the profile that created them", function()
+    Test.equal(
+        namespace.UI.SnapshotMetadata({
+            timestamp = 12345,
+            entries = { {} },
+            presetTitle = "Gnome Mage Dungeons",
+            presetVersion = 1,
+        }, function()
+            return "Aug 03, 2:15 PM"
+        end),
+        "Aug 03, 2:15 PM · 1 change · Gnome Mage Dungeons v1"
+    )
+end)
+
+Test.run("selecting a profile changes only the per-character preview", function()
+    local registry = namespace.Profiles.New()
+    local leveling = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    local dungeons = {
+        id = "gnome-mage-dungeons-v1",
+        title = "Gnome Mage Dungeons",
+        version = 1,
+    }
+    registry:Register(leveling, { default = true })
+    registry:Register(dungeons)
+    namespace.Profiles = registry
+    namespace.Preset = leveling
+
+    local refreshed = false
+    local controller = setmetatable({
+        database = {
+            activeProfileID = leveling.id,
+            selectedProfileID = leveling.id,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function()
+        refreshed = true
+    end
+
+    controller:SelectProfile(dungeons.id)
+
+    Test.truthy(refreshed)
+    Test.equal(namespace.Preset, dungeons)
+    Test.equal(controller.database.selectedProfileID, dungeons.id)
+    Test.equal(controller.database.activeProfileID, leveling.id)
+    Test.truthy(string.find(
+        controller.notice.text,
+        "Nothing has changed",
+        1,
+        true
+    ))
+end)
+
+Test.run("activates a matching selected profile without creating a restore point", function()
+    local registry = namespace.Profiles.New()
+    local leveling = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    local dungeons = {
+        id = "gnome-mage-dungeons-v1",
+        title = "Gnome Mage Dungeons",
+        version = 1,
+        usageNotes = { "Let the tank establish threat." },
+    }
+    registry:Register(leveling, { default = true })
+    registry:Register(dungeons)
+    namespace.Profiles = registry
+    namespace.Preset = dungeons
+
+    local database = {
+        activeProfileID = leveling.id,
+        selectedProfileID = dungeons.id,
+        snapshots = {},
+    }
+    local controller = setmetatable({
+        database = database,
+        plan = {
+            errors = {},
+            totalChanges = 0,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function() end
+    namespace.API = {
+        IsInCombat = function()
+            return false
+        end,
+    }
+    namespace.Engine = {
+        Apply = function()
+            error("matching profile must not invoke the apply engine")
+        end,
+    }
+    namespace.Reconciler = {
+        MarkAppliedRevision = function(profile, target)
+            target.lastAppliedPresetID = profile.id
+            target.lastAppliedPresetVersion = profile.version
+        end,
+    }
+
+    controller:Apply()
+
+    Test.equal(database.activeProfileID, dungeons.id)
+    Test.equal(database.selectedProfileID, dungeons.id)
+    Test.equal(database.lastAppliedPresetID, dungeons.id)
+    Test.equal(#database.snapshots, 0)
+    Test.truthy(string.find(
+        controller.notice.text,
+        "now active",
+        1,
+        true
+    ))
+end)
+
+Test.run("suppresses the restored profile instead of the selected preview", function()
+    local registry = namespace.Profiles.New()
+    local leveling = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    local dungeons = {
+        id = "gnome-mage-dungeons-v1",
+        title = "Gnome Mage Dungeons",
+        version = 1,
+    }
+    registry:Register(leveling, { default = true })
+    registry:Register(dungeons)
+    namespace.Profiles = registry
+
+    local suppressedProfile
+    namespace.Reconciler = {
+        SuppressAfterUndo = function(profile)
+            suppressedProfile = profile
+            return true
+        end,
+    }
+    local controller = setmetatable({
+        database = {
+            activeProfileID = leveling.id,
+            selectedProfileID = dungeons.id,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+
+    local suppressed = controller:SuppressRestoredProfile({
+        ok = true,
+        presetID = leveling.id,
+    })
+
+    Test.truthy(suppressed)
+    Test.equal(suppressedProfile, leveling)
 end)
 
 Test.run("previews the full selected snapshot name notes and restore state", function()
@@ -305,13 +469,29 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
         return frame
     end
 
-    namespace.Preset = {
+    local leveling = {
+        id = "gnome-mage-leveling-v1",
         title = "Gnome Mage Leveling",
         version = 4,
         usageNotes = {
             "Use 1 for Frostbolt.",
         },
+        actions = {},
     }
+    local dungeons = {
+        id = "gnome-mage-dungeons-v1",
+        title = "Gnome Mage Dungeons",
+        version = 1,
+        usageNotes = {
+            "Let the tank establish threat.",
+        },
+        actions = {},
+    }
+    local registry = namespace.Profiles.New()
+    registry:Register(leveling, { default = true })
+    registry:Register(dungeons)
+    namespace.Profiles = registry
+    namespace.Preset = leveling
     namespace.API = {
         CaptureState = function()
             return {}
@@ -335,6 +515,8 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     }
 
     local database = {
+        activeProfileID = leveling.id,
+        selectedProfileID = leveling.id,
         nextSnapshotID = 2,
         snapshots = {
             {
@@ -358,13 +540,14 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
 
     Test.truthy(namespace.UI.frame)
     Test.truthy(namespace.UI.historyTab)
-    Test.equal(namespace.UI.setupTab.text, "Recommended Setup")
+    Test.equal(namespace.UI.setupTab.text, "Profiles · 2")
     Test.equal(namespace.UI.historyTab.text, "Restore Points · 1")
     Test.truthy(namespace.UI.detailsFrame)
     Test.truthy(namespace.UI.detailsNameInput)
     Test.truthy(namespace.UI.detailsNotesInput)
     Test.truthy(namespace.UI.detailsChangesContent)
     Test.truthy(namespace.UI.detailsRestoreButton)
+    Test.equal(#namespace.UI.profileRows, 2)
     Test.equal(namespace.UI.selectedSnapshotID, 1)
     namespace.UI:SelectSnapshot(1)
     Test.truthy(namespace.UI.detailsFrame:IsShown())

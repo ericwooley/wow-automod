@@ -4,6 +4,7 @@ AutoMod = AutoMod or {}
 
 local UI = {
     rows = {},
+    profileRows = {},
     historyRows = {},
     detailsRows = {},
     mode = "setup",
@@ -69,9 +70,9 @@ local ACTION_KIND_LABELS = {
     spell = "Spell",
 }
 
-function UI.NavigationLabels(snapshotCount)
+function UI.NavigationLabels(profileCount, snapshotCount)
     return {
-        setup = "Recommended Setup",
+        setup = "Profiles · " .. tostring(profileCount or 0),
         history = "Restore Points · " .. tostring(snapshotCount or 0),
     }
 end
@@ -94,10 +95,21 @@ function UI.SnapshotMetadata(snapshot, timestampFormatter)
 
     local changeCount = #(snapshot.entries or {})
         + (snapshot.needsBindingSave and 1 or 0)
-    return formatted
+    local metadata = formatted
         .. " · "
         .. changeCount
         .. (changeCount == 1 and " change" or " changes")
+
+    if snapshot.presetTitle and snapshot.presetTitle ~= "" then
+        metadata = metadata
+            .. " · "
+            .. snapshot.presetTitle
+        if snapshot.presetVersion ~= nil then
+            metadata = metadata .. " v" .. tostring(snapshot.presetVersion)
+        end
+    end
+
+    return metadata
 end
 
 function UI.UsageNoteRows(notes)
@@ -376,7 +388,7 @@ function UI:Initialize(database)
     self.setupTab = setupTab
     setupTab:SetSize(188, 22)
     setupTab:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -8)
-    setupTab:SetText("Recommended Setup")
+    setupTab:SetText("Profiles")
     setupTab:SetScript("OnClick", function()
         self:SetMode("setup")
     end)
@@ -425,7 +437,7 @@ function UI:Initialize(database)
     self.applyButton = applyButton
     applyButton:SetSize(210, 30)
     applyButton:SetPoint("BOTTOMRIGHT", -18, 42)
-    applyButton:SetText("Apply Setup")
+    applyButton:SetText("Apply Profile")
     applyButton:SetScript("OnClick", function()
         self:PrimaryAction()
     end)
@@ -767,6 +779,101 @@ function UI:AddDetailsRow(text, color, spacing, fontObject)
     self.detailsContentHeight = self.detailsContentHeight + height
 end
 
+function UI:AcquireProfileRow(index)
+    local row = self.profileRows[index]
+    if not row then
+        row = CreateFrame("Button", nil, self.content)
+        row:SetSize(430, 62)
+
+        local background = row:CreateTexture(nil, "BACKGROUND")
+        row.background = background
+        background:SetAllPoints()
+        background:SetColorTexture(0.08, 0.06, 0.03, 0.65)
+
+        local highlight = row:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints()
+        highlight:SetColorTexture(0.35, 0.28, 0.12, 0.35)
+        row:SetHighlightTexture(highlight)
+
+        local name = row:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontHighlightSmall"
+        )
+        row.name = name
+        name:SetPoint("TOPLEFT", 10, -7)
+        name:SetPoint("TOPRIGHT", -10, -7)
+        name:SetJustifyH("LEFT")
+
+        local description = row:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontDisableSmall"
+        )
+        row.description = description
+        description:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
+        description:SetPoint("TOPRIGHT", name, "BOTTOMRIGHT", 0, -3)
+        description:SetJustifyH("LEFT")
+
+        local metadata = row:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontDisableSmall"
+        )
+        row.metadata = metadata
+        metadata:SetPoint("BOTTOMLEFT", 10, 6)
+        metadata:SetPoint("BOTTOMRIGHT", -10, 6)
+        metadata:SetJustifyH("LEFT")
+
+        row:SetScript("OnClick", function(clicked)
+            self:SelectProfile(clicked.profileID)
+        end)
+        self.profileRows[index] = row
+    end
+
+    row:Show()
+    return row
+end
+
+function UI:AddProfileRow(profile, index, activeProfile, selectedProfile)
+    local row = self:AcquireProfileRow(index)
+    local isActive = activeProfile and activeProfile.id == profile.id
+    local isSelected = selectedProfile and selectedProfile.id == profile.id
+
+    row.profileID = profile.id
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", 2, -self.contentHeight)
+    row.name:SetText(profile.title)
+    row.description:SetText(profile.description or "")
+
+    local state = isActive and "Active" or "Available"
+    if isSelected then
+        state = state .. " · Selected preview"
+        row.name:SetTextColor(
+            COLORS.gold[1],
+            COLORS.gold[2],
+            COLORS.gold[3]
+        )
+        row.background:SetColorTexture(0.20, 0.15, 0.06, 0.9)
+    else
+        row.name:SetTextColor(
+            COLORS.normal[1],
+            COLORS.normal[2],
+            COLORS.normal[3]
+        )
+        row.background:SetColorTexture(0.08, 0.06, 0.03, 0.65)
+    end
+    row.metadata:SetText("v" .. tostring(profile.version) .. " · " .. state)
+
+    self.contentHeight = self.contentHeight + 66
+end
+
+function UI:HideProfileRows()
+    for _, row in ipairs(self.profileRows) do
+        row:Hide()
+    end
+end
+
 function UI:AcquireHistoryRow(index)
     local row = self.historyRows[index]
     if not row then
@@ -921,6 +1028,31 @@ function UI:SetMode(mode)
     self:Refresh()
 end
 
+function UI:SelectProfile(profileID)
+    local result = AutoMod.Profiles:Select(self.database, profileID)
+    if not result.ok then
+        self.notice = {
+            text = result.error,
+            color = COLORS.red,
+        }
+        self:Refresh()
+        return
+    end
+
+    AutoMod.Preset = result.profile
+    self.mode = "setup"
+    self.notice = {
+        text = "Previewing "
+            .. result.profile.title
+            .. ". Nothing has changed on your character.",
+        color = COLORS.normal,
+    }
+    if self.detailsFrame then
+        self.detailsFrame:Hide()
+    end
+    self:Refresh()
+end
+
 function UI:SelectSnapshot(snapshotID)
     self.selectedSnapshotID = snapshotID
     self.notice = nil
@@ -947,11 +1079,11 @@ function UI:ConfigureSetupFooter()
     self.applyButton:ClearAllPoints()
     self.applyButton:SetSize(220, 30)
     self.applyButton:SetPoint("BOTTOMRIGHT", -18, 42)
-    self.applyButton:SetText("Apply Setup")
+    self.applyButton:SetText("Apply Profile")
     self.applyButton:Show()
 
     self.hint:SetText(
-        "Changes apply only out of combat. Type /automod anytime."
+        "Selecting previews only. Apply Profile changes controls out of combat."
     )
 end
 
@@ -1094,7 +1226,7 @@ function UI:RefreshHistory(preset, plan)
     local recovery = AutoMod.History.GetRecovery(self.database)
 
     self.subtitle:SetText(
-        preset.title
+        "Restore Points"
             .. "  •  "
             .. characterName()
             .. "  •  "
@@ -1116,7 +1248,7 @@ function UI:RefreshHistory(preset, plan)
         )
     elseif #snapshots == 0 then
         self:SetStatus(
-            "Apply a recommended setup to create this character's first restore point.",
+            "Apply a profile to create this character's first restore point.",
             COLORS.muted
         )
     else
@@ -1190,18 +1322,24 @@ end
 
 function UI:Refresh()
     AutoMod.History.Initialize(self.database)
-    local preset = AutoMod.Preset
+    local profiles = AutoMod.Profiles:All()
+    local preset = AutoMod.Profiles:Selected(self.database)
+    local activeProfile = AutoMod.Profiles:Active(self.database)
+    AutoMod.Preset = preset
     local state = AutoMod.API:CaptureState(preset)
     local plan = AutoMod.Planner.BuildPlan(preset, state)
     self.plan = plan
 
     self.subtitle:SetText(
         preset.title
-            .. "  •  recommended v"
+            .. "  •  v"
             .. preset.version
             .. "  •  "
-            .. plan.totalChanges
-            .. (plan.totalChanges == 1 and " change ready" or " changes ready")
+            .. (
+                activeProfile and activeProfile.id == preset.id
+                    and "Active"
+                    or "Preview"
+            )
     )
 
     self.rowCount = 0
@@ -1209,10 +1347,11 @@ function UI:Refresh()
     for _, row in ipairs(self.rows) do
         row:Hide()
     end
+    self:HideProfileRows()
     self:HideHistoryRows()
 
     local snapshotCount = #(self.database.snapshots or {})
-    local labels = UI.NavigationLabels(snapshotCount)
+    local labels = UI.NavigationLabels(#profiles, snapshotCount)
     self.setupTab:SetText(labels.setup)
     self.historyTab:SetText(labels.history)
     if self.mode == "history" then
@@ -1221,6 +1360,37 @@ function UI:Refresh()
     end
 
     self:ConfigureSetupFooter()
+
+    self:AddRow(
+        "Profiles · " .. #profiles,
+        COLORS.gold,
+        5,
+        "GameFontNormal"
+    )
+    self:AddRow(
+        "Select a profile to preview its controls and notes. Selection alone changes nothing.",
+        COLORS.muted,
+        8
+    )
+    for index, profile in ipairs(profiles) do
+        self:AddProfileRow(profile, index, activeProfile, preset)
+    end
+    self.contentHeight = self.contentHeight + 4
+    self:AddRow(
+        "Selected Profile",
+        COLORS.gold,
+        4,
+        "GameFontNormal"
+    )
+    self:AddRow(
+        preset.title .. " · v" .. tostring(preset.version),
+        COLORS.normal,
+        3,
+        "GameFontNormal"
+    )
+    if preset.description and preset.description ~= "" then
+        self:AddRow(preset.description, COLORS.muted, 8)
+    end
 
     if #plan.errors > 0 then
         if self.notice then
@@ -1249,7 +1419,22 @@ function UI:Refresh()
                 COLORS.orange
             )
         elseif plan.totalChanges == 0 then
-            self:SetStatus("You're already set up.", COLORS.green)
+            local isActiveRevision = self.database.activeProfileID == preset.id
+                and self.database.lastAppliedPresetID == preset.id
+                and self.database.lastAppliedPresetVersion == preset.version
+            if isActiveRevision then
+                self:SetStatus(
+                    preset.title .. " is active and your setup matches.",
+                    COLORS.green
+                )
+            else
+                self:SetStatus(
+                    "Ready to activate "
+                        .. preset.title
+                        .. ". Your controls already match, so no restore point is needed.",
+                    COLORS.normal
+                )
+            end
         else
             self:SetStatus(
                 plan.totalChanges
@@ -1283,7 +1468,7 @@ function UI:Refresh()
 
         if plan.totalChanges == 0 and #plan.skipped == 0 then
             self:AddRow(
-                "Everything in this preset already matches your character.",
+                "Everything in this profile already matches your character.",
                 COLORS.green,
                 4,
                 "GameFontNormal"
@@ -1322,9 +1507,12 @@ function UI:Refresh()
 
     self.content:SetHeight(math.max(self.contentHeight, 1))
 
+    local isActiveRevision = self.database.activeProfileID == preset.id
+        and self.database.lastAppliedPresetID == preset.id
+        and self.database.lastAppliedPresetVersion == preset.version
     local canApply = not AutoMod.API:IsInCombat()
         and #plan.errors == 0
-        and plan.totalChanges > 0
+        and (plan.totalChanges > 0 or not isActiveRevision)
         and not AutoMod.History.GetRecovery(self.database)
     self:SetButtonEnabled(self.applyButton, canApply)
     self:SetButtonEnabled(
@@ -1360,22 +1548,63 @@ function UI:Apply()
     self.notice = nil
     self:Refresh()
 
+    local profile = AutoMod.Preset
+    if AutoMod.API:IsInCombat() then
+        self.notice = {
+            text = "Finish combat before applying a profile.",
+            color = COLORS.orange,
+        }
+        self:Refresh()
+        return
+    end
+    if AutoMod.History.GetRecovery(self.database) then
+        self.notice = {
+            text = "Finish recovery before applying a profile.",
+            color = COLORS.red,
+        }
+        self:Refresh()
+        return
+    end
+    if #self.plan.errors > 0 then
+        self.notice = {
+            text = "This profile needs attention before it can be applied.",
+            color = COLORS.red,
+        }
+        self:Refresh()
+        return
+    end
+
+    if self.plan.totalChanges == 0 then
+        AutoMod.Profiles:Activate(self.database, profile.id)
+        AutoMod.Reconciler.MarkAppliedRevision(profile, self.database)
+        self.notice = {
+            text = profile.title
+                .. " is now active. Your controls already matched, so no restore point was created.",
+            color = COLORS.green,
+        }
+        self:Refresh()
+        return
+    end
+
     local result = AutoMod.Engine.Apply(
-        AutoMod.Preset.id,
+        profile.id,
         self.plan,
         AutoMod.API,
         self.database,
-        AutoMod.Preset.version,
-        AutoMod.Preset.title
+        profile.version,
+        profile.title
     )
 
     if result.ok then
+        AutoMod.Profiles:Activate(self.database, profile.id)
         AutoMod.Reconciler.MarkAppliedRevision(
-            AutoMod.Preset,
+            profile,
             self.database
         )
         self.notice = {
-            text = result.appliedCount
+            text = profile.title
+                .. " is now active. "
+                .. result.appliedCount
                 .. " changes applied. Your previous setup is saved as a Restore Point.",
             color = COLORS.green,
         }
@@ -1467,6 +1696,20 @@ function UI:RequestRestoreSelected()
     end
 end
 
+function UI:SuppressRestoredProfile(result)
+    local profile = result
+        and AutoMod.Profiles:Get(result.presetID)
+    if not profile then
+        return false
+    end
+
+    return AutoMod.Reconciler.SuppressAfterUndo(
+        profile,
+        result,
+        self.database
+    )
+end
+
 function UI:RestoreSelected()
     self.notice = nil
     local result = AutoMod.Engine.RestoreSnapshot(
@@ -1476,11 +1719,7 @@ function UI:RestoreSelected()
     )
 
     if result.ok then
-        AutoMod.Reconciler.SuppressAfterUndo(
-            AutoMod.Preset,
-            result,
-            self.database
-        )
+        self:SuppressRestoredProfile(result)
         self.notice = {
             text = result.restoredCount
                 .. " settings restored. The setup you replaced was saved as a new Restore Point.",
@@ -1551,11 +1790,7 @@ function UI:Undo()
 
     local result = AutoMod.Engine.Undo(AutoMod.API, self.database)
     if result.ok then
-        AutoMod.Reconciler.SuppressAfterUndo(
-            AutoMod.Preset,
-            result,
-            self.database
-        )
+        self:SuppressRestoredProfile(result)
         self.notice = {
             text = result.restoredCount
                 .. " previous settings restored. The setup you replaced is saved as a Restore Point.",

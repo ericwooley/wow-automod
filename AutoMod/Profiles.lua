@@ -96,6 +96,7 @@ function Registry:Initialize(database)
 
     if active then
         database.activeProfileID = active.id
+        database.activeProfileTitle = active.title
     end
     if selected then
         database.selectedProfileID = selected.id
@@ -131,6 +132,7 @@ function Registry:Activate(database, profileID)
     end
 
     database.activeProfileID = result.profile.id
+    database.activeProfileTitle = result.profile.title
     return result
 end
 

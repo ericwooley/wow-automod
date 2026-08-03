@@ -26,6 +26,8 @@ local function joinedUsageNotes(profile)
 end
 
 function Reconciler.MarkAppliedRevision(profile, database)
+    database.activeProfileID = profile.id
+    database.activeProfileTitle = profile.title
     database.lastAppliedPresetID = profile.id
     database.lastAppliedPresetVersion = profile.version
     database.currentControlNotes = joinedUsageNotes(profile)
@@ -34,6 +36,8 @@ function Reconciler.MarkAppliedRevision(profile, database)
 end
 
 function Reconciler.SuppressRevision(profile, database)
+    database.activeProfileID = profile.id
+    database.activeProfileTitle = profile.title
     database.autoApplySuppressedPresetID = profile.id
     database.autoApplySuppressedPresetVersion = profile.version
 

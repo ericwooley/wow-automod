@@ -14,8 +14,9 @@ local function showStartupProblem(message)
 end
 
 local function reconcileProfile()
+    local profile = AutoMod.Profiles:Active(AutoModDB)
     local result = AutoMod.Reconciler.Reconcile(
-        AutoMod.Preset,
+        profile,
         AutoModDB,
         {
             api = AutoMod.API,
@@ -70,6 +71,8 @@ local function initialize()
     }
 
     AutoMod.History.Initialize(AutoModDB)
+    local profileState = AutoMod.Profiles:Initialize(AutoModDB)
+    AutoMod.Preset = profileState.selected
     AutoMod.Database = AutoModDB
     AutoMod.UI:Initialize(AutoModDB)
 
@@ -91,7 +94,7 @@ local function initialize()
             AutoMod.UI:ShowHistory()
         elseif command == "help" then
             printMessage(
-                "New profile versions apply on login or /reload. /automod opens Recommended Setup; /automod history opens this character's Restore Points; /automod apply reapplies the profile; /automod undo restores the latest point."
+                "New versions of the active profile apply on login or /reload. /automod opens Profiles; /automod history opens this character's Restore Points; /automod apply applies the selected profile; /automod undo restores the latest point."
             )
         else
             AutoMod.UI:Toggle()

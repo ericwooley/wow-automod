@@ -1,9 +1,9 @@
 # AutoMod
 
-AutoMod is a data-driven World of Warcraft Classic Era addon that applies a
-declarative character profile on login or `/reload`.
+AutoMod is a data-driven World of Warcraft Classic Era addon for previewing,
+applying, and restoring declarative character profiles.
 
-The current preset is for a Gnome Mage. It can:
+The included **Gnome Mage Leveling** and **Gnome Mage Dungeons** profiles can:
 
 - create or update macros;
 - place known spells and managed macros on action-bar slots;
@@ -15,25 +15,46 @@ The current preset is for a Gnome Mage. It can:
 AutoMod never executes combat abilities or plays the game. It refuses to apply
 or undo changes during combat.
 
-## Declarative profile workflow
+## Profiles
 
-[`AutoMod/Preset.lua`](AutoMod/Preset.lua) is the source of truth. It is a
-human-readable Lua data file containing the desired macros, action slots,
-bindings, and supported settings.
+Open `/automod` to see the character's profile list. Selecting a profile only
+previews its complete changes and practical notes. **Apply Profile** makes the
+selected profile active and applies its changes. The selected preview and the
+active profile are remembered separately for each character, so browsing a
+different profile cannot silently switch the character on the next login.
+
+The active profile is the only profile eligible for automatic version updates
+on login or `/reload`. If two profiles currently produce identical controls,
+switching between them still updates the active profile and its practical notes
+without creating an empty Restore Point.
+
+The two initial profiles intentionally use the same familiar mouse-first
+controls. **Leveling** explains solo pulls, escapes, and finishing attacks.
+**Dungeons** explains tank threat, marked Polymorph targets, mana conservation,
+and group recovery.
+
+## Declarative profile authoring
+
+[`AutoMod/Preset.lua`](AutoMod/Preset.lua) is the source of truth for the
+included profiles. It is a human-readable Lua data file containing each
+profile's macros, action slots, bindings, supported settings, and practical
+notes. [`AutoMod/Profiles.lua`](AutoMod/Profiles.lua) owns ordered registration
+and per-character selection.
 
 1. Exit WoW so its current files and SavedVariables are stable.
-2. Update `AutoMod/Preset.lua` and increment its integer `version`.
+2. Add or update a profile in `AutoMod/Preset.lua`; increment that profile's
+   integer `version` when changing it.
 3. Run `./scripts/install.sh`.
-4. Launch WoW. AutoMod validates and applies the new profile version after
-   login. A `/reload` also counts as a new UI load.
+4. Launch WoW. AutoMod validates and applies a new version only when that
+   profile is active. A `/reload` also counts as a new UI load.
 
 WoW addons cannot open arbitrary `.txt` files. The profile is Lua because WoW
 can load it through `AutoMod.toc`; it remains data-only and does not perform
 changes itself.
 
-Each profile version is automatically applied at most once. This avoids
-overwriting intentional in-game changes on every login. Incrementing `version`
-makes a newly edited profile eligible again.
+Each active profile version is automatically applied at most once. This avoids
+overwriting intentional in-game changes on every login. Incrementing a
+profile's `version` makes that profile eligible again while it is active.
 
 The addon snapshots every affected macro, action slot, binding, and setting
 before it changes anything. If applying one change fails, it attempts to roll
@@ -48,12 +69,12 @@ point can contain changes to the character's active WoW keybinding set or to
 account-shared settings; restoring that point changes those included values
 even though the record itself belongs to one character.
 
-Each point appears in the compact **Restore Points** list. Selecting one opens a
-separate draggable **Restore Point Details** window with its complete name, full
-notes, and every managed value that **Restore This Setup** will put back.
-Opening or editing details does not change the character. Recovery-only state
-is kept separately, cannot be deleted, and must be completed before another
-restore.
+Each point appears in the compact **Restore Points** list with the profile and
+version associated with it. Selecting one opens a separate draggable
+**Restore Point Details** window with its complete name, full notes, and every
+managed value that **Restore This Setup** will put back. Opening or editing
+details does not change the character. Recovery-only state is kept separately,
+cannot be deleted, and must be completed before another restore.
 
 If only part of a restore succeeds, AutoMod keeps only the entries that still
 need recovery, identifies their categories, and directs you to retry
@@ -61,16 +82,16 @@ need recovery, identifies their categories, and directs you to retry
 finishes.
 
 Automatic application waits for combat to end. Validation or apply failures
-open the review panel and leave the manual **Apply Setup** and
+open the profile panel and leave the manual **Apply Profile** and
 **Undo Latest** controls available. After a successful restore, automatic
 application of that same profile version stays suppressed; a newer version or
 a manual Apply clears the suppression.
 
 Commands:
 
-- `/automod` opens or closes **Recommended Setup**.
+- `/automod` opens or closes **Profiles**.
 - `/automod history` opens this character's **Restore Points**.
-- `/automod apply` opens the panel and manually reapplies the profile.
+- `/automod apply` opens the panel and applies the selected profile.
 - `/automod undo` restores the newest Restore Point or finishes recovery.
 - `/automod status` opens the current review.
 - `/automod help` prints command help.
@@ -112,9 +133,9 @@ bindings are skipped too.
 - Use `Shift+1` for Arcane Intellect, `Shift+2` for Frost Armor, and
   `Shift+3`/`Shift+4` to make water and food.
 
-These notes are stored in `Preset.lua` beside the controls and appear in
-**Recommended Setup**. When AutoMod saves a control iteration, its notes are
-retained with the restore point and can be edited in
+These notes are stored in `Preset.lua` beside each profile and appear in the
+selected profile preview. When AutoMod saves a control iteration, its notes are
+retained with the Restore Point and can be edited in
 **Restore Point Details**.
 
 The Gnome Mage profile leaves action-bar visibility to WoW or the installed
@@ -124,12 +145,12 @@ back the macro and layout changes.
 
 ## Safety behavior
 
-- The preset is fully validated before mutation begins.
-- The preset is restricted to a Gnome Mage.
+- The selected profile is fully validated before mutation begins.
+- The included profiles are restricted to a Gnome Mage.
 - Unsupported actions in affected slots block Apply rather than being
   overwritten without a restorable snapshot.
 - Macro scope collisions block Apply.
-- Only `alwaysShowActionBars` and `autoLootDefault` are accepted as preset
+- Only `alwaysShowActionBars` and `autoLootDefault` are accepted as profile
   settings.
 - The installer refuses to run while WoW Classic is open.
 - Replacing an existing addon installation moves it to a timestamped backup
@@ -147,11 +168,12 @@ Run:
 ./scripts/validate.sh
 ```
 
-Tests use LuaJIT and cover profile validation, pure change planning, automatic
-revision reconciliation, startup combat deferral, side-effect sequencing,
-rollback and narrowed recovery, combat refusal, macro scope, WoW adapter
-boundaries, per-character history migration and retention, named notes,
-selected transactional restores, player-facing UI descriptions, and Undo.
+Tests use LuaJIT and cover profile registration and per-character selection,
+profile validation, pure change planning, automatic active-profile revision
+reconciliation, startup combat deferral, side-effect sequencing, rollback and
+narrowed recovery, combat refusal, macro scope, WoW adapter boundaries,
+per-character history migration and retention, named notes, selected
+transactional restores, player-facing UI descriptions, and Undo.
 
 Install only while WoW is closed:
 

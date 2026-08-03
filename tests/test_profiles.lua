@@ -56,6 +56,7 @@ Test.run("initializes per-character selection from a legacy applied profile", fu
     Test.equal(state.active, dungeons)
     Test.equal(state.selected, dungeons)
     Test.equal(database.activeProfileID, dungeons.id)
+    Test.equal(database.activeProfileTitle, dungeons.title)
     Test.equal(database.selectedProfileID, dungeons.id)
 end)
 
@@ -97,6 +98,7 @@ Test.run("falls back safely when stored profile identifiers are stale", function
     Test.equal(state.active, leveling)
     Test.equal(state.selected, leveling)
     Test.equal(database.activeProfileID, leveling.id)
+    Test.equal(database.activeProfileTitle, leveling.title)
     Test.equal(database.selectedProfileID, leveling.id)
 end)
 

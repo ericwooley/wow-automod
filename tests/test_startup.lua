@@ -1,12 +1,36 @@
 local Test = dofile("tests/testlib.lua")
+local levelingProfile = {
+    id = "mage-leveling",
+    version = 2,
+}
+local dungeonProfile = {
+    id = "mage-dungeons",
+    version = 1,
+}
 local namespace = {
-    Preset = {
-        id = "mage-leveling",
-        version = 2,
-    },
+    Preset = levelingProfile,
     API = {},
     Planner = {},
     Engine = {},
+}
+
+local profilesInitialized = 0
+namespace.Profiles = {
+    Initialize = function(_, database)
+        profilesInitialized = profilesInitialized + 1
+        database.activeProfileID = levelingProfile.id
+        database.selectedProfileID = dungeonProfile.id
+        return {
+            active = levelingProfile,
+            selected = dungeonProfile,
+        }
+    end,
+    Active = function()
+        return levelingProfile
+    end,
+    Selected = function()
+        return dungeonProfile
+    end,
 }
 
 local historyInitialized = 0
@@ -40,7 +64,7 @@ local reconcileCalls = 0
 namespace.Reconciler = {
     Reconcile = function(profile, database, dependencies)
         reconcileCalls = reconcileCalls + 1
-        Test.equal(profile, namespace.Preset)
+        Test.equal(profile, levelingProfile)
         Test.equal(database, AutoModDB)
         Test.equal(dependencies.api, namespace.API)
         Test.equal(dependencies.planner, namespace.Planner)
@@ -99,6 +123,10 @@ Test.run("retries a combat-deferred startup profile after combat", function()
     eventHandler(nil, "PLAYER_LOGIN")
 
     Test.truthy(initializedDatabase)
+    Test.equal(profilesInitialized, 1)
+    Test.equal(namespace.Preset, dungeonProfile)
+    Test.equal(initializedDatabase.activeProfileID, levelingProfile.id)
+    Test.equal(initializedDatabase.selectedProfileID, dungeonProfile.id)
     Test.equal(historyInitialized, 1)
     Test.equal(initializedDatabase.schemaVersion, 2)
     Test.equal(#timers, 1)

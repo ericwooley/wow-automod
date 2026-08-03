@@ -493,6 +493,9 @@ Test.run("restores a selected snapshot and saves the displaced setup", function(
     Test.truthy(applyResult.ok)
     local targetID = applyResult.snapshotID
 
+    database.lastAppliedPresetID = "gnome-mage-dungeons-v1"
+    database.lastAppliedPresetVersion = 1
+    database.activeProfileTitle = "Gnome Mage Dungeons"
     api.macros.FireBlast.body = "player iteration"
     api.actions[3] = { kind = "spell", id = 116 }
     api.bindings["3"] = "PLAYER_CHANGED"
@@ -511,6 +514,15 @@ Test.run("restores a selected snapshot and saves the displaced setup", function(
         database.snapshots[1].name,
         "Before restoring Before Gnome Mage Leveling v3"
     )
+    Test.equal(
+        database.snapshots[1].presetID,
+        "gnome-mage-dungeons-v1"
+    )
+    Test.equal(
+        database.snapshots[1].presetTitle,
+        "Gnome Mage Dungeons"
+    )
+    Test.equal(database.snapshots[1].presetVersion, 1)
     Test.equal(database.snapshots[1].entries[1].before.body, "player iteration")
     Test.equal(database.snapshots[2].id, targetID)
     Test.equal(result.savedSnapshotID, database.snapshots[1].id)

@@ -378,7 +378,8 @@ function Engine.RestoreSnapshot(snapshotID, api, database)
     end
 
     displaced.presetID = database.lastAppliedPresetID
-    displaced.presetTitle = target.presetTitle
+    displaced.presetTitle = database.activeProfileTitle
+        or target.presetTitle
     displaced.presetVersion = database.lastAppliedPresetVersion
     displaced.timestamp = api:GetTimestamp()
     displaced.name = "Before restoring " .. tostring(target.name)
