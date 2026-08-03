@@ -132,6 +132,15 @@ local UNSUPPORTED_MACRO_COMMANDS = {
     script = true,
 }
 
+local FIELD_RECORDS = {
+    action = true,
+    binding = true,
+    cvar = true,
+    macro = true,
+    note = true,
+    profile = true,
+}
+
 local function validateImportLimits(profile)
     if type(profile) ~= "table" then
         return failure("Imported profile must be a table.")
@@ -338,9 +347,18 @@ function Codec.Decode(text, planner)
                 )
             end
 
-            local row = fields(line)
+            local normalizedLine = line:gsub("<TAB>", "\t")
+            local row = fields(normalizedLine)
             local recordType = row[1]
             local countError
+            local spacedRecord = line:match("^([%a]+)%s")
+            if #row == 1 and FIELD_RECORDS[spacedRecord] then
+                return failure(
+                    "Line "
+                        .. lineNumber
+                        .. ": separate fields with the exact <TAB> token, not spaces."
+                )
+            end
 
             if recordType == "profile" then
                 countError = expectFields(row, 8, lineNumber)

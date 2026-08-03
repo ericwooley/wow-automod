@@ -9,6 +9,32 @@ Test.run("builds a question-first paste-ready profile prompt", function()
         "profile\tgnome-mage-leveling-v1\tGnome Mage Leveling\t6\t1\tSolo leveling\tMAGE\tGnome",
         "end",
     }, "\n")
+    local selectedProfile = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+        macros = {
+            { name = "FireBlast" },
+        },
+        actions = {
+            {
+                slot = 1,
+                kind = "spell",
+                name = "Frostbolt",
+            },
+            {
+                slot = 2,
+                kind = "macro",
+                name = "FireBlast",
+                label = "Fire Blast",
+            },
+        },
+        bindings = {
+            { slot = 1, key = "1" },
+            { slot = 1, key = "BUTTON5" },
+            { slot = 2, key = "BUTTON4" },
+        },
+    }
     local prompt = namespace.LLMPrompt.Build({
         name = "Omamagadin",
         realm = "Whitemane",
@@ -57,17 +83,65 @@ Test.run("builds a question-first paste-ready profile prompt", function()
                 keys = { "1", "BUTTON5" },
             },
         },
-    }, selectedProfileText)
+    }, selectedProfileText, selectedProfile)
 
     Test.truthy(string.find(
         prompt,
-        "Your first response must ask me",
+        "ask exactly three numbered questions",
         1,
         true
     ))
     Test.truthy(string.find(
         prompt,
-        "Do not output a profile in your first response.",
+        "Classic Era has no Arena mode",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "If I answer only some questions",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Never generate profile text until",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "summarize every proposed difference",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Preserve every macro, action, and binding",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Do not copy a key from CURRENT MAIN ACTION BAR AND KEYS",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Do not invent punctuation bindings",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Usage notes must be practical",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "PvP follow-up must distinguish Battlegrounds, World PvP, and duels",
         1,
         true
     ))
@@ -119,7 +193,37 @@ Test.run("builds a question-first paste-ready profile prompt", function()
         1,
         true
     ))
-    Test.truthy(string.find(prompt, selectedProfileText, 1, true))
+    Test.truthy(string.find(
+        prompt,
+        "exact five-character token <TAB>",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Do not use spaces to align fields",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Profile: Gnome Mage Leveling | id: gnome-mage-leveling-v1 | version: 6",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Slot 1: spell Frostbolt | managed keys: 1, BUTTON5",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        selectedProfileText:gsub("\t", "<TAB>"),
+        1,
+        true
+    ))
+    Test.falsy(string.find(prompt, "\t", 1, true))
 
     local arcane = string.find(prompt, "[Arcane]", 1, true)
     local frost = string.find(prompt, "[Frost]", 1, true)

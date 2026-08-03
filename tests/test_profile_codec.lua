@@ -131,6 +131,29 @@ Test.run("rejects executable Lua and malformed encoded text", function()
     ))
 end)
 
+Test.run("accepts visible TAB tokens from an LLM response", function()
+    local source = namespace.Profiles:Get("gnome-mage-leveling-v1")
+    local visible = Codec.Export(source):gsub("\t", "<TAB>")
+    local decoded = Codec.Decode(visible, namespace.Planner)
+
+    Test.truthy(decoded.ok, decoded.error)
+    Test.equal(decoded.profile.id, source.id)
+    Test.equal(decoded.profile.macros[1].body, source.macros[1].body)
+end)
+
+Test.run("explains that spaces cannot separate profile fields", function()
+    local spaced = table.concat({
+        "AUTOMOD_PROFILE_V1",
+        "profile gnome-mage-pvp-v1 Gnome Mage PvP 1 1 PvP MAGE Gnome",
+        "end",
+    }, "\n")
+    local decoded = Codec.Decode(spaced, namespace.Planner)
+
+    Test.falsy(decoded.ok)
+    Test.truthy(string.find(decoded.error, "<TAB>", 1, true))
+    Test.truthy(string.find(decoded.error, "not spaces", 1, true))
+end)
+
 Test.run("imports only a new profile for one character", function()
     local registry = namespace.Profiles.New()
     local leveling = decodedCopy(

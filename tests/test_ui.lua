@@ -455,9 +455,10 @@ Test.run("builds a copyable LLM prompt from live character context", function()
     }
     namespace.LLMPrompt = {
         MAX_TEXT_LENGTH = 65535,
-        Build = function(actualContext, profileText)
+        Build = function(actualContext, profileText, profile)
             Test.equal(actualContext, context)
             Test.equal(profileText, "selected profile text")
+            Test.equal(profile, selected)
             return "copyable LLM prompt"
         end,
     }

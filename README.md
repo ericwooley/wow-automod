@@ -89,13 +89,28 @@ selects a prompt containing the current character's:
 - currently selected AutoMod profile as valid import text.
 
 Review the text, copy it, and paste it into the LLM you want to use. AutoMod
-does not contact an LLM or send this information anywhere. The prompt tells the
-LLM to ask a concise batch of questions about the activity, play style, and
-controls you want before creating anything.
+does not contact an LLM or send this information anywhere. The prompt requires
+a staged interview:
+
+1. It first asks exactly three questions about the concrete activity, whether
+   this is a new or replacement profile, and which existing controls may
+   change.
+2. It then asks only activity-specific control questions, with a recommended
+   choice and a practical reason based on the character's current level and
+   known abilities.
+3. It summarizes every proposed change from the selected profile and waits for
+   explicit approval before generating profile text.
+
+Partial answers do not count as approval. The prompt tells the LLM to ask only
+for the missing information and preserve every existing managed macro, action,
+and binding by default. Current action-bar keys are provided as observational
+context and are not automatically added to the profile.
 
 After you answer, the LLM is instructed to return only raw
-`AUTOMOD_PROFILE_V1` text in AutoMod's exact tab-separated, percent-encoded
-format. Replace the prompt in **Profile Tools** with that final response, click
+`AUTOMOD_PROFILE_V1` text in AutoMod's percent-encoded format. For reliable
+copying, the LLM writes the visible token `<TAB>` between fields instead of a
+literal tab; AutoMod converts those tokens during import. Replace the prompt in
+**Profile Tools** with that final response, click
 **Import New Profile** for a new ID or **Replace Profile** for an existing ID,
 confirm a replacement when prompted, review the complete preview and usage
 notes, then click **Apply Profile**.

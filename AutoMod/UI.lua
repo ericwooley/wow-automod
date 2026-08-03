@@ -1418,7 +1418,8 @@ function UI:ShowLLMPrompt()
     local built, prompt = pcall(
         AutoMod.LLMPrompt.Build,
         context,
-        profileText
+        profileText,
+        AutoMod.Preset
     )
     if not built then
         self:SetProfileTextStatus(
