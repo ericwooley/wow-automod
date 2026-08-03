@@ -39,6 +39,18 @@ function Reconciler.SuppressRevision(profile, database)
     end
 end
 
+function Reconciler.SuppressAfterUndo(profile, undoResult, database)
+    if not undoResult
+        or undoResult.ok ~= true
+        or undoResult.presetID ~= profile.id
+    then
+        return false
+    end
+
+    Reconciler.SuppressRevision(profile, database)
+    return true
+end
+
 function Reconciler.Reconcile(profile, database, dependencies)
     database = database or {}
     dependencies = dependencies or {}

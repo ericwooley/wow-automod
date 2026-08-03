@@ -226,6 +226,25 @@ Test.run("undo identifies the restored profile revision", function()
     Test.equal(result.presetVersion, 7)
 end)
 
+Test.run("legacy undo still identifies the restored profile", function()
+    local api = fakeAPI()
+    local database = {
+        lastAppliedPresetID = "mage-level-8-v1",
+        lastAppliedPresetVersion = 2,
+        lastSnapshot = {
+            entries = {},
+            presetID = "mage-level-8-v1",
+            timestamp = 100,
+        },
+    }
+
+    local result = Engine.Undo(api, database)
+
+    Test.truthy(result.ok)
+    Test.equal(result.presetID, "mage-level-8-v1")
+    Test.falsy(result.presetVersion)
+end)
+
 Test.run("rolls back a partial apply", function()
     local api = fakeAPI()
     api.failOn = "apply:action"

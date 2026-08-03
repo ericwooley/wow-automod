@@ -581,14 +581,11 @@ function UI:Undo()
 
     local result = AutoMod.Engine.Undo(AutoMod.API, self.database)
     if result.ok then
-        if result.presetID == AutoMod.Preset.id
-            and result.presetVersion == AutoMod.Preset.version
-        then
-            AutoMod.Reconciler.SuppressRevision(
-                AutoMod.Preset,
-                self.database
-            )
-        end
+        AutoMod.Reconciler.SuppressAfterUndo(
+            AutoMod.Preset,
+            result,
+            self.database
+        )
         self.notice = {
             text = result.restoredCount
                 .. " previous settings restored.",

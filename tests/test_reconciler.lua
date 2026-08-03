@@ -109,6 +109,35 @@ Test.run("honors undo suppression until the profile version changes", function()
     Test.falsy(database.autoApplySuppressedPresetVersion)
 end)
 
+Test.run("legacy same-profile undo suppresses the promoted revision", function()
+    local deps = dependencies()
+    deps.plan.totalChanges = 0
+    local database = {
+        lastSnapshot = {
+            entries = {},
+            presetID = "mage-leveling",
+        },
+    }
+
+    local initial = Reconciler.Reconcile(profile(), database, deps)
+    Test.equal(initial.status, "current")
+    Test.equal(database.lastAppliedPresetVersion, 2)
+
+    local suppressed = Reconciler.SuppressAfterUndo(profile(), {
+        ok = true,
+        presetID = "mage-leveling",
+        presetVersion = nil,
+    }, database)
+    Test.truthy(suppressed)
+
+    local nextLogin = Reconciler.Reconcile(
+        profile(),
+        database,
+        dependencies()
+    )
+    Test.equal(nextLogin.status, "suppressed")
+end)
+
 Test.run("defers without reading state while in combat", function()
     local deps = dependencies()
     deps.api.inCombat = true
