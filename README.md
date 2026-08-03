@@ -41,16 +41,17 @@ back changes already made. A successful Apply adds a named entry to History.
 Restoring an older entry first snapshots the setup being replaced, so that
 restore can also be undone.
 
-AutoMod keeps the ten newest ordinary snapshots. History, names, and notes live
-in `AutoModDB`, which the TOC declares with `SavedVariablesPerCharacter`, so
-each character has a separate list. A snapshot can contain changes to the
-character's active WoW keybinding set or to account-shared settings; restoring
-that snapshot changes those included values even though the history record
-itself belongs to one character.
+AutoMod keeps the fifty newest ordinary snapshots for each character. History,
+names, and notes live in `AutoModDB`, which the TOC declares with
+`SavedVariablesPerCharacter`, so each character has a separate list. A snapshot
+can contain changes to the character's active WoW keybinding set or to
+account-shared settings; restoring that snapshot changes those included values
+even though the history record itself belongs to one character.
 
 Each snapshot can be selected, renamed, annotated, restored, or deleted from
-the **History** view. Recovery-only state is kept separately, cannot be
-deleted, and must be completed before another restore.
+the **History** view. Selecting one expands its complete name, full notes, and
+each managed value that Restore will put back. Recovery-only state is kept
+separately, cannot be deleted, and must be completed before another restore.
 
 If only part of a restore succeeds, AutoMod keeps only the entries that still
 need recovery, identifies their categories, and directs you to retry
@@ -143,8 +144,8 @@ Run:
 Tests use LuaJIT and cover profile validation, pure change planning, automatic
 revision reconciliation, startup combat deferral, side-effect sequencing,
 rollback and narrowed recovery, combat refusal, macro scope, WoW adapter
-boundaries, per-character history migration and limits, named notes, selected
-transactional restores, player-facing UI descriptions, and Undo.
+boundaries, per-character history migration and retention, named notes,
+selected transactional restores, player-facing UI descriptions, and Undo.
 
 Install only while WoW is closed:
 

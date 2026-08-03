@@ -57,16 +57,20 @@ end)
 
 Test.run("external state changes clear stale notices before refresh", function()
     local refreshed = false
-    namespace.UI.notice = {
-        text = "Old success",
-    }
-    namespace.UI.Refresh = function()
+    local controller = setmetatable({
+        notice = {
+            text = "Old success",
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function()
         refreshed = true
     end
 
-    namespace.UI:OnExternalStateChanged()
+    controller:OnExternalStateChanged()
 
-    Test.falsy(namespace.UI.notice)
+    Test.falsy(controller.notice)
     Test.truthy(refreshed)
 end)
 
@@ -101,6 +105,70 @@ Test.run("formats selected snapshot metadata for the history list", function()
             return "Aug 03, 2:15 PM"
         end),
         "Aug 03, 2:15 PM · 3 changes"
+    )
+end)
+
+Test.run("previews the full selected snapshot name notes and restore state", function()
+    local fullName = "Before a very long control iteration with every detail visible"
+    local fullNotes = table.concat({
+        "Open with Frostbolt from range.",
+        "Use Frost Nova if two enemies reach you.",
+        "Sheep the mouseover target with Shift plus Mouse Button 4.",
+    }, " ")
+    local preview = namespace.UI.SnapshotPreview({
+        name = fullName,
+        notes = fullNotes,
+        needsBindingSave = true,
+        entries = {
+            {
+                category = "macros",
+                change = { name = "PolyMouse" },
+                before = {
+                    exists = true,
+                    body = "#showtooltip Polymorph\n/cast [@mouseover,harm,nodead][] Polymorph",
+                },
+            },
+            {
+                category = "actions",
+                change = { slot = 5 },
+                before = {
+                    kind = "spell",
+                    name = "Polymorph",
+                },
+            },
+            {
+                category = "bindings",
+                change = { key = "SHIFT-BUTTON4" },
+                before = "ACTIONBUTTON3",
+            },
+            {
+                category = "cvars",
+                change = { name = "alwaysShowActionBars" },
+                before = "0",
+            },
+        },
+    })
+
+    Test.equal(preview.name, fullName)
+    Test.equal(preview.notes, fullNotes)
+    Test.equal(
+        preview.changes[1],
+        'Macro "PolyMouse" → restore:\n'
+            .. "#showtooltip Polymorph\n"
+            .. "/cast [@mouseover,harm,nodead][] Polymorph"
+    )
+    Test.equal(preview.changes[2], "Action slot 5 → Polymorph")
+    Test.equal(
+        preview.changes[3],
+        "Shift+Mouse Button 4 → Action slot 3"
+    )
+    Test.equal(
+        preview.changes[4],
+        "Always show action bars → Off"
+    )
+    Test.equal(
+        preview.changes[5],
+        "Save the restored keybindings"
     )
 end)
 
@@ -204,7 +272,24 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
         end,
     }
 
-    local database = {}
+    local database = {
+        nextSnapshotID = 2,
+        snapshots = {
+            {
+                id = 1,
+                name = "Before level 10 controls",
+                notes = "Use the mouse buttons for Frostbolt and Fire Blast.",
+                timestamp = 12345,
+                entries = {
+                    {
+                        category = "bindings",
+                        change = { key = "BUTTON4" },
+                        before = "ACTIONBUTTON3",
+                    },
+                },
+            },
+        },
+    }
     namespace.UI:Initialize(database)
     namespace.UI:Refresh()
     namespace.UI:SetMode("history")
@@ -213,6 +298,7 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.historyTab)
     Test.truthy(namespace.UI.nameInput)
     Test.truthy(namespace.UI.notesInput)
+    Test.equal(namespace.UI.selectedSnapshotID, 1)
     Test.truthy(StaticPopupDialogs.AUTOMOD_RESTORE_SNAPSHOT)
     Test.truthy(StaticPopupDialogs.AUTOMOD_DELETE_SNAPSHOT)
 end)

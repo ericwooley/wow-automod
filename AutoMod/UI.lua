@@ -175,6 +175,67 @@ local function displayActionName(name, kind)
     return name or ACTION_KIND_LABELS[kind] or "Current action"
 end
 
+function UI.DescribeSnapshotEntry(entry)
+    local change = entry.change or {}
+    local before = entry.before
+
+    if entry.category == "macros" then
+        local name = change.name or (before and before.name) or "Unnamed"
+        if before and before.exists then
+            local body = tostring(before.body or "")
+            if body ~= "" then
+                return 'Macro "' .. name .. '" → restore:\n' .. body
+            end
+            return 'Macro "' .. name .. '" → restore its previous version'
+        end
+
+        return 'Macro "' .. name .. '" → remove it'
+    elseif entry.category == "actions" then
+        local previous = "Empty"
+        if before and before.kind then
+            previous = displayActionName(before.name, before.kind)
+        end
+        return "Action slot "
+            .. tostring(change.slot or "?")
+            .. " → "
+            .. previous
+    elseif entry.category == "bindings" then
+        local previous = "Unbound"
+        if before and before ~= "" then
+            previous = displayBinding(before)
+        end
+        return displayKey(change.key) .. " → " .. previous
+    elseif entry.category == "cvars" then
+        return (CVAR_LABELS[change.name] or "Game setting")
+            .. " → "
+            .. displaySettingValue(before)
+    end
+
+    return tostring(change.description or "Restore a saved change")
+end
+
+function UI.SnapshotPreview(snapshot)
+    snapshot = snapshot or {}
+    local notes = tostring(snapshot.notes or "")
+    if notes == "" then
+        notes = "No notes saved for this snapshot."
+    end
+
+    local changes = {}
+    for _, entry in ipairs(snapshot.entries or {}) do
+        changes[#changes + 1] = UI.DescribeSnapshotEntry(entry)
+    end
+    if snapshot.needsBindingSave then
+        changes[#changes + 1] = "Save the restored keybindings"
+    end
+
+    return {
+        name = tostring(snapshot.name or "Unnamed snapshot"),
+        notes = notes,
+        changes = changes,
+    }
+end
+
 local function actionPreview(preset)
     local slots = {}
     for _, action in ipairs(preset.actions or {}) do
@@ -592,6 +653,43 @@ function UI:AddHistoryRow(snapshot, index)
     self.contentHeight = self.contentHeight + 48
 end
 
+function UI:AddSnapshotPreview(snapshot)
+    local preview = UI.SnapshotPreview(snapshot)
+
+    self:AddRow(
+        "Full snapshot name",
+        COLORS.gold,
+        3,
+        "GameFontNormal"
+    )
+    self:AddRow(preview.name, COLORS.normal, 7)
+    self:AddRow(
+        "Full notes",
+        COLORS.gold,
+        3,
+        "GameFontNormal"
+    )
+    self:AddRow(preview.notes, COLORS.normal, 7)
+    self:AddRow(
+        "What Restore will change",
+        COLORS.gold,
+        3,
+        "GameFontNormal"
+    )
+    if #preview.changes == 0 then
+        self:AddRow(
+            "• No managed changes are stored in this snapshot.",
+            COLORS.muted,
+            3
+        )
+    else
+        for _, change in ipairs(preview.changes) do
+            self:AddRow("• " .. change, COLORS.normal, 3)
+        end
+    end
+    self.contentHeight = self.contentHeight + 8
+end
+
 function UI:HideHistoryRows()
     for _, row in ipairs(self.historyRows) do
         row:Hide()
@@ -869,6 +967,9 @@ function UI:RefreshHistory(preset, plan)
         end
         for index, snapshot in ipairs(snapshots) do
             self:AddHistoryRow(snapshot, index)
+            if snapshot.id == self.selectedSnapshotID then
+                self:AddSnapshotPreview(snapshot)
+            end
         end
     end
 

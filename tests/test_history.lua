@@ -46,35 +46,36 @@ Test.run("adds newest snapshots first with practical default metadata", function
     Test.truthy(string.find(first.notes, "Gnome Mage Leveling", 1, true))
 end)
 
-Test.run("keeps only the ten newest normal snapshots", function()
+Test.run("keeps the fifty newest normal snapshots", function()
     local database = {}
 
-    for index = 1, 12 do
+    for index = 1, 55 do
         History.Add(database, snapshot(index, index))
     end
 
-    Test.equal(#database.snapshots, 10)
-    Test.equal(database.snapshots[1].presetVersion, 12)
-    Test.equal(database.snapshots[10].presetVersion, 3)
+    Test.equal(History.MAX_SNAPSHOTS, 50)
+    Test.equal(#database.snapshots, 50)
+    Test.equal(database.snapshots[1].presetVersion, 55)
+    Test.equal(database.snapshots[50].presetVersion, 6)
 end)
 
 Test.run("keeps a restored oldest snapshot while adding its replacement", function()
     local database = {}
     local oldest
-    for index = 1, 10 do
+    for index = 1, 50 do
         local saved = History.Add(database, snapshot(index, index))
         oldest = oldest or saved
     end
 
     History.Add(
         database,
-        snapshot(11, 11),
+        snapshot(51, 51),
         nil,
         nil,
         oldest.id
     )
 
-    Test.equal(#database.snapshots, 10)
+    Test.equal(#database.snapshots, 50)
     Test.equal(History.Get(database, oldest.id), oldest)
 end)
 

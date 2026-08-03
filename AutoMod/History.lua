@@ -4,7 +4,7 @@ AutoMod = AutoMod or {}
 
 local History = {
     SCHEMA_VERSION = 2,
-    MAX_SNAPSHOTS = 10,
+    MAX_SNAPSHOTS = 50,
     MAX_NAME_LENGTH = 60,
     MAX_NOTES_LENGTH = 500,
 }
