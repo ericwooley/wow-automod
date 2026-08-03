@@ -279,6 +279,278 @@ function UI.ActionPreview(preset)
         .. table.concat(lines[3], "  ")
 end
 
+local function recordFingerprint(record, fieldNames)
+    local values = {}
+    for _, fieldName in ipairs(fieldNames) do
+        local value = record and record[fieldName]
+        if type(value) == "boolean" then
+            value = value and "1" or "0"
+        end
+        values[#values + 1] = tostring(value or "")
+    end
+    return table.concat(values, "\031")
+end
+
+local function indexedRecords(records, keyField)
+    local indexed = {}
+    for _, record in ipairs(records or {}) do
+        indexed[tostring(record[keyField] or "")] = record
+    end
+    return indexed
+end
+
+local function appendRecordDifferences(
+    differences,
+    label,
+    currentRecords,
+    draftRecords,
+    keyField,
+    valueFields,
+    describe
+)
+    local current = indexedRecords(currentRecords, keyField)
+    local draft = indexedRecords(draftRecords, keyField)
+    local keys = {}
+    local included = {}
+
+    for key in pairs(current) do
+        keys[#keys + 1] = key
+        included[key] = true
+    end
+    for key in pairs(draft) do
+        if not included[key] then
+            keys[#keys + 1] = key
+        end
+    end
+    table.sort(keys)
+
+    for _, key in ipairs(keys) do
+        local changeType
+        if not current[key] then
+            changeType = "added"
+        elseif not draft[key] then
+            changeType = "removed"
+        elseif recordFingerprint(current[key], valueFields)
+            ~= recordFingerprint(draft[key], valueFields)
+        then
+            changeType = "changed"
+        end
+
+        if changeType then
+            differences[#differences + 1] =
+                describe
+                    and describe(
+                        changeType,
+                        key,
+                        current[key],
+                        draft[key]
+                    )
+                or label .. ' "' .. key .. '" ' .. changeType
+        end
+    end
+end
+
+local function usageNotesFingerprint(notes)
+    return table.concat(notes or {}, "\031")
+end
+
+function UI.ProfileDraftReview(profile, existingProfile)
+    profile = profile or {}
+    local replacing = type(existingProfile) == "table"
+    local operation = replacing and "replace" or "import"
+    local actionLabel = replacing
+            and "Replace Profile"
+        or "Import New Profile"
+    local lines = {
+        replacing and "REPLACE EXISTING PROFILE" or "IMPORT NEW PROFILE",
+        "",
+        tostring(profile.title or "Untitled profile")
+            .. " v"
+            .. tostring(profile.version or "?"),
+        "ID: " .. tostring(profile.id or "Unknown"),
+    }
+
+    if replacing then
+        lines[#lines + 1] = "Replacing: "
+            .. tostring(existingProfile.title or existingProfile.id)
+            .. " v"
+            .. tostring(existingProfile.version or "?")
+    end
+
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "PURPOSE"
+    lines[#lines + 1] = tostring(
+        profile.description ~= "" and profile.description
+            or "No description supplied."
+    )
+    lines[#lines + 1] = ""
+
+    local differences = {}
+    if replacing then
+        if tostring(profile.title or "")
+            ~= tostring(existingProfile.title or "")
+        then
+            differences[#differences + 1] = "Profile title changed"
+        end
+        if tostring(profile.description or "")
+            ~= tostring(existingProfile.description or "")
+        then
+            differences[#differences + 1] =
+                "Purpose and description changed"
+        end
+        if usageNotesFingerprint(profile.usageNotes)
+            ~= usageNotesFingerprint(existingProfile.usageNotes)
+        then
+            differences[#differences + 1] = "Practical usage notes changed"
+        end
+        appendRecordDifferences(
+            differences,
+            "Macro",
+            existingProfile.macros,
+            profile.macros,
+            "name",
+            { "icon", "body", "perCharacter" },
+            function(changeType, name, _, draftMacro)
+                local detail = 'Macro "'
+                    .. name
+                    .. '" '
+                    .. changeType
+                if draftMacro and draftMacro.body
+                    and draftMacro.body ~= ""
+                then
+                    detail = detail .. ":\n" .. draftMacro.body
+                end
+                return detail
+            end
+        )
+        appendRecordDifferences(
+            differences,
+            "Action slot",
+            existingProfile.actions,
+            profile.actions,
+            "slot",
+            { "kind", "name", "label", "optional" },
+            function(changeType, slot, currentAction, draftAction)
+                local currentLabel = currentAction
+                        and (currentAction.label or currentAction.name)
+                    or "empty"
+                local draftLabel = draftAction
+                        and (draftAction.label or draftAction.name)
+                    or "empty"
+                return "Action slot "
+                    .. slot
+                    .. " "
+                    .. changeType
+                    .. ": "
+                    .. tostring(currentLabel)
+                    .. " → "
+                    .. tostring(draftLabel)
+            end
+        )
+        appendRecordDifferences(
+            differences,
+            "Key",
+            existingProfile.bindings,
+            profile.bindings,
+            "key",
+            { "slot" },
+            function(changeType, key, currentBinding, draftBinding)
+                local currentSlot = currentBinding
+                        and tostring(currentBinding.slot)
+                    or "unbound"
+                local draftSlot = draftBinding
+                        and tostring(draftBinding.slot)
+                    or "unbound"
+                return displayKey(key)
+                    .. " "
+                    .. changeType
+                    .. ": action slot "
+                    .. currentSlot
+                    .. " → "
+                    .. draftSlot
+            end
+        )
+        appendRecordDifferences(
+            differences,
+            "Setting",
+            existingProfile.cvars,
+            profile.cvars,
+            "name",
+            { "value" },
+            function(changeType, name, currentSetting, draftSetting)
+                local currentValue = currentSetting
+                        and displaySettingValue(currentSetting.value)
+                    or "unset"
+                local draftValue = draftSetting
+                        and displaySettingValue(draftSetting.value)
+                    or "unset"
+                return (CVAR_LABELS[name] or name)
+                    .. " "
+                    .. changeType
+                    .. ": "
+                    .. currentValue
+                    .. " → "
+                    .. draftValue
+            end
+        )
+    else
+        differences[#differences + 1] = string.format(
+            "%d macros, %d action slots, %d keys, and %d settings",
+            #(profile.macros or {}),
+            #(profile.actions or {}),
+            #(profile.bindings or {}),
+            #(profile.cvars or {})
+        )
+    end
+
+    lines[#lines + 1] = replacing
+            and "WHAT CHANGED FROM THE SAVED PROFILE"
+        or "WHAT WILL BE SAVED"
+    if #differences == 0 then
+        lines[#lines + 1] = "• No profile definition changes detected."
+    else
+        for _, difference in ipairs(differences) do
+            lines[#lines + 1] = "• " .. difference
+        end
+    end
+
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "MAIN ACTION BAR"
+    lines[#lines + 1] = UI.ActionPreview(profile)
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "KEYS"
+    if #(profile.bindings or {}) == 0 then
+        lines[#lines + 1] = "• No managed keybindings."
+    else
+        for _, binding in ipairs(profile.bindings or {}) do
+            lines[#lines + 1] = "• "
+                .. displayKey(binding.key)
+                .. " → action slot "
+                .. tostring(binding.slot or "?")
+        end
+    end
+
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "HOW TO USE IT"
+    if #(profile.usageNotes or {}) == 0 then
+        lines[#lines + 1] = "• No practical usage notes supplied."
+    else
+        for _, note in ipairs(profile.usageNotes or {}) do
+            lines[#lines + 1] = "• " .. tostring(note)
+        end
+    end
+
+    lines[#lines + 1] = ""
+    lines[#lines + 1] =
+        "Nothing changes on your character until Apply Profile."
+
+    return {
+        operation = operation,
+        actionLabel = actionLabel,
+        text = table.concat(lines, "\n"),
+    }
+end
+
 function UI.DescribeChange(category, change)
     if category == "macros"
         and change.after
@@ -495,9 +767,9 @@ function UI:Initialize(database)
     self.profileTextButton = profileTextButton
     profileTextButton:SetSize(140, 30)
     profileTextButton:SetPoint("BOTTOM", 0, 42)
-    profileTextButton:SetText("Profile Tools")
+    profileTextButton:SetText("Build Profile")
     profileTextButton:SetScript("OnClick", function()
-        self:ShowProfileText()
+        self:OpenProfileBuilder()
     end)
 
     local hint = frame:CreateFontString(
@@ -809,25 +1081,61 @@ function UI:InitializeProfileTextFrame()
     frame:Hide()
 
     if frame.TitleText then
-        frame.TitleText:SetText("Profile Tools")
+        frame.TitleText:SetText("Profile Builder")
     end
+
+    local progress = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontDisableSmall"
+    )
+    self.profileTextProgress = progress
+    progress:SetPoint("TOPLEFT", 18, -34)
+    progress:SetPoint("TOPRIGHT", -18, -34)
+    progress:SetJustifyH("LEFT")
+    progress:SetText("Step 1 of 3")
+
+    self.profileTextProgressSegments = {}
+    for index = 1, 3 do
+        local segment = frame:CreateTexture(nil, "ARTWORK")
+        self.profileTextProgressSegments[index] = segment
+        segment:SetPoint(
+            "TOPLEFT",
+            18 + ((index - 1) * 194),
+            -52
+        )
+        segment:SetSize(184, 3)
+        segment:SetColorTexture(0.2, 0.18, 0.13, 0.9)
+    end
+
+    local stepTitle = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontNormal"
+    )
+    self.profileTextStepTitle = stepTitle
+    stepTitle:SetPoint("TOPLEFT", 18, -64)
+    stepTitle:SetPoint("TOPRIGHT", -18, -64)
+    stepTitle:SetJustifyH("LEFT")
+    stepTitle:SetText("Copy LLM Request")
 
     local instructions = frame:CreateFontString(
         nil,
         "OVERLAY",
         "GameFontHighlightSmall"
     )
-    instructions:SetPoint("TOPLEFT", 18, -36)
-    instructions:SetPoint("TOPRIGHT", -18, -36)
+    self.profileTextInstructions = instructions
+    instructions:SetPoint("TOPLEFT", 18, -84)
+    instructions:SetPoint("TOPRIGHT", -18, -84)
     instructions:SetJustifyH("LEFT")
     instructions:SetJustifyV("TOP")
     instructions:SetWordWrap(true)
     instructions:SetText(
-        "Show Profile displays raw profile text. Create LLM Prompt prepares an LLM interview. Import adds a new profile ID; Replace overwrites an existing ID only after confirmation."
+        "Copy this request into an LLM. It contains the character and selected profile; the LLM will guide the conversation."
     )
 
     local container = CreateFrame("Frame", nil, frame)
-    container:SetPoint("TOPLEFT", 18, -88)
+    container:SetPoint("TOPLEFT", 18, -120)
     container:SetPoint("BOTTOMRIGHT", -18, 128)
 
     local background = container:CreateTexture(nil, "BACKGROUND")
@@ -860,6 +1168,17 @@ function UI:InitializeProfileTextFrame()
     input:SetScript("OnTextChanged", function(edit)
         edit:SetHeight(UI.ProfileTextHeight(edit:GetText()))
         scroll:UpdateScrollChildRect()
+        if not self.profileBuilderRendering
+            and self.profileBuilderStep == 2
+        then
+            self.profileBuilderDraftText = nil
+            self.profileBuilderDraftProfile = nil
+            self.profileBuilderDraftReview = nil
+            self:SetProfileTextStatus(
+                "Paste the complete LLM result, then validate it.",
+                COLORS.normal
+            )
+        end
     end)
     input:SetScript("OnEscapePressed", function(edit)
         edit:ClearFocus()
@@ -873,9 +1192,9 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileTextExportButton = exportButton
-    exportButton:SetSize(220, 30)
+    exportButton:SetSize(170, 26)
     exportButton:SetPoint("BOTTOMLEFT", 18, 84)
-    exportButton:SetText("Show Profile")
+    exportButton:SetText("Selected Profile")
     exportButton:SetScript("OnClick", function()
         self:ShowProfileText()
     end)
@@ -887,39 +1206,41 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileTextPromptButton = promptButton
-    promptButton:SetSize(220, 30)
-    promptButton:SetPoint("BOTTOMRIGHT", -18, 84)
-    promptButton:SetText("Create LLM Prompt")
+    promptButton:SetSize(170, 26)
+    promptButton:SetPoint("LEFT", exportButton, "RIGHT", 8, 0)
+    promptButton:SetText("LLM Request")
     promptButton:SetScript("OnClick", function()
         self:ShowLLMPrompt()
     end)
 
-    local importButton = CreateFrame(
+    local backButton = CreateFrame(
         "Button",
         nil,
         frame,
         "UIPanelButtonTemplate"
     )
-    self.profileTextImportButton = importButton
-    importButton:SetSize(220, 30)
-    importButton:SetPoint("BOTTOMLEFT", 18, 48)
-    importButton:SetText("Import New Profile")
-    importButton:SetScript("OnClick", function()
-        self:ImportProfileText()
+    self.profileTextBackButton = backButton
+    self.profileTextImportButton = backButton
+    backButton:SetSize(150, 30)
+    backButton:SetPoint("BOTTOMLEFT", 18, 48)
+    backButton:SetText("Back")
+    backButton:SetScript("OnClick", function()
+        self:ProfileBuilderBack()
     end)
 
-    local replaceButton = CreateFrame(
+    local primaryButton = CreateFrame(
         "Button",
         nil,
         frame,
         "UIPanelButtonTemplate"
     )
-    self.profileTextReplaceButton = replaceButton
-    replaceButton:SetSize(220, 30)
-    replaceButton:SetPoint("BOTTOMRIGHT", -18, 48)
-    replaceButton:SetText("Replace Profile")
-    replaceButton:SetScript("OnClick", function()
-        self:RequestReplaceProfileText()
+    self.profileTextPrimaryButton = primaryButton
+    self.profileTextReplaceButton = primaryButton
+    primaryButton:SetSize(190, 30)
+    primaryButton:SetPoint("BOTTOMRIGHT", -18, 48)
+    primaryButton:SetText("I've Copied It")
+    primaryButton:SetScript("OnClick", function()
+        self:ProfileBuilderPrimaryAction()
     end)
 
     local status = frame:CreateFontString(
@@ -933,8 +1254,11 @@ function UI:InitializeProfileTextFrame()
     status:SetJustifyH("CENTER")
     status:SetWordWrap(true)
     status:SetText(
-        "Both operations change only the profile preview. Apply Profile remains a separate step."
+        "AutoMod sends nothing. Copying and pasting are always manual."
     )
+
+    self.profileBuilderStep = 1
+    self.profileBuilderView = "prompt"
 
     if UISpecialFrames then
         table.insert(UISpecialFrames, "AutoModProfileTextFrame")
@@ -1358,6 +1682,140 @@ function UI:SetProfileTextStatus(text, color)
     )
 end
 
+local function showWidget(widget, shown)
+    if not widget then
+        return
+    end
+    if shown then
+        widget:Show()
+    else
+        widget:Hide()
+    end
+end
+
+function UI:SetProfileBuilderText(text, selectAll)
+    self.profileBuilderRendering = true
+    if type(self.profileTextInput.Enable) == "function" then
+        self.profileTextInput:Enable()
+    end
+    self.profileTextInput:SetText(text or "")
+    self.profileTextInput:SetHeight(UI.ProfileTextHeight(text))
+    self.profileTextScroll:UpdateScrollChildRect()
+    if selectAll then
+        self.profileTextInput:SetFocus()
+        self.profileTextInput:HighlightText()
+    elseif type(self.profileTextInput.ClearFocus) == "function" then
+        self.profileTextInput:ClearFocus()
+    end
+    self.profileBuilderRendering = false
+end
+
+function UI:RefreshProfileBuilderChrome()
+    if not self.profileTextProgress then
+        return
+    end
+
+    local step = self.profileBuilderStep or 1
+    local numericStep = step == "saved" and 3 or step
+    self.profileTextProgress:SetText(
+        step == "saved" and "Saved" or "Step " .. numericStep .. " of 3"
+    )
+    for index, segment in ipairs(
+        self.profileTextProgressSegments or {}
+    ) do
+        if index <= numericStep then
+            segment:SetColorTexture(1.0, 0.82, 0.2, 0.95)
+        else
+            segment:SetColorTexture(0.2, 0.18, 0.13, 0.9)
+        end
+    end
+
+    if step == 1 then
+        self.profileTextStepTitle:SetText(
+            self.profileBuilderView == "profile"
+                    and "Selected Profile"
+                or "Copy LLM Request"
+        )
+        self.profileTextInstructions:SetText(
+            self.profileBuilderView == "profile"
+                    and "This is the selected profile's raw export. Copy it for backup or sharing, or return to the LLM request."
+                or "Copy this request into an LLM. It contains the character and selected profile; the LLM will guide the conversation."
+        )
+        showWidget(self.profileTextExportButton, true)
+        showWidget(self.profileTextPromptButton, true)
+        self:SetButtonEnabled(
+            self.profileTextExportButton,
+            self.profileBuilderView ~= "profile"
+        )
+        self:SetButtonEnabled(
+            self.profileTextPromptButton,
+            self.profileBuilderView ~= "prompt"
+        )
+        showWidget(self.profileTextBackButton, false)
+        showWidget(self.profileTextPrimaryButton, true)
+        self.profileTextPrimaryButton:SetText(
+            self.profileBuilderView == "profile"
+                    and "Back to LLM Request"
+                or "I've Copied It"
+        )
+        self.profileTextInput:Enable()
+    elseif step == 2 then
+        self.profileTextStepTitle:SetText("Paste Finished Profile")
+        self.profileTextInstructions:SetText(
+            "After the LLM finishes guiding you, paste its complete AUTOMOD_PROFILE_V1 result here."
+        )
+        showWidget(self.profileTextExportButton, false)
+        showWidget(self.profileTextPromptButton, false)
+        showWidget(self.profileTextBackButton, true)
+        showWidget(self.profileTextPrimaryButton, true)
+        self.profileTextPrimaryButton:SetText("Validate Profile")
+        self:SetButtonEnabled(self.profileTextPrimaryButton, true)
+        self.profileTextInput:Enable()
+    elseif step == 3 then
+        self.profileTextStepTitle:SetText("Review and Save")
+        self.profileTextInstructions:SetText(
+            "Review the complete profile preview below. Saving changes only the selected profile preview, never the character."
+        )
+        showWidget(self.profileTextExportButton, false)
+        showWidget(self.profileTextPromptButton, false)
+        showWidget(self.profileTextBackButton, true)
+        showWidget(self.profileTextPrimaryButton, true)
+        self.profileTextPrimaryButton:SetText(
+            self.profileBuilderDraftReview
+                    and self.profileBuilderDraftReview.actionLabel
+                or "Save Profile"
+        )
+        self:SetButtonEnabled(
+            self.profileTextPrimaryButton,
+            self.profileBuilderDraftReview ~= nil
+        )
+        self.profileTextInput:Disable()
+    else
+        self.profileTextStepTitle:SetText("Saved")
+        self.profileTextInstructions:SetText(
+            "The profile is selected as a preview. Return to Profiles to review the live changes and apply when ready."
+        )
+        showWidget(self.profileTextExportButton, false)
+        showWidget(self.profileTextPromptButton, false)
+        showWidget(self.profileTextBackButton, false)
+        showWidget(self.profileTextPrimaryButton, true)
+        self.profileTextPrimaryButton:SetText("Return to Profiles")
+        self:SetButtonEnabled(self.profileTextPrimaryButton, true)
+        self.profileTextInput:Disable()
+    end
+end
+
+function UI:OpenProfileBuilder()
+    self.profileBuilderStep = 1
+    self.profileBuilderView = "prompt"
+    self.profileBuilderDraftText = nil
+    self.profileBuilderDraftProfile = nil
+    self.profileBuilderDraftReview = nil
+    self.pendingProfileReplacementText = nil
+    self.profileTextFrame:Show()
+    self:ShowLLMPrompt()
+end
+
 function UI:ShowProfileText()
     local exported, text = pcall(
         AutoMod.ProfileCodec.Export,
@@ -1372,20 +1830,19 @@ function UI:ShowProfileText()
         return
     end
 
+    self.profileBuilderStep = 1
+    self.profileBuilderView = "profile"
     self:SetCopyableProfileText(text)
+    self:RefreshProfileBuilderChrome()
     self:SetProfileTextStatus(
-        "Copy with Cmd/Ctrl+C. Use Import for a new profile ID or Replace for an existing one.",
+        "Selected profile highlighted. Copy with Cmd/Ctrl+C.",
         COLORS.normal
     )
 end
 
 function UI:SetCopyableProfileText(text)
     self.profileTextFrame:Show()
-    self.profileTextInput:SetText(text)
-    self.profileTextInput:SetHeight(UI.ProfileTextHeight(text))
-    self.profileTextScroll:UpdateScrollChildRect()
-    self.profileTextInput:SetFocus()
-    self.profileTextInput:HighlightText()
+    self:SetProfileBuilderText(text, true)
 end
 
 function UI:ShowLLMPrompt()
@@ -1429,11 +1886,154 @@ function UI:ShowLLMPrompt()
         return
     end
 
+    self.profileBuilderStep = 1
+    self.profileBuilderView = "prompt"
     self:SetCopyableProfileText(prompt)
+    self:RefreshProfileBuilderChrome()
     self:SetProfileTextStatus(
-        "Prompt selected. Review and copy it into your LLM; it includes this character's name and setup. AutoMod sends nothing. Paste the LLM's final raw profile over it to import.",
+        "Request highlighted. Copy with Cmd/Ctrl+C and paste it into your LLM. AutoMod sends nothing.",
         COLORS.normal
     )
+end
+
+function UI:BeginProfilePaste()
+    self.profileBuilderStep = 2
+    self.profileBuilderDraftText = nil
+    self.profileBuilderDraftProfile = nil
+    self.profileBuilderDraftReview = nil
+    self:SetProfileBuilderText("", false)
+    self.profileTextInput:SetFocus()
+    self:RefreshProfileBuilderChrome()
+    self:SetProfileTextStatus(
+        "Paste the complete LLM result, then validate it.",
+        COLORS.normal
+    )
+end
+
+function UI:ValidateProfileBuilderText()
+    local text = self.profileTextInput:GetText()
+    local decoded, result = pcall(
+        AutoMod.ProfileCodec.Decode,
+        text,
+        AutoMod.Planner
+    )
+    if not decoded then
+        self:SetProfileTextStatus(
+            "Profile validation failed safely: " .. tostring(result),
+            COLORS.red
+        )
+        return
+    end
+    if not result.ok then
+        self:SetProfileTextStatus(result.error, COLORS.red)
+        return
+    end
+
+    local existing = AutoMod.Profiles:Get(result.profile.id)
+    local review = UI.ProfileDraftReview(result.profile, existing)
+    self.profileBuilderDraftText = text
+    self.profileBuilderDraftProfile = result.profile
+    self.profileBuilderDraftReview = review
+    self.profileBuilderStep = 3
+    self:SetProfileBuilderText(review.text, false)
+    self:RefreshProfileBuilderChrome()
+    self:SetProfileTextStatus(
+        "Profile validated. Review everything before saving.",
+        COLORS.green
+    )
+end
+
+function UI:ProfileBuilderBack()
+    if self.profileBuilderStep == 3 then
+        self.profileBuilderStep = 2
+        self:SetProfileBuilderText(
+            self.profileBuilderDraftText or "",
+            false
+        )
+        self.profileTextInput:SetFocus()
+        self:RefreshProfileBuilderChrome()
+        self:SetProfileTextStatus(
+            "Edit the pasted profile if needed, then validate it again.",
+            COLORS.normal
+        )
+    elseif self.profileBuilderStep == 2 then
+        self:ShowLLMPrompt()
+    elseif self.profileBuilderStep == "saved" then
+        self.profileTextFrame:Hide()
+    end
+end
+
+function UI:ProfileBuilderPrimaryAction()
+    if self.profileBuilderStep == 1 then
+        if self.profileBuilderView == "profile" then
+            self:ShowLLMPrompt()
+        else
+            self:BeginProfilePaste()
+        end
+    elseif self.profileBuilderStep == 2 then
+        self:ValidateProfileBuilderText()
+    elseif self.profileBuilderStep == 3 then
+        self:SaveProfileBuilderDraft()
+    elseif self.profileBuilderStep == "saved" then
+        self.profileTextFrame:Hide()
+        self.frame:Show()
+        self:Refresh()
+    end
+end
+
+function UI:ShowProfileBuilderSaved(result, successVerb)
+    self.profileBuilderStep = "saved"
+    self.profileBuilderDraftProfile = result.profile
+    self:SetProfileBuilderText(
+        table.concat({
+            "SAVED",
+            "",
+            tostring(result.profile.title)
+                .. " v"
+                .. tostring(result.profile.version),
+            "",
+            successVerb
+                .. " as the selected profile preview.",
+            "Your character has not changed.",
+            "",
+            "Return to Profiles to inspect every live change and click Apply Profile when ready.",
+        }, "\n"),
+        false
+    )
+    self:RefreshProfileBuilderChrome()
+    self:SetProfileTextStatus(
+        successVerb
+            .. " "
+            .. tostring(result.profile.title)
+            .. " as a preview.",
+        COLORS.green
+    )
+end
+
+function UI:SaveProfileBuilderDraft()
+    if not self.profileBuilderDraftReview
+        or not self.profileBuilderDraftText
+    then
+        self:SetProfileTextStatus(
+            "Validate a profile before saving it.",
+            COLORS.red
+        )
+        return
+    end
+
+    if self.profileBuilderDraftReview.operation == "replace" then
+        self:RequestReplaceProfileText(self.profileBuilderDraftText)
+        return
+    end
+
+    local result = self:ApplyProfileText(
+        AutoMod.ProfileCodec.Import,
+        self.profileBuilderDraftText,
+        "Imported"
+    )
+    if result then
+        self:ShowProfileBuilderSaved(result, "Imported")
+    end
 end
 
 function UI:ApplyProfileText(operation, text, successVerb)
@@ -1494,6 +2094,7 @@ function UI:ApplyProfileText(operation, text, successVerb)
     }
     self.mode = "setup"
     self:Refresh()
+    return result
 end
 
 function UI:ImportProfileText()
@@ -1504,9 +2105,9 @@ function UI:ImportProfileText()
     )
 end
 
-function UI:RequestReplaceProfileText()
+function UI:RequestReplaceProfileText(profileText)
     self.pendingProfileReplacementText = nil
-    local text = self.profileTextInput:GetText()
+    local text = profileText or self.profileTextInput:GetText()
     local decoded, result = pcall(
         AutoMod.ProfileCodec.Decode,
         text,
@@ -1564,11 +2165,14 @@ function UI:ConfirmReplaceProfileText()
         return
     end
 
-    self:ApplyProfileText(
+    local result = self:ApplyProfileText(
         AutoMod.ProfileCodec.Replace,
         text,
         "Replaced"
     )
+    if result and self.profileTextProgress then
+        self:ShowProfileBuilderSaved(result, "Replaced")
+    end
 end
 
 function UI:CancelReplaceProfileText()

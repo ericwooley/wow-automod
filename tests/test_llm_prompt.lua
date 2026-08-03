@@ -3,7 +3,7 @@ local namespace = {}
 
 assert(loadfile("AutoMod/LLMPrompt.lua"))("AutoMod", namespace)
 
-Test.run("builds a question-first paste-ready profile prompt", function()
+Test.run("builds an adaptive LLM-guided profile prompt", function()
     local selectedProfileText = table.concat({
         "AUTOMOD_PROFILE_V1",
         "profile\tgnome-mage-leveling-v1\tGnome Mage Leveling\t6\t1\tSolo leveling\tMAGE\tGnome",
@@ -87,49 +87,55 @@ Test.run("builds a question-first paste-ready profile prompt", function()
 
     Test.truthy(string.find(
         prompt,
-        "ask exactly three numbered questions",
+        "What do you want this profile to help you do?",
         1,
         true
     ))
     Test.truthy(string.find(
         prompt,
-        "Classic Era has no Arena mode",
+        "Guide the conversation one decision at a time",
         1,
         true
     ))
     Test.truthy(string.find(
         prompt,
-        "If I answer only some questions",
+        "Use your judgment",
         1,
         true
     ))
     Test.truthy(string.find(
         prompt,
-        "Never generate profile text until",
+        "Do not ask me for a change budget",
         1,
         true
     ))
     Test.truthy(string.find(
         prompt,
-        "summarize every proposed difference",
+        "Do not ask me to design macros, action slots, or bindings for you",
         1,
         true
     ))
     Test.truthy(string.find(
         prompt,
-        "Preserve every macro, action, and binding",
+        "Ask whether to create a new profile or update the selected profile only after you understand my goal",
         1,
         true
     ))
     Test.truthy(string.find(
         prompt,
-        "Do not copy a key from CURRENT MAIN ACTION BAR AND KEYS",
+        "recommend a complete setup",
         1,
         true
     ))
     Test.truthy(string.find(
         prompt,
-        "Do not invent punctuation bindings",
+        "show me a concise final plan",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "wait for my approval",
         1,
         true
     ))
@@ -141,13 +147,25 @@ Test.run("builds a question-first paste-ready profile prompt", function()
     ))
     Test.truthy(string.find(
         prompt,
-        "PvP follow-up must distinguish Battlegrounds, World PvP, and duels",
+        "Return only the raw AutoMod profile text",
         1,
         true
     ))
-    Test.truthy(string.find(
+    Test.falsy(string.find(
         prompt,
-        "Return only the raw AutoMod profile text",
+        "ask exactly three numbered questions",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        prompt,
+        "ROUND 1",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        prompt,
+        "Change budget",
         1,
         true
     ))

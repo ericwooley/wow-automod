@@ -2,7 +2,7 @@
 ## Title: AutoMod
 ## Notes: Preview, generate LLM prompts, import, apply, and restore profiles for macros, action bars, bindings, and safe settings.
 ## Author: Eric Wooley
-## Version: 0.7.2
+## Version: 0.8.0
 ## SavedVariablesPerCharacter: AutoModDB
 
 Planner.lua

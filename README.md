@@ -44,42 +44,41 @@ controls. **Leveling** explains solo pulls, escapes, and finishing attacks.
 **Dungeons** explains tank threat, marked Polymorph targets, mana conservation,
 and group recovery.
 
-### Copying and importing profiles
+### Building, copying, and importing profiles
 
-Click **Profile Tools** in the Profiles footer.
+Click **Build Profile** in the Profiles footer. The builder uses one fixed
+in-game window with three steps: copy an LLM request, paste a finished profile,
+then review and save it.
 
 To copy the selected profile:
 
-1. Click **Show Profile** if needed.
-2. Use `Cmd+A`, then `Cmd+C` on macOS (`Ctrl+A`, then `Ctrl+C` elsewhere).
-3. Paste the profile text wherever you want to save or share it.
+1. Open **Build Profile**.
+2. Click **Selected Profile**.
+3. Use `Cmd+A`, then `Cmd+C` on macOS (`Ctrl+A`, then `Ctrl+C` elsewhere).
+4. Paste the profile text wherever you want to save or share it.
 
-To import a new profile:
+To import or replace raw profile text without using an LLM:
 
-1. Replace the text in the window with profile text that has a new profile ID.
-2. Click **Import New Profile**.
-3. Review the selected profile's full change preview and notes.
-4. Click **Apply Profile** when you want to change the character.
+1. Continue from **Copy LLM Request** to **Paste Finished Profile**.
+2. Paste the complete `AUTOMOD_PROFILE_V1` text and click
+   **Validate Profile**.
+3. Review the operation, purpose, profile-definition differences, full action
+   bar, managed keys, and practical usage notes.
+4. Click **Import New Profile** for a new ID or **Replace Profile** for an
+   existing ID. Replacement still requires a separate confirmation.
+5. Return to **Profiles** to inspect the live character change preview, then
+   click **Apply Profile** when ready.
 
-Import refuses to overwrite an existing profile ID. To replace an existing
-profile:
-
-1. Paste profile text using the existing profile's ID.
-2. Click **Replace Profile**.
-3. Review the confirmation dialog, then click **Replace Profile** again to
-   confirm the overwrite.
-4. Review the profile preview and click **Apply Profile** when ready.
-
-Both operations are immediate and do not require a reload, but they change only
-the profile preview until Apply. Imported profiles and replacements are stored
-per character in `AutoModDB` and load again on the next login or `/reload`.
-When replacement text changes an existing profile without advancing its
-version, AutoMod advances the replacement's version automatically.
+Saving is immediate and does not require a reload, but it changes only the
+selected profile preview until Apply. Imported profiles and replacements are
+stored per character in `AutoModDB` and load again on the next login or
+`/reload`. When replacement text changes an existing profile without advancing
+its version, AutoMod advances the replacement's version automatically.
 
 ### Creating a profile with an LLM
 
-Open **Profile Tools**, then click **Create LLM Prompt**. AutoMod fills and
-selects a prompt containing the current character's:
+Open **Build Profile**. AutoMod immediately fills and selects a base request
+containing the current character's:
 
 - name, realm, level, race, class, and faction;
 - known spellbook abilities, ranks, and spell IDs;
@@ -88,32 +87,28 @@ selects a prompt containing the current character's:
 - main action-bar contents and keys; and
 - currently selected AutoMod profile as valid import text.
 
-Review the text, copy it, and paste it into the LLM you want to use. AutoMod
-does not contact an LLM or send this information anywhere. The prompt requires
-a staged interview:
+Copy the request and paste it into the LLM you want to use. AutoMod does not
+contact an LLM or send this information anywhere.
 
-1. It first asks exactly three questions about the concrete activity, whether
-   this is a new or replacement profile, and which existing controls may
-   change.
-2. It then asks only activity-specific control questions, with a recommended
-   choice and a practical reason based on the character's current level and
-   known abilities.
-3. It summarizes every proposed change from the selected profile and waits for
-   explicit approval before generating profile text.
+The LLM begins with one plain-language question about what you want the profile
+to accomplish. It then guides the conversation adaptively, asks only questions
+whose answers materially affect the recommendation, and uses its own judgment
+to design the macros, action slots, keys, and practical notes. It does not ask
+for a “change budget” or make you design those records yourself.
 
-Partial answers do not count as approval. The prompt tells the LLM to ask only
-for the missing information and preserve every existing managed macro, action,
-and binding by default. Current action-bar keys are provided as observational
-context and are not automatically added to the profile.
+After it understands the goal, the LLM recommends one complete plan with the
+profile's purpose, main controls, meaningful changes from the selected
+baseline, and practical use. It waits for approval before returning the raw
+profile.
 
 After you answer, the LLM is instructed to return only raw
 `AUTOMOD_PROFILE_V1` text in AutoMod's percent-encoded format. For reliable
 copying, the LLM writes the visible token `<TAB>` between fields instead of a
-literal tab; AutoMod converts those tokens during import. Replace the prompt in
-**Profile Tools** with that final response, click
-**Import New Profile** for a new ID or **Replace Profile** for an existing ID,
-confirm a replacement when prompted, review the complete preview and usage
-notes, then click **Apply Profile**.
+literal tab; AutoMod converts those tokens during validation. Continue to
+**Paste Finished Profile**, paste the final response, validate it, review the
+complete preview, and save it. AutoMod chooses **Import New Profile** or
+**Replace Profile** from the returned ID and requires confirmation before a
+replacement. Applying remains a separate action on the Profiles screen.
 
 The exported `AUTOMOD_PROFILE_V1` format is percent-encoded data, not Lua.
 Import accepts only its fixed record types and validates the complete profile

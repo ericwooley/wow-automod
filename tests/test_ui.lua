@@ -511,6 +511,241 @@ Test.run("builds a copyable LLM prompt from live character context", function()
     ))
 end)
 
+Test.run("validates a pasted profile and previews it before saving", function()
+    local existing = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+        description = "Solo leveling.",
+        usageNotes = {},
+        macros = {},
+        actions = {},
+        bindings = {},
+        cvars = {},
+    }
+    local draft = {
+        id = existing.id,
+        title = "Gnome Mage PvP",
+        version = 7,
+        description = "PvP controls.",
+        usageNotes = {
+            "Use Frostbolt to keep enemies at range.",
+        },
+        macros = {},
+        actions = {},
+        bindings = {},
+        cvars = {},
+    }
+    local registry = namespace.Profiles.New()
+    registry:Register(existing, { default = true })
+    namespace.Profiles = registry
+    namespace.ProfileCodec = {
+        Decode = function(text, planner)
+            Test.equal(text, "pasted profile text")
+            Test.equal(planner, namespace.Planner)
+            return {
+                ok = true,
+                profile = draft,
+            }
+        end,
+    }
+
+    local function control(text)
+        return {
+            text = text or "",
+            shown = true,
+            enabled = true,
+            SetText = function(self, value)
+                self.text = value
+            end,
+            GetText = function(self)
+                return self.text
+            end,
+            SetTextColor = function() end,
+            SetHeight = function() end,
+            SetColorTexture = function() end,
+            SetFocus = function(self)
+                self.focused = true
+            end,
+            HighlightText = function(self)
+                self.highlighted = true
+            end,
+            ClearFocus = function(self)
+                self.focused = false
+            end,
+            Show = function(self)
+                self.shown = true
+            end,
+            Hide = function(self)
+                self.shown = false
+            end,
+            Enable = function(self)
+                self.enabled = true
+            end,
+            Disable = function(self)
+                self.enabled = false
+            end,
+        }
+    end
+
+    local input = control("pasted profile text")
+    local primary = control()
+    local controller = setmetatable({
+        profileBuilderStep = 2,
+        profileTextInput = input,
+        profileTextFrame = control(),
+        profileTextProgress = control(),
+        profileTextStepTitle = control(),
+        profileTextInstructions = control(),
+        profileTextStatus = control(),
+        profileTextExportButton = control(),
+        profileTextPromptButton = control(),
+        profileTextBackButton = control(),
+        profileTextPrimaryButton = primary,
+        profileTextProgressSegments = {
+            control(),
+            control(),
+            control(),
+        },
+        profileTextScroll = {
+            UpdateScrollChildRect = function() end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+
+    controller:ValidateProfileBuilderText()
+
+    Test.equal(controller.profileBuilderStep, 3)
+    Test.equal(controller.profileBuilderDraftText, "pasted profile text")
+    Test.equal(controller.profileBuilderDraftProfile, draft)
+    Test.equal(controller.profileBuilderDraftReview.operation, "replace")
+    Test.equal(primary.text, "Replace Profile")
+    Test.truthy(string.find(
+        input.text,
+        "REPLACE EXISTING PROFILE",
+        1,
+        true
+    ))
+    Test.equal(registry:Get(existing.id), existing)
+end)
+
+Test.run("saves a validated new profile as a preview and not as character changes", function()
+    local existing = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    local draft = {
+        id = "gnome-mage-pvp-v1",
+        title = "Gnome Mage PvP",
+        version = 1,
+        description = "PvP controls.",
+        usageNotes = {},
+        macros = {},
+        actions = {},
+        bindings = {},
+        cvars = {},
+    }
+    local registry = namespace.Profiles.New()
+    registry:Register(existing, { default = true })
+    namespace.Profiles = registry
+    namespace.Preset = existing
+    namespace.ProfileCodec = {
+        Import = function(text, database, targetRegistry, planner)
+            Test.equal(text, "validated profile text")
+            Test.equal(planner, namespace.Planner)
+            targetRegistry:Register(draft)
+            database.importedProfiles = { draft }
+            return {
+                ok = true,
+                profile = draft,
+                replaced = false,
+                versionAdjusted = false,
+            }
+        end,
+        Export = function()
+            return "normalized profile"
+        end,
+    }
+
+    local function control()
+        return {
+            text = "",
+            shown = true,
+            SetText = function(self, value)
+                self.text = value
+            end,
+            SetTextColor = function() end,
+            SetHeight = function() end,
+            SetColorTexture = function() end,
+            ClearFocus = function() end,
+            Enable = function() end,
+            Disable = function() end,
+            Show = function(self)
+                self.shown = true
+            end,
+            Hide = function(self)
+                self.shown = false
+            end,
+        }
+    end
+
+    local input = control()
+    local primary = control()
+    local database = {
+        activeProfileID = existing.id,
+        selectedProfileID = existing.id,
+    }
+    local controller = setmetatable({
+        currentProfileMatch = existing,
+        database = database,
+        profileBuilderStep = 3,
+        profileBuilderDraftText = "validated profile text",
+        profileBuilderDraftProfile = draft,
+        profileBuilderDraftReview = {
+            operation = "import",
+            actionLabel = "Import New Profile",
+        },
+        profileTextInput = input,
+        profileTextFrame = control(),
+        profileTextProgress = control(),
+        profileTextStepTitle = control(),
+        profileTextInstructions = control(),
+        profileTextStatus = control(),
+        profileTextExportButton = control(),
+        profileTextPromptButton = control(),
+        profileTextBackButton = control(),
+        profileTextPrimaryButton = primary,
+        profileTextProgressSegments = {
+            control(),
+            control(),
+            control(),
+        },
+        profileTextScroll = {
+            UpdateScrollChildRect = function() end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function() end
+
+    controller:SaveProfileBuilderDraft()
+
+    Test.equal(controller.profileBuilderStep, "saved")
+    Test.equal(namespace.Preset, draft)
+    Test.equal(database.activeProfileID, existing.id)
+    Test.equal(database.selectedProfileID, draft.id)
+    Test.equal(primary.text, "Return to Profiles")
+    Test.truthy(string.find(input.text, "SAVED", 1, true))
+    Test.truthy(string.find(
+        input.text,
+        "Your character has not changed",
+        1,
+        true
+    ))
+end)
+
 Test.run("imports a new profile as a preview without replacing one", function()
     local registry = namespace.Profiles.New()
     local leveling = {
@@ -812,6 +1047,144 @@ Test.run("describes practical setup usage notes", function()
     Test.equal(rows[2], "• Use Mouse 4 to sheep a mouseover target.")
 end)
 
+Test.run("previews an LLM profile draft before saving it", function()
+    local existing = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+        description = "Solo leveling.",
+        usageNotes = {
+            "Open with Frostbolt.",
+        },
+        macros = {
+            {
+                name = "FireBlast",
+                icon = 134400,
+                body = "#showtooltip Fire Blast\n/cast Fire Blast",
+                perCharacter = true,
+            },
+        },
+        actions = {
+            {
+                slot = 1,
+                kind = "spell",
+                name = "Frostbolt",
+            },
+        },
+        bindings = {
+            {
+                slot = 1,
+                key = "BUTTON5",
+            },
+        },
+        cvars = {},
+    }
+    local draft = {
+        id = existing.id,
+        title = "Gnome Mage PvP",
+        version = 7,
+        description = "Battleground and world PvP.",
+        usageNotes = {
+            "Open with Frostbolt, then kite.",
+            "Use R on a hostile mouseover to Polymorph.",
+        },
+        macros = {
+            {
+                name = "FireBlast",
+                icon = 134400,
+                body = "#showtooltip Fire Blast\n/stopcasting\n/cast Fire Blast",
+                perCharacter = true,
+            },
+        },
+        actions = {
+            {
+                slot = 1,
+                kind = "spell",
+                name = "Frostbolt",
+            },
+        },
+        bindings = {
+            {
+                slot = 1,
+                key = "BUTTON5",
+            },
+        },
+        cvars = {},
+    }
+
+    local review = namespace.UI.ProfileDraftReview(draft, existing)
+
+    Test.equal(review.operation, "replace")
+    Test.equal(review.actionLabel, "Replace Profile")
+    Test.truthy(string.find(
+        review.text,
+        "REPLACE EXISTING PROFILE",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Gnome Mage Leveling v6",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        'Macro "FireBlast" changed',
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "/stopcasting",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Open with Frostbolt, then kite.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Mouse Button 5",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Nothing changes on your character until Apply Profile",
+        1,
+        true
+    ))
+end)
+
+Test.run("labels a new LLM profile draft as an import", function()
+    local draft = {
+        id = "gnome-mage-pvp-v1",
+        title = "Gnome Mage PvP",
+        version = 1,
+        description = "PvP controls.",
+        usageNotes = {},
+        macros = {},
+        actions = {},
+        bindings = {},
+        cvars = {},
+    }
+
+    local review = namespace.UI.ProfileDraftReview(draft)
+
+    Test.equal(review.operation, "import")
+    Test.equal(review.actionLabel, "Import New Profile")
+    Test.truthy(string.find(
+        review.text,
+        "IMPORT NEW PROFILE",
+        1,
+        true
+    ))
+end)
+
 Test.run("previews all twelve main action bar slots", function()
     local preview = namespace.UI.ActionPreview({
         actions = {
@@ -988,18 +1361,19 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.profileTextImportButton)
     Test.equal(
         namespace.UI.profileTextImportButton.text,
-        "Import New Profile"
+        "Back"
     )
     Test.truthy(namespace.UI.profileTextReplaceButton)
     Test.equal(
         namespace.UI.profileTextReplaceButton.text,
-        "Replace Profile"
+        "I've Copied It"
     )
     Test.truthy(namespace.UI.profileTextPromptButton)
     Test.equal(
         namespace.UI.profileTextPromptButton.text,
-        "Create LLM Prompt"
+        "LLM Request"
     )
+    Test.equal(namespace.UI.profileTextButton.text, "Build Profile")
     Test.equal(#namespace.UI.profileRows, 2)
     Test.equal(namespace.UI.selectedSnapshotID, 1)
     namespace.UI:SelectSnapshot(1)
