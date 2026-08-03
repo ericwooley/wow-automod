@@ -2,10 +2,14 @@ local _, AutoMod = ...
 
 AutoMod = AutoMod or {}
 
+-- This file is AutoMod's declarative character profile.
+-- Increment version whenever any profile content changes. With autoApply
+-- enabled, each new version is applied once on the next login or /reload.
 AutoMod.Preset = {
     id = "gnome-mage-leveling-v1",
     title = "Gnome Mage Leveling",
-    version = 1,
+    version = 2,
+    autoApply = true,
     description = "A compact Classic Era setup for safe early Mage leveling.",
     requirements = {
         class = "MAGE",

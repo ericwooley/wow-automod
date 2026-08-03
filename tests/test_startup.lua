@@ -1,0 +1,116 @@
+local Test = dofile("tests/testlib.lua")
+local namespace = {
+    Preset = {
+        id = "mage-leveling",
+        version = 2,
+    },
+    API = {},
+    Planner = {},
+    Engine = {},
+}
+
+local initializedDatabase
+local shown = 0
+namespace.UI = {
+    Initialize = function(_, database)
+        initializedDatabase = database
+    end,
+    Show = function()
+        shown = shown + 1
+    end,
+    Toggle = function() end,
+    Apply = function() end,
+    Undo = function() end,
+}
+
+local reconcileCalls = 0
+namespace.Reconciler = {
+    Reconcile = function(profile, database, dependencies)
+        reconcileCalls = reconcileCalls + 1
+        Test.equal(profile, namespace.Preset)
+        Test.equal(database, AutoModDB)
+        Test.equal(dependencies.api, namespace.API)
+        Test.equal(dependencies.planner, namespace.Planner)
+        Test.equal(dependencies.engine, namespace.Engine)
+
+        if reconcileCalls == 1 then
+            return {
+                status = "deferred",
+            }
+        end
+
+        return {
+            status = "applied",
+            appliedCount = 3,
+        }
+    end,
+}
+
+local messages = {}
+DEFAULT_CHAT_FRAME = {
+    AddMessage = function(_, message)
+        messages[#messages + 1] = message
+    end,
+}
+SlashCmdList = {}
+
+local timers = {}
+C_Timer = {
+    After = function(delay, callback)
+        timers[#timers + 1] = {
+            delay = delay,
+            callback = callback,
+        }
+    end,
+}
+
+local registered = {}
+local eventHandler
+CreateFrame = function()
+    return {
+        RegisterEvent = function(_, event)
+            registered[#registered + 1] = event
+        end,
+        SetScript = function(_, script, callback)
+            if script == "OnEvent" then
+                eventHandler = callback
+            end
+        end,
+    }
+end
+
+assert(loadfile("AutoMod/AutoMod.lua"))("AutoMod", namespace)
+
+Test.run("retries a combat-deferred startup profile after combat", function()
+    AutoModDB = nil
+    eventHandler(nil, "PLAYER_LOGIN")
+
+    Test.truthy(initializedDatabase)
+    Test.equal(#timers, 1)
+    Test.equal(timers[1].delay, 1)
+
+    timers[1].callback()
+    Test.equal(reconcileCalls, 1)
+    Test.truthy(string.find(messages[1], "queued until combat ends", 1, true))
+
+    eventHandler(nil, "PLAYER_REGEN_ENABLED")
+    Test.equal(#timers, 2)
+    Test.equal(timers[2].delay, 0.1)
+
+    timers[2].callback()
+    Test.equal(reconcileCalls, 2)
+    Test.truthy(string.find(
+        messages[2],
+        "3 profile changes applied automatically",
+        1,
+        true
+    ))
+    Test.equal(shown, 0)
+end)
+
+Test.run("registers login and out-of-combat events", function()
+    Test.contains(registered, "PLAYER_LOGIN")
+    Test.contains(registered, "PLAYER_REGEN_ENABLED")
+end)
+
+Test.finish()

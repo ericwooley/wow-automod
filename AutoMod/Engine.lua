@@ -129,7 +129,7 @@ local function captureSnapshot(plan, api)
     return snapshot
 end
 
-function Engine.Apply(presetID, plan, api, database)
+function Engine.Apply(presetID, plan, api, database, presetVersion)
     database = database or {}
 
     if api:IsInCombat() then
@@ -171,6 +171,7 @@ function Engine.Apply(presetID, plan, api, database)
     end
 
     snapshot.presetID = presetID
+    snapshot.presetVersion = presetVersion
     snapshot.timestamp = api:GetTimestamp()
     database.pendingSnapshot = snapshot
 
@@ -201,6 +202,7 @@ function Engine.Apply(presetID, plan, api, database)
                 entries = unresolved,
                 needsBindingSave = needsBindingSave or nil,
                 presetID = snapshot.presetID,
+                presetVersion = snapshot.presetVersion,
                 recoveryOnly = true,
                 timestamp = snapshot.timestamp,
             }
@@ -258,6 +260,7 @@ function Engine.Undo(api, database)
             entries = unresolved,
             needsBindingSave = needsBindingSave or nil,
             presetID = snapshot.presetID,
+            presetVersion = snapshot.presetVersion,
             recoveryOnly = true,
             timestamp = snapshot.timestamp,
         }
@@ -282,6 +285,8 @@ function Engine.Undo(api, database)
 
     return {
         ok = true,
+        presetID = snapshot.presetID,
+        presetVersion = snapshot.presetVersion,
         restoredCount = #(snapshot.entries or {})
             + (snapshot.needsBindingSave and 1 or 0),
     }

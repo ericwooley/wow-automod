@@ -90,6 +90,15 @@ Test.run("validates a supported preset", function()
     Test.equal(#errors, 0)
 end)
 
+Test.run("rejects a non-boolean auto apply setting", function()
+    local preset = validPreset()
+    preset.autoApply = "yes"
+
+    local errors = Planner.ValidatePreset(preset)
+
+    Test.contains(errors, "Preset autoApply must be true or false.")
+end)
+
 Test.run("rejects duplicate names, slots, keys, and unsafe cvars", function()
     local preset = validPreset()
     table.insert(preset.macros, {

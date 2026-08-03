@@ -1,7 +1,7 @@
 # AutoMod
 
-AutoMod is a data-driven World of Warcraft Classic Era addon that reviews and
-applies a character setup in one click.
+AutoMod is a data-driven World of Warcraft Classic Era addon that applies a
+declarative character profile on login or `/reload`.
 
 The current preset is for a Gnome Mage. It can:
 
@@ -14,13 +14,25 @@ The current preset is for a Gnome Mage. It can:
 AutoMod never executes combat abilities or plays the game. It refuses to apply
 or undo changes during combat.
 
-## Player workflow
+## Declarative profile workflow
 
-1. Update `AutoMod/Preset.lua` and increment its `version`.
-2. In WoW, type `/reload`.
-3. AutoMod opens when it sees a new preset. You can also type `/automod`.
-4. Review the grouped list of pending changes.
-5. Click **Apply Setup**.
+[`AutoMod/Preset.lua`](AutoMod/Preset.lua) is the source of truth. It is a
+human-readable Lua data file containing the desired macros, action slots,
+bindings, and supported settings.
+
+1. Exit WoW so its current files and SavedVariables are stable.
+2. Update `AutoMod/Preset.lua` and increment its integer `version`.
+3. Run `./scripts/install.sh`.
+4. Launch WoW. AutoMod validates and applies the new profile version after
+   login. A `/reload` also counts as a new UI load.
+
+WoW addons cannot open arbitrary `.txt` files. The profile is Lua because WoW
+can load it through `AutoMod.toc`; it remains data-only and does not perform
+changes itself.
+
+Each profile version is automatically applied at most once. This avoids
+overwriting intentional in-game changes on every login. Incrementing `version`
+makes a newly edited profile eligible again.
 
 The addon snapshots every affected macro, action slot, binding, and setting
 before it changes anything. If applying one change fails, it attempts to roll
@@ -31,10 +43,16 @@ If only part of a restore succeeds, AutoMod keeps only the entries that still
 need recovery, identifies their categories, and directs you to retry
 **Undo Last Apply**. A new Apply is blocked until that recovery finishes.
 
+Automatic application waits for combat to end. Validation or apply failures
+open the review panel and leave the manual **Apply Setup** and
+**Undo Last Apply** controls available. After a successful Undo, automatic
+application of that same profile version stays suppressed; a newer version or
+a manual Apply clears the suppression.
+
 Commands:
 
 - `/automod` opens or closes the review panel.
-- `/automod apply` opens the panel and applies the reviewed preset.
+- `/automod apply` opens the panel and manually reapplies the profile.
 - `/automod undo` restores the state from the last successful apply.
 - `/automod status` opens the current review.
 - `/automod help` prints command help.
@@ -82,9 +100,10 @@ Run:
 ./scripts/validate.sh
 ```
 
-Tests use LuaJIT and cover preset validation, pure change planning,
-side-effect sequencing, rollback and narrowed recovery, combat refusal, macro
-scope, WoW adapter boundaries, player-facing UI descriptions, and Undo.
+Tests use LuaJIT and cover profile validation, pure change planning, automatic
+revision reconciliation, startup combat deferral, side-effect sequencing,
+rollback and narrowed recovery, combat refusal, macro scope, WoW adapter
+boundaries, player-facing UI descriptions, and Undo.
 
 Install only while WoW is closed:
 

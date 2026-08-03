@@ -540,12 +540,15 @@ function UI:Apply()
         AutoMod.Preset.id,
         self.plan,
         AutoMod.API,
-        self.database
+        self.database,
+        AutoMod.Preset.version
     )
 
     if result.ok then
-        self.database.lastAppliedPresetID = AutoMod.Preset.id
-        self.database.lastAppliedPresetVersion = AutoMod.Preset.version
+        AutoMod.Reconciler.MarkAppliedRevision(
+            AutoMod.Preset,
+            self.database
+        )
         self.notice = {
             text = result.appliedCount
                 .. " changes applied. Undo is available below.",
@@ -578,6 +581,14 @@ function UI:Undo()
 
     local result = AutoMod.Engine.Undo(AutoMod.API, self.database)
     if result.ok then
+        if result.presetID == AutoMod.Preset.id
+            and result.presetVersion == AutoMod.Preset.version
+        then
+            AutoMod.Reconciler.SuppressRevision(
+                AutoMod.Preset,
+                self.database
+            )
+        end
         self.notice = {
             text = result.restoredCount
                 .. " previous settings restored.",

@@ -185,7 +185,13 @@ Test.run("applies all categories and stores an undo snapshot", function()
     local api = fakeAPI()
     local database = {}
 
-    local result = Engine.Apply("mage-level-8-v1", plan(), api, database)
+    local result = Engine.Apply(
+        "mage-level-8-v1",
+        plan(),
+        api,
+        database,
+        2
+    )
 
     Test.truthy(result.ok)
     Test.equal(result.appliedCount, 4)
@@ -194,9 +200,30 @@ Test.run("applies all categories and stores an undo snapshot", function()
     Test.equal(api.bindings["3"], "ACTIONBUTTON3")
     Test.equal(api.cvars.alwaysShowActionBars, "1")
     Test.truthy(database.lastSnapshot)
+    Test.equal(database.lastSnapshot.presetVersion, 2)
     Test.equal(database.lastApply.presetID, "mage-level-8-v1")
     Test.equal(database.lastApply.timestamp, 12345)
     Test.equal(api.calls[#api.calls], "save:bindings")
+end)
+
+Test.run("undo identifies the restored profile revision", function()
+    local api = fakeAPI()
+    local database = {}
+    Test.truthy(
+        Engine.Apply(
+            "mage-level-8-v1",
+            plan(),
+            api,
+            database,
+            7
+        ).ok
+    )
+
+    local result = Engine.Undo(api, database)
+
+    Test.truthy(result.ok)
+    Test.equal(result.presetID, "mage-level-8-v1")
+    Test.equal(result.presetVersion, 7)
 end)
 
 Test.run("rolls back a partial apply", function()

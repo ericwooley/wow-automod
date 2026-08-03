@@ -1,9 +1,67 @@
 local _, AutoMod = ...
 
+local startupPending = false
+
 local function printMessage(message)
     DEFAULT_CHAT_FRAME:AddMessage(
         "|cffebc86fAutoMod:|r " .. message
     )
+end
+
+local function showStartupProblem(message)
+    printMessage(message .. " Type /automod for details.")
+    AutoMod.UI:Show()
+end
+
+local function reconcileProfile()
+    local result = AutoMod.Reconciler.Reconcile(
+        AutoMod.Preset,
+        AutoModDB,
+        {
+            api = AutoMod.API,
+            planner = AutoMod.Planner,
+            engine = AutoMod.Engine,
+        }
+    )
+
+    if result.status == "deferred" then
+        if not startupPending then
+            printMessage(
+                "Profile update is queued until combat ends."
+            )
+        end
+        startupPending = true
+        return
+    end
+
+    startupPending = false
+    if result.status == "applied" then
+        printMessage(
+            result.appliedCount
+                .. " profile changes applied automatically. Type /automod to review or undo."
+        )
+    elseif result.status == "invalid" then
+        showStartupProblem(
+            "The profile was not applied: "
+                .. tostring(result.errors[1] or "validation failed.")
+        )
+    elseif result.status == "recovery" then
+        showStartupProblem(
+            "The profile was not applied because Undo recovery is still needed."
+        )
+    elseif result.status == "failed" then
+        if result.rolledBack then
+            showStartupProblem(
+                "The profile could not be applied; your previous setup was restored: "
+                    .. tostring(result.error)
+            )
+        else
+            showStartupProblem(
+                "The profile could not be fully applied: "
+                    .. tostring(result.error)
+            )
+        end
+    end
 end
 
 local function initialize()
@@ -30,38 +88,23 @@ local function initialize()
             AutoMod.UI:Show()
         elseif command == "help" then
             printMessage(
-                "/automod opens setup; /automod apply applies it; /automod undo restores the last setup."
+                "New profile versions apply on login or /reload. /automod opens setup; /automod apply reapplies it; /automod undo restores the last setup."
             )
         else
             AutoMod.UI:Toggle()
         end
     end
 
-    local preset = AutoMod.Preset
-    local needsReview = (
-        AutoModDB.lastSnapshot
-        and AutoModDB.lastSnapshot.recoveryOnly
-    )
-        or AutoModDB.lastAppliedPresetID ~= preset.id
-        or AutoModDB.lastAppliedPresetVersion ~= preset.version
-
-    if needsReview then
-        C_Timer.After(1, function()
-            if not InCombatLockdown() then
-                AutoMod.UI:Show()
-            else
-                printMessage(
-                    "A new setup is ready. Type /automod after combat."
-                )
-            end
-        end)
-    end
+    C_Timer.After(1, reconcileProfile)
 end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         initialize()
+    elseif event == "PLAYER_REGEN_ENABLED" and startupPending then
+        C_Timer.After(0.1, reconcileProfile)
     end
 end)

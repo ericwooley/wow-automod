@@ -69,6 +69,12 @@ function Planner.ValidatePreset(preset)
         append(errors, "Preset version must be a positive integer.")
     end
 
+    if preset.autoApply ~= nil
+        and type(preset.autoApply) ~= "boolean"
+    then
+        append(errors, "Preset autoApply must be true or false.")
+    end
+
     local requirements = preset.requirements or {}
     if type(requirements) ~= "table" then
         append(errors, "Preset requirements must be a table.")
