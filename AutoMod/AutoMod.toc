@@ -9,6 +9,7 @@ Planner.lua
 History.lua
 Engine.lua
 WoWAPI.lua
+Profiles.lua
 Preset.lua
 Reconciler.lua
 UI.lua

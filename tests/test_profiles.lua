@@ -1,0 +1,103 @@
+local Test = dofile("tests/testlib.lua")
+local namespace = {}
+
+assert(loadfile("AutoMod/Profiles.lua"))("AutoMod", namespace)
+
+local function profile(id, title)
+    return {
+        id = id,
+        title = title,
+        version = 1,
+    }
+end
+
+Test.run("registers profiles in display order and resolves the default", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")
+    local dungeons = profile("gnome-mage-dungeons-v1", "Gnome Mage Dungeons")
+
+    Test.truthy(registry:Register(leveling, { default = true }).ok)
+    Test.truthy(registry:Register(dungeons).ok)
+
+    local all = registry:All()
+    Test.equal(#all, 2)
+    Test.equal(all[1], leveling)
+    Test.equal(all[2], dungeons)
+    Test.equal(registry:Get(leveling.id), leveling)
+    Test.equal(registry:Default(), leveling)
+end)
+
+Test.run("rejects invalid and duplicate profile registrations", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")
+
+    Test.falsy(registry:Register({ title = "Missing ID", version = 1 }).ok)
+    Test.truthy(registry:Register(leveling, { default = true }).ok)
+    Test.falsy(
+        registry:Register(
+            profile("gnome-mage-leveling-v1", "Duplicate Leveling")
+        ).ok
+    )
+    Test.equal(#registry:All(), 1)
+end)
+
+Test.run("initializes per-character selection from a legacy applied profile", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")
+    local dungeons = profile("gnome-mage-dungeons-v1", "Gnome Mage Dungeons")
+    registry:Register(leveling, { default = true })
+    registry:Register(dungeons)
+
+    local database = {
+        lastAppliedPresetID = dungeons.id,
+    }
+    local state = registry:Initialize(database)
+
+    Test.equal(state.active, dungeons)
+    Test.equal(state.selected, dungeons)
+    Test.equal(database.activeProfileID, dungeons.id)
+    Test.equal(database.selectedProfileID, dungeons.id)
+end)
+
+Test.run("selecting previews a profile without changing the active profile", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")
+    local dungeons = profile("gnome-mage-dungeons-v1", "Gnome Mage Dungeons")
+    registry:Register(leveling, { default = true })
+    registry:Register(dungeons)
+
+    local database = {
+        activeProfileID = leveling.id,
+        selectedProfileID = leveling.id,
+    }
+
+    local selection = registry:Select(database, dungeons.id)
+    Test.truthy(selection.ok)
+    Test.equal(selection.profile, dungeons)
+    Test.equal(registry:Selected(database), dungeons)
+    Test.equal(registry:Active(database), leveling)
+
+    local activation = registry:Activate(database, dungeons.id)
+    Test.truthy(activation.ok)
+    Test.equal(registry:Selected(database), dungeons)
+    Test.equal(registry:Active(database), dungeons)
+end)
+
+Test.run("falls back safely when stored profile identifiers are stale", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")
+    registry:Register(leveling, { default = true })
+
+    local database = {
+        activeProfileID = "removed-profile",
+        selectedProfileID = "also-removed",
+    }
+    local state = registry:Initialize(database)
+
+    Test.equal(state.active, leveling)
+    Test.equal(state.selected, leveling)
+    Test.equal(database.activeProfileID, leveling.id)
+    Test.equal(database.selectedProfileID, leveling.id)
+end)
+
+Test.finish()

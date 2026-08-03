@@ -2,19 +2,36 @@ local Test = dofile("tests/testlib.lua")
 local namespace = {}
 
 assert(loadfile("AutoMod/Planner.lua"))("AutoMod", namespace)
+assert(loadfile("AutoMod/Profiles.lua"))("AutoMod", namespace)
 assert(loadfile("AutoMod/Preset.lua"))("AutoMod", namespace)
 
-Test.run("ships a valid Gnome Mage preset", function()
-    local errors = namespace.Planner.ValidatePreset(namespace.Preset)
+Test.run("ships two valid Gnome Mage profiles in display order", function()
+    local profiles = namespace.Profiles:All()
 
-    Test.equal(#errors, 0)
-    Test.equal(namespace.Preset.requirements.class, "MAGE")
-    Test.equal(namespace.Preset.requirements.race, "Gnome")
-    Test.truthy(namespace.Preset.autoApply)
+    Test.equal(#profiles, 2)
+    Test.equal(profiles[1].id, "gnome-mage-leveling-v1")
+    Test.equal(profiles[1].title, "Gnome Mage Leveling")
+    Test.equal(profiles[2].id, "gnome-mage-dungeons-v1")
+    Test.equal(profiles[2].title, "Gnome Mage Dungeons")
+    Test.equal(namespace.Profiles:Default(), profiles[1])
+    Test.equal(namespace.Preset, profiles[1])
+    Test.falsy(profiles[1] == profiles[2])
+
+    for _, profile in ipairs(profiles) do
+        local errors = namespace.Planner.ValidatePreset(profile)
+
+        Test.equal(#errors, 0)
+        Test.equal(profile.requirements.class, "MAGE")
+        Test.equal(profile.requirements.race, "Gnome")
+        Test.truthy(profile.autoApply)
+        Test.equal(#profile.macros, 6)
+        Test.equal(#profile.actions, 11)
+        Test.equal(#profile.bindings, 15)
+    end
+end)
+
+Test.run("keeps the current level 10 setup as the leveling profile", function()
     Test.equal(namespace.Preset.version, 6)
-    Test.equal(#namespace.Preset.macros, 6)
-    Test.equal(#namespace.Preset.actions, 11)
-    Test.equal(#namespace.Preset.bindings, 15)
 end)
 
 Test.run("does not manage runtime-owned action bar visibility", function()
@@ -72,6 +89,19 @@ Test.run("documents the practical mouse polymorph fireball and frost nova flow",
     Test.truthy(string.find(notes, "Polymorph", 1, true))
     Test.truthy(string.find(notes, "Fireball", 1, true))
     Test.truthy(string.find(notes, "Frost Nova", 1, true))
+end)
+
+Test.run("gives the dungeon profile practical group-play guidance", function()
+    local profile = namespace.Profiles:Get("gnome-mage-dungeons-v1")
+    local notes = table.concat(profile.usageNotes, "\n")
+
+    Test.truthy(string.find(notes, "tank", 1, true))
+    Test.truthy(string.find(notes, "threat", 1, true))
+    Test.truthy(string.find(notes, "Polymorph", 1, true))
+    Test.truthy(string.find(notes, "avoid breaking", 1, true))
+    Test.truthy(string.find(notes, "Mouse Button 4", 1, true))
+    Test.truthy(string.find(notes, "Mouse Button 5", 1, true))
+    Test.truthy(string.find(notes, "R", 1, true))
 end)
 
 Test.finish()

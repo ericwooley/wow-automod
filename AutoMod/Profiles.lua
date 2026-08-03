@@ -1,0 +1,137 @@
+local _, AutoMod = ...
+
+AutoMod = AutoMod or {}
+
+local Registry = {}
+Registry.__index = Registry
+
+local function invalidRegistration(message)
+    return {
+        ok = false,
+        error = message,
+    }
+end
+
+function Registry.New()
+    return setmetatable({
+        ordered = {},
+        byID = {},
+        defaultID = nil,
+    }, Registry)
+end
+
+function Registry:Register(profile, options)
+    options = options or {}
+
+    if type(profile) ~= "table" then
+        return invalidRegistration("Profile must be a table.")
+    end
+
+    if type(profile.id) ~= "string" or profile.id == "" then
+        return invalidRegistration("Profile must have a non-empty id.")
+    end
+
+    if type(profile.title) ~= "string" or profile.title == "" then
+        return invalidRegistration("Profile must have a non-empty title.")
+    end
+
+    if type(profile.version) ~= "number" then
+        return invalidRegistration("Profile must have a numeric version.")
+    end
+
+    if self.byID[profile.id] then
+        return invalidRegistration(
+            string.format('Profile id "%s" is already registered.', profile.id)
+        )
+    end
+
+    self.byID[profile.id] = profile
+    table.insert(self.ordered, profile)
+
+    if options.default or not self.defaultID then
+        self.defaultID = profile.id
+    end
+
+    return {
+        ok = true,
+        profile = profile,
+    }
+end
+
+function Registry:Get(profileID)
+    return self.byID[profileID]
+end
+
+function Registry:All()
+    local profiles = {}
+    for index, profile in ipairs(self.ordered) do
+        profiles[index] = profile
+    end
+    return profiles
+end
+
+function Registry:Default()
+    return self:Get(self.defaultID)
+end
+
+function Registry:Active(database)
+    database = database or {}
+    return self:Get(database.activeProfileID) or self:Default()
+end
+
+function Registry:Selected(database)
+    database = database or {}
+    return self:Get(database.selectedProfileID)
+        or self:Active(database)
+        or self:Default()
+end
+
+function Registry:Initialize(database)
+    database = database or {}
+
+    local active = self:Get(database.activeProfileID)
+        or self:Get(database.lastAppliedPresetID)
+        or self:Default()
+    local selected = self:Get(database.selectedProfileID) or active
+
+    if active then
+        database.activeProfileID = active.id
+    end
+    if selected then
+        database.selectedProfileID = selected.id
+    end
+
+    return {
+        active = active,
+        selected = selected,
+    }
+end
+
+function Registry:Select(database, profileID)
+    local profile = self:Get(profileID)
+    if not profile then
+        return {
+            ok = false,
+            error = string.format('Unknown profile "%s".', tostring(profileID)),
+        }
+    end
+
+    database.selectedProfileID = profile.id
+
+    return {
+        ok = true,
+        profile = profile,
+    }
+end
+
+function Registry:Activate(database, profileID)
+    local result = self:Select(database, profileID)
+    if not result.ok then
+        return result
+    end
+
+    database.activeProfileID = result.profile.id
+    return result
+end
+
+AutoMod.Profiles = Registry.New()
