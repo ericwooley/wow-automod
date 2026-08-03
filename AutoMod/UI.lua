@@ -428,6 +428,29 @@ function UI:Initialize(database)
     content:SetSize(438, 1)
     scroll:SetScrollChild(content)
 
+    local selectedProfileBackground = content:CreateTexture(
+        nil,
+        "BACKGROUND"
+    )
+    self.selectedProfileBackground = selectedProfileBackground
+    selectedProfileBackground:SetColorTexture(0.12, 0.09, 0.035, 0.78)
+    selectedProfileBackground:Hide()
+
+    local selectedProfileTopBorder = content:CreateTexture(nil, "ARTWORK")
+    self.selectedProfileTopBorder = selectedProfileTopBorder
+    selectedProfileTopBorder:SetColorTexture(0.55, 0.42, 0.16, 0.95)
+    selectedProfileTopBorder:SetHeight(2)
+    selectedProfileTopBorder:Hide()
+
+    local selectedProfileBottomBorder = content:CreateTexture(
+        nil,
+        "ARTWORK"
+    )
+    self.selectedProfileBottomBorder = selectedProfileBottomBorder
+    selectedProfileBottomBorder:SetColorTexture(0.34, 0.28, 0.16, 0.8)
+    selectedProfileBottomBorder:SetHeight(1)
+    selectedProfileBottomBorder:Hide()
+
     local footerLine = frame:CreateTexture(nil, "ARTWORK")
     self.footerLine = footerLine
     footerLine:SetColorTexture(0.34, 0.28, 0.16, 0.75)
@@ -1110,8 +1133,10 @@ end
 
 function UI:AddRow(text, color, spacing, fontObject)
     local row = self:AcquireRow()
+    local inset = self.rowInset or 0
     row:ClearAllPoints()
-    row:SetPoint("TOPLEFT", 2, -self.contentHeight)
+    row:SetPoint("TOPLEFT", 2 + inset, -self.contentHeight)
+    row:SetWidth(430 - (inset * 2))
     row:SetFontObject(
         _G[fontObject or "GameFontHighlightSmall"]
             or GameFontHighlightSmall
@@ -1121,6 +1146,79 @@ function UI:AddRow(text, color, spacing, fontObject)
 
     local height = math.max(16, row:GetStringHeight()) + (spacing or 4)
     self.contentHeight = self.contentHeight + height
+end
+
+function UI:HideSelectedProfilePanel()
+    self.rowInset = 0
+    self.selectedProfileBackground:Hide()
+    self.selectedProfileTopBorder:Hide()
+    self.selectedProfileBottomBorder:Hide()
+end
+
+function UI:BeginSelectedProfilePanel()
+    self.contentHeight = self.contentHeight + 12
+    local top = self.contentHeight
+
+    self.selectedProfileBackground:ClearAllPoints()
+    self.selectedProfileBackground:SetPoint(
+        "TOPLEFT",
+        self.content,
+        "TOPLEFT",
+        0,
+        -top
+    )
+    self.selectedProfileBackground:Show()
+
+    self.selectedProfileTopBorder:ClearAllPoints()
+    self.selectedProfileTopBorder:SetPoint(
+        "TOPLEFT",
+        self.content,
+        "TOPLEFT",
+        0,
+        -top
+    )
+    self.selectedProfileTopBorder:SetPoint(
+        "TOPRIGHT",
+        self.content,
+        "TOPRIGHT",
+        0,
+        -top
+    )
+    self.selectedProfileTopBorder:Show()
+
+    self.contentHeight = self.contentHeight + 12
+    self.rowInset = 10
+end
+
+function UI:FinishSelectedProfilePanel()
+    self.rowInset = 0
+    self.contentHeight = self.contentHeight + 12
+    local bottom = self.contentHeight
+
+    self.selectedProfileBackground:SetPoint(
+        "BOTTOMRIGHT",
+        self.content,
+        "TOPRIGHT",
+        0,
+        -bottom
+    )
+
+    self.selectedProfileBottomBorder:ClearAllPoints()
+    self.selectedProfileBottomBorder:SetPoint(
+        "BOTTOMLEFT",
+        self.content,
+        "TOPLEFT",
+        0,
+        -bottom
+    )
+    self.selectedProfileBottomBorder:SetPoint(
+        "BOTTOMRIGHT",
+        self.content,
+        "TOPRIGHT",
+        0,
+        -bottom
+    )
+    self.selectedProfileBottomBorder:Show()
 end
 
 function UI:AddCategory(name, changes)
@@ -1624,6 +1722,7 @@ function UI:Refresh()
     end
     self:HideProfileRows()
     self:HideHistoryRows()
+    self:HideSelectedProfilePanel()
 
     local snapshotCount = #(self.database.snapshots or {})
     local labels = UI.NavigationLabels(#profiles, snapshotCount)
@@ -1650,7 +1749,7 @@ function UI:Refresh()
     for index, profile in ipairs(profiles) do
         self:AddProfileRow(profile, index, activeProfile, preset)
     end
-    self.contentHeight = self.contentHeight + 4
+    self:BeginSelectedProfilePanel()
     self:AddRow(
         "Selected Profile",
         COLORS.gold,
@@ -1790,6 +1889,7 @@ function UI:Refresh()
         end
     end
 
+    self:FinishSelectedProfilePanel()
     self.content:SetHeight(math.max(self.contentHeight, 1))
 
     local isActiveRevision = self.database.activeProfileID == preset.id

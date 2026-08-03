@@ -772,9 +772,20 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     }
     namespace.UI:Initialize(database)
     namespace.UI:Refresh()
+
+    Test.truthy(namespace.UI.selectedProfileBackground)
+    Test.truthy(namespace.UI.selectedProfileBackground:IsShown())
+    Test.truthy(namespace.UI.selectedProfileTopBorder)
+    Test.truthy(namespace.UI.selectedProfileTopBorder:IsShown())
+    Test.truthy(namespace.UI.selectedProfileBottomBorder)
+    Test.truthy(namespace.UI.selectedProfileBottomBorder:IsShown())
+
     namespace.UI:SetMode("history")
 
     Test.truthy(namespace.UI.frame)
+    Test.falsy(namespace.UI.selectedProfileBackground:IsShown())
+    Test.falsy(namespace.UI.selectedProfileTopBorder:IsShown())
+    Test.falsy(namespace.UI.selectedProfileBottomBorder:IsShown())
     Test.truthy(namespace.UI.historyTab)
     Test.equal(namespace.UI.setupTab.text, "Profiles · 2")
     Test.equal(namespace.UI.historyTab.text, "Restore Points · 1")
