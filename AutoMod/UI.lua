@@ -2175,6 +2175,11 @@ function UI:RefreshProfileManagerChrome()
     showWidget(self.profileTextPromptButton, editing)
     showWidget(self.profileTextBackButton, editing or confirming)
     showWidget(self.profileTextPrimaryButton, editing or confirming)
+    if editing or confirming then
+        self.profileTextBackButton:SetText(
+            confirming and "Back" or "Cancel"
+        )
+    end
 
     if viewing then
         self.profileManagerHeading:SetText("Selected Profile")
@@ -2472,6 +2477,15 @@ function UI:CancelProfileManagerEdit()
             "Edit the pasted profile, then click Replace Profile again.",
             COLORS.normal
         )
+    elseif self.profileManagerMode == "create" then
+        self.profileManagerMode = "view"
+        self.profileManagerDraftText = nil
+        self.profileManagerDraftProfile = nil
+        self.profileManagerDraftReview = nil
+        if type(self.profileTextInput.ClearFocus) == "function" then
+            self.profileTextInput:ClearFocus()
+        end
+        self.profileTextFrame:Hide()
     else
         self:ShowProfileText(false)
     end

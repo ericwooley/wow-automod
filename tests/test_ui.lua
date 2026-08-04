@@ -418,6 +418,42 @@ Test.run("new profile is a top-level action outside manage profile", function()
     Test.truthy(beganCreate)
 end)
 
+Test.run("cancelling new profile closes it instead of opening manage profile", function()
+    local hidden = false
+    local focusCleared = false
+    local controller = setmetatable({
+        profileManagerMode = "create",
+        profileManagerDraftText = "draft text",
+        profileManagerDraftProfile = {
+            id = "draft",
+        },
+        profileManagerDraftReview = {
+            text = "draft review",
+        },
+        profileTextFrame = {
+            Hide = function()
+                hidden = true
+            end,
+        },
+        profileTextInput = {
+            ClearFocus = function()
+                focusCleared = true
+            end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+
+    controller:CancelProfileManagerEdit()
+
+    Test.truthy(hidden)
+    Test.truthy(focusCleared)
+    Test.equal(controller.profileManagerMode, "view")
+    Test.falsy(controller.profileManagerDraftText)
+    Test.falsy(controller.profileManagerDraftProfile)
+    Test.falsy(controller.profileManagerDraftReview)
+end)
+
 Test.run("setup primary action opens new profile instead of applying", function()
     local openedNew = false
     local applied = false
