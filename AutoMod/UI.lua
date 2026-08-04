@@ -571,6 +571,21 @@ function UI.ProfileDraftReview(profile, existingProfile)
             #(profile.bindings or {}),
             #(profile.cvars or {})
         )
+        for _, macro in ipairs(profile.macros or {}) do
+            local detail = 'Macro "'
+                .. tostring(macro.name or "Unnamed")
+                .. '"'
+            if macro.body and macro.body ~= "" then
+                detail = detail .. ":\n" .. macro.body
+            end
+            differences[#differences + 1] = detail
+        end
+        for _, setting in ipairs(profile.cvars or {}) do
+            differences[#differences + 1] =
+                (CVAR_LABELS[setting.name] or setting.name or "Setting")
+                    .. ": "
+                    .. displaySettingValue(setting.value)
+        end
     end
 
     lines[#lines + 1] = replacing

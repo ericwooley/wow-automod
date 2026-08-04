@@ -1345,10 +1345,22 @@ Test.run("labels a new profile draft as a create operation", function()
         version = 1,
         description = "PvP controls.",
         usageNotes = {},
-        macros = {},
+        macros = {
+            {
+                name = "PolyMouse",
+                icon = 134400,
+                body = "#showtooltip Polymorph\n/cast [@mouseover,harm,nodead][] Polymorph",
+                perCharacter = true,
+            },
+        },
         actions = {},
         bindings = {},
-        cvars = {},
+        cvars = {
+            {
+                name = "autoLootDefault",
+                value = "1",
+            },
+        },
     }
 
     local review = namespace.UI.ProfileDraftReview(draft)
@@ -1358,6 +1370,24 @@ Test.run("labels a new profile draft as a create operation", function()
     Test.truthy(string.find(
         review.text,
         "CREATE NEW PROFILE",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        'Macro "PolyMouse"',
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "/cast [@mouseover,harm,nodead][] Polymorph",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Auto loot: On",
         1,
         true
     ))
