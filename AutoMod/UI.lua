@@ -253,6 +253,42 @@ local function displaySettingValue(value)
     return tostring(value)
 end
 
+local function displayAutomaticApply(value)
+    if value == true then
+        return "Enabled"
+    elseif value == false then
+        return "Disabled"
+    end
+
+    return "Not set (disabled)"
+end
+
+local function displayRequirement(value)
+    if value == nil or tostring(value) == "" then
+        return "Any"
+    end
+    return tostring(value)
+end
+
+local function displayMacroScope(value)
+    if value == true then
+        return "Per-character"
+    elseif value == false then
+        return "Account-wide"
+    end
+
+    return "Scope not set"
+end
+
+local function displayMacroMetadata(macro)
+    if type(macro) ~= "table" then
+        return "missing"
+    end
+    return displayMacroScope(macro.perCharacter)
+        .. ", icon "
+        .. tostring(macro.icon or "default")
+end
+
 local function displayActionName(name, kind)
     for _, action in ipairs(
         (AutoMod.Preset and AutoMod.Preset.actions) or {}
@@ -454,9 +490,47 @@ function UI.ProfileDraftReview(profile, existingProfile)
             or "No description supplied."
     )
     lines[#lines + 1] = ""
+    lines[#lines + 1] = "PROFILE RULES"
+    lines[#lines + 1] = "• Automatic apply: "
+        .. displayAutomaticApply(profile.autoApply)
+    local requirements = profile.requirements or {}
+    lines[#lines + 1] = "• Class requirement: "
+        .. displayRequirement(requirements.class)
+    lines[#lines + 1] = "• Race requirement: "
+        .. displayRequirement(requirements.race)
+    lines[#lines + 1] = ""
 
     local differences = {}
     if replacing then
+        local existingRequirements = existingProfile.requirements or {}
+        if profile.version ~= existingProfile.version then
+            differences[#differences + 1] =
+                "Profile version changed: "
+                    .. tostring(existingProfile.version)
+                    .. " → "
+                    .. tostring(profile.version)
+        end
+        if profile.autoApply ~= existingProfile.autoApply then
+            differences[#differences + 1] =
+                "Automatic apply changed: "
+                    .. displayAutomaticApply(existingProfile.autoApply)
+                    .. " → "
+                    .. displayAutomaticApply(profile.autoApply)
+        end
+        if requirements.class ~= existingRequirements.class then
+            differences[#differences + 1] =
+                "Class requirement changed: "
+                    .. displayRequirement(existingRequirements.class)
+                    .. " → "
+                    .. displayRequirement(requirements.class)
+        end
+        if requirements.race ~= existingRequirements.race then
+            differences[#differences + 1] =
+                "Race requirement changed: "
+                    .. displayRequirement(existingRequirements.race)
+                    .. " → "
+                    .. displayRequirement(requirements.race)
+        end
         if tostring(profile.title or "")
             ~= tostring(existingProfile.title or "")
         then
@@ -480,11 +554,18 @@ function UI.ProfileDraftReview(profile, existingProfile)
             profile.macros,
             "name",
             { "icon", "body", "perCharacter" },
-            function(changeType, name, _, draftMacro)
+            function(changeType, name, currentMacro, draftMacro)
                 local detail = 'Macro "'
                     .. name
                     .. '" '
                     .. changeType
+                if currentMacro or draftMacro then
+                    detail = detail
+                        .. ": "
+                        .. displayMacroMetadata(currentMacro)
+                        .. " → "
+                        .. displayMacroMetadata(draftMacro)
+                end
                 if draftMacro and draftMacro.body
                     and draftMacro.body ~= ""
                 then
@@ -574,7 +655,9 @@ function UI.ProfileDraftReview(profile, existingProfile)
         for _, macro in ipairs(profile.macros or {}) do
             local detail = 'Macro "'
                 .. tostring(macro.name or "Unnamed")
-                .. '"'
+                .. '" ('
+                .. displayMacroMetadata(macro)
+                .. ")"
             if macro.body and macro.body ~= "" then
                 detail = detail .. ":\n" .. macro.body
             end
@@ -600,7 +683,33 @@ function UI.ProfileDraftReview(profile, existingProfile)
     end
 
     lines[#lines + 1] = ""
-    lines[#lines + 1] = "MAIN ACTION BAR"
+    lines[#lines + 1] = "MANAGED ACTIONS"
+    if #(profile.actions or {}) == 0 then
+        lines[#lines + 1] = "• No managed actions."
+    else
+        for _, action in ipairs(profile.actions or {}) do
+            local actionName = tostring(action.label or action.name or "Unknown")
+            if action.label
+                and action.name
+                and action.label ~= action.name
+            then
+                actionName = actionName
+                    .. " ("
+                    .. tostring(action.name)
+                    .. ")"
+            end
+            lines[#lines + 1] = "• Slot "
+                .. tostring(action.slot or "?")
+                .. ": "
+                .. tostring(action.kind or "unknown")
+                .. " "
+                .. actionName
+                .. (action.optional and " (optional)" or "")
+        end
+    end
+
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "MAIN ACTION BAR (SLOTS 1-12)"
     lines[#lines + 1] = UI.ActionPreview(profile)
     lines[#lines + 1] = ""
     lines[#lines + 1] = "KEYS"

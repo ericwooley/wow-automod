@@ -1338,6 +1338,68 @@ Test.run("previews an LLM profile draft before saving it", function()
     ))
 end)
 
+Test.run("previews automatic apply and requirement-only replacements", function()
+    local existing = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+        autoApply = true,
+        description = "Solo leveling.",
+        requirements = {
+            class = "MAGE",
+            race = "Gnome",
+        },
+        usageNotes = {},
+        macros = {},
+        actions = {},
+        bindings = {},
+        cvars = {},
+    }
+    local draft = {
+        id = existing.id,
+        title = existing.title,
+        version = existing.version,
+        autoApply = false,
+        description = existing.description,
+        requirements = {
+            class = "PRIEST",
+            race = "Human",
+        },
+        usageNotes = {},
+        macros = {},
+        actions = {},
+        bindings = {},
+        cvars = {},
+    }
+
+    local review = namespace.UI.ProfileDraftReview(draft, existing)
+
+    Test.truthy(string.find(
+        review.text,
+        "Automatic apply changed: Enabled → Disabled",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Class requirement changed: MAGE → PRIEST",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Race requirement changed: Gnome → Human",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        review.text,
+        "No profile definition changes detected",
+        1,
+        true
+    ))
+end)
+
 Test.run("labels a new profile draft as a create operation", function()
     local draft = {
         id = "gnome-mage-pvp-v1",
@@ -1353,7 +1415,15 @@ Test.run("labels a new profile draft as a create operation", function()
                 perCharacter = true,
             },
         },
-        actions = {},
+        actions = {
+            {
+                slot = 20,
+                kind = "spell",
+                name = "Blink",
+                label = "Blink",
+                optional = false,
+            },
+        },
         bindings = {},
         cvars = {
             {
@@ -1388,6 +1458,12 @@ Test.run("labels a new profile draft as a create operation", function()
     Test.truthy(string.find(
         review.text,
         "Auto loot: On",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Slot 20: spell Blink",
         1,
         true
     ))
