@@ -727,6 +727,25 @@ function Codec.Delete(profileID, database, registry)
     end
     database.importedProfiles = importedProfiles
 
+    if removed.reset then
+        local revisionFields = {
+            {
+                id = "lastAppliedPresetID",
+                version = "lastAppliedPresetVersion",
+            },
+            {
+                id = "autoApplySuppressedPresetID",
+                version = "autoApplySuppressedPresetVersion",
+            },
+        }
+        for _, fields in ipairs(revisionFields) do
+            if database[fields.id] == profileID then
+                database[fields.id] = nil
+                database[fields.version] = nil
+            end
+        end
+    end
+
     local selected = registry:Selected(database)
     if database.selectedProfileID == profileID or not selected then
         selected = registry:Active(database) or registry:Default()

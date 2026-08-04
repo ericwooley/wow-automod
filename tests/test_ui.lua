@@ -581,8 +581,8 @@ Test.run("shows profile text without stealing focus until copy", function()
         GetText = function(self)
             return self.text
         end,
-        HighlightText = function(self)
-            self.highlighted = true
+        HighlightText = function(self, first, last)
+            self.highlighted = not (first == 0 and last == 0)
         end,
         SetFocus = function(self)
             self.focused = true
@@ -614,21 +614,21 @@ Test.run("shows profile text without stealing focus until copy", function()
         __index = namespace.UI,
     })
 
-    controller:ShowProfileText(false)
+    controller:ShowProfileText(true)
 
     Test.equal(
         input.text,
         "AUTOMOD_PROFILE_V1\nprofile text\nend"
     )
-    Test.falsy(input.highlighted)
-    Test.falsy(input.focused)
-    Test.truthy(frame.shown)
-    Test.truthy(string.find(status.text, "Copy Profile", 1, true))
-
-    controller:ShowProfileText(true)
-
     Test.truthy(input.highlighted)
     Test.truthy(input.focused)
+    Test.truthy(frame.shown)
+
+    controller:ShowProfileText(false)
+
+    Test.falsy(input.highlighted)
+    Test.falsy(input.focused)
+    Test.truthy(string.find(status.text, "Copy Profile", 1, true))
 end)
 
 Test.run("opening the profile manager does not request text focus", function()

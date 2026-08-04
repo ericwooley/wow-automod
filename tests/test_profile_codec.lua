@@ -5,6 +5,7 @@ assert(loadfile("AutoMod/Planner.lua"))("AutoMod", namespace)
 assert(loadfile("AutoMod/Profiles.lua"))("AutoMod", namespace)
 assert(loadfile("AutoMod/Preset.lua"))("AutoMod", namespace)
 assert(loadfile("AutoMod/ProfileCodec.lua"))("AutoMod", namespace)
+assert(loadfile("AutoMod/Reconciler.lua"))("AutoMod", namespace)
 
 local Codec = namespace.ProfileCodec
 
@@ -369,6 +370,10 @@ Test.run("replacing and resetting a built-in profile survives reloads", function
     local database = {
         activeProfileID = bundled.id,
         selectedProfileID = bundled.id,
+        lastAppliedPresetID = bundled.id,
+        lastAppliedPresetVersion = bundled.version,
+        autoApplySuppressedPresetID = bundled.id,
+        autoApplySuppressedPresetVersion = bundled.version,
     }
 
     local replaced = Codec.Replace(
@@ -409,6 +414,25 @@ Test.run("replacing and resetting a built-in profile survives reloads", function
     Test.equal(reset.selected.title, "Gnome Mage Leveling")
     Test.falsy(reloadedRegistry:IsOverride(bundled.id))
     Test.equal(#database.importedProfiles, 0)
+    Test.falsy(database.lastAppliedPresetID)
+    Test.falsy(database.lastAppliedPresetVersion)
+    Test.falsy(database.autoApplySuppressedPresetID)
+    Test.falsy(database.autoApplySuppressedPresetVersion)
+    Test.equal(
+        namespace.Reconciler.Reconcile(
+            reset.selected,
+            database,
+            {
+                planner = namespace.Planner,
+                api = {
+                    IsInCombat = function()
+                        return true
+                    end,
+                },
+            }
+        ).status,
+        "deferred"
+    )
 
     local finalBundled = decodedCopy(bundled)
     local finalRegistry = namespace.Profiles.New()
@@ -424,6 +448,42 @@ Test.run("replacing and resetting a built-in profile survives reloads", function
     Test.truthy(finalLoad.ok)
     Test.equal(finalRegistry:Get(bundled.id), finalBundled)
     Test.falsy(finalRegistry:IsOverride(bundled.id))
+end)
+
+Test.run("reset preserves revision markers for another profile", function()
+    local bundled = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local replacement = decodedCopy(bundled)
+    replacement.title = "My Gnome Mage Leveling"
+    local registry = namespace.Profiles.New()
+    registry:Register(bundled, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Replace(replacement)
+    local database = {
+        activeProfileID = "another-profile",
+        selectedProfileID = bundled.id,
+        lastAppliedPresetID = "another-profile",
+        lastAppliedPresetVersion = 4,
+        autoApplySuppressedPresetID = "another-profile",
+        autoApplySuppressedPresetVersion = 4,
+        importedProfiles = {
+            replacement,
+        },
+    }
+
+    local reset = Codec.Delete(bundled.id, database, registry)
+
+    Test.truthy(reset.ok, reset.error)
+    Test.equal(database.lastAppliedPresetID, "another-profile")
+    Test.equal(database.lastAppliedPresetVersion, 4)
+    Test.equal(
+        database.autoApplySuppressedPresetID,
+        "another-profile"
+    )
+    Test.equal(database.autoApplySuppressedPresetVersion, 4)
 end)
 
 Test.run("replace canonicalizes duplicate saved profile records", function()

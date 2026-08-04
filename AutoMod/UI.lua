@@ -2034,8 +2034,13 @@ function UI:SetProfileManagerText(text, selectAll)
     if selectAll then
         self.profileTextInput:SetFocus()
         self.profileTextInput:HighlightText()
-    elseif type(self.profileTextInput.ClearFocus) == "function" then
-        self.profileTextInput:ClearFocus()
+    else
+        if type(self.profileTextInput.HighlightText) == "function" then
+            self.profileTextInput:HighlightText(0, 0)
+        end
+        if type(self.profileTextInput.ClearFocus) == "function" then
+            self.profileTextInput:ClearFocus()
+        end
     end
     self.profileManagerRendering = false
 end
