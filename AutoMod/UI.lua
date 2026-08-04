@@ -956,29 +956,6 @@ function UI:Initialize(database)
     content:SetSize(438, 1)
     scroll:SetScrollChild(content)
 
-    local selectedProfileBackground = content:CreateTexture(
-        nil,
-        "BACKGROUND"
-    )
-    self.selectedProfileBackground = selectedProfileBackground
-    selectedProfileBackground:SetColorTexture(0.12, 0.09, 0.035, 0.78)
-    selectedProfileBackground:Hide()
-
-    local selectedProfileTopBorder = content:CreateTexture(nil, "ARTWORK")
-    self.selectedProfileTopBorder = selectedProfileTopBorder
-    selectedProfileTopBorder:SetColorTexture(0.55, 0.42, 0.16, 0.95)
-    selectedProfileTopBorder:SetHeight(2)
-    selectedProfileTopBorder:Hide()
-
-    local selectedProfileBottomBorder = content:CreateTexture(
-        nil,
-        "ARTWORK"
-    )
-    self.selectedProfileBottomBorder = selectedProfileBottomBorder
-    selectedProfileBottomBorder:SetColorTexture(0.34, 0.28, 0.16, 0.8)
-    selectedProfileBottomBorder:SetHeight(1)
-    selectedProfileBottomBorder:Hide()
-
     local footerLine = frame:CreateTexture(nil, "ARTWORK")
     self.footerLine = footerLine
     footerLine:SetColorTexture(0.34, 0.28, 0.16, 0.75)
@@ -995,7 +972,7 @@ function UI:Initialize(database)
     self.applyButton = applyButton
     applyButton:SetSize(140, 30)
     applyButton:SetPoint("BOTTOMRIGHT", -18, 42)
-    applyButton:SetText("Apply Profile")
+    applyButton:SetText("New Profile")
     applyButton:SetScript("OnClick", function()
         self:PrimaryAction()
     end)
@@ -1023,7 +1000,7 @@ function UI:Initialize(database)
     self.profileTextButton = profileTextButton
     profileTextButton:SetSize(140, 30)
     profileTextButton:SetPoint("BOTTOM", 0, 42)
-    profileTextButton:SetText("Manage Profiles")
+    profileTextButton:SetText("Manage Profile")
     profileTextButton:SetScript("OnClick", function()
         self:OpenProfileManager()
     end)
@@ -1103,9 +1080,11 @@ function UI:Initialize(database)
     end)
 
     self:InitializeDetailsFrame()
+    self:InitializeProfileDetailsFrame()
     self:InitializeProfileTextFrame()
     frame:SetScript("OnHide", function()
         self.detailsFrame:Hide()
+        self.profileDetailsFrame:Hide()
         self.profileTextFrame:Hide()
     end)
 end
@@ -1318,6 +1297,120 @@ function UI:InitializeDetailsFrame()
     end
 end
 
+function UI:InitializeProfileDetailsFrame()
+    local details = CreateFrame(
+        "Frame",
+        "AutoModProfileDetailsFrame",
+        UIParent,
+        "BasicFrameTemplateWithInset"
+    )
+    self.profileDetailsFrame = details
+    details:SetSize(560, 650)
+    details:SetPoint("LEFT", self.frame, "RIGHT", 12, 0)
+    details:SetClampedToScreen(true)
+    details:SetFrameStrata("DIALOG")
+    details:SetMovable(true)
+    details:EnableMouse(true)
+    details:RegisterForDrag("LeftButton")
+    details:SetScript("OnDragStart", details.StartMoving)
+    details:SetScript("OnDragStop", details.StopMovingOrSizing)
+    details:Hide()
+
+    if details.TitleText then
+        details.TitleText:SetText("Profile Details")
+    end
+
+    local metadata = details:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontNormal"
+    )
+    self.profileDetailsMetadata = metadata
+    metadata:SetPoint("TOPLEFT", 18, -36)
+    metadata:SetPoint("TOPRIGHT", -18, -36)
+    metadata:SetJustifyH("LEFT")
+
+    local status = details:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontHighlightSmall"
+    )
+    self.profileDetailsStatus = status
+    status:SetPoint("TOPLEFT", metadata, "BOTTOMLEFT", 0, -7)
+    status:SetPoint("TOPRIGHT", metadata, "BOTTOMRIGHT", 0, -7)
+    status:SetJustifyH("LEFT")
+    status:SetJustifyV("TOP")
+    status:SetWordWrap(true)
+
+    local scroll = CreateFrame(
+        "ScrollFrame",
+        "AutoModProfileDetailsScrollFrame",
+        details,
+        "UIPanelScrollFrameTemplate"
+    )
+    self.profileDetailsScroll = scroll
+    scroll:SetPoint("TOPLEFT", 16, -92)
+    scroll:SetPoint("BOTTOMRIGHT", -34, 102)
+
+    local content = CreateFrame("Frame", nil, scroll)
+    self.profileDetailsContent = content
+    content:SetSize(504, 1)
+    scroll:SetScrollChild(content)
+
+    local footerLine = details:CreateTexture(nil, "ARTWORK")
+    footerLine:SetColorTexture(0.34, 0.28, 0.16, 0.75)
+    footerLine:SetPoint("BOTTOMLEFT", 14, 90)
+    footerLine:SetPoint("BOTTOMRIGHT", -14, 90)
+    footerLine:SetHeight(1)
+
+    local closeButton = CreateFrame(
+        "Button",
+        nil,
+        details,
+        "UIPanelButtonTemplate"
+    )
+    self.profileDetailsCloseButton = closeButton
+    closeButton:SetSize(180, 30)
+    closeButton:SetPoint("BOTTOMLEFT", 18, 46)
+    closeButton:SetText("Close")
+    closeButton:SetScript("OnClick", function()
+        details:Hide()
+    end)
+
+    local applyButton = CreateFrame(
+        "Button",
+        nil,
+        details,
+        "UIPanelButtonTemplate"
+    )
+    self.profileDetailsApplyButton = applyButton
+    applyButton:SetSize(220, 30)
+    applyButton:SetPoint("BOTTOMRIGHT", -18, 46)
+    applyButton:SetText("Apply Profile")
+    applyButton:SetScript("OnClick", function()
+        self:Apply()
+    end)
+
+    local hint = details:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontDisableSmall"
+    )
+    self.profileDetailsHint = hint
+    hint:SetPoint("BOTTOMLEFT", 18, 18)
+    hint:SetPoint("BOTTOMRIGHT", -18, 18)
+    hint:SetJustifyH("CENTER")
+    hint:SetText(
+        "Previewing does not change your character. Apply works out of combat."
+    )
+
+    self.profileDetailsRows = {}
+
+    if UISpecialFrames then
+        table.insert(UISpecialFrames, "AutoModProfileDetailsFrame")
+    end
+end
+
 function UI.ProfileTextHeight(text)
     local visualLines = 0
     for line in string.gmatch(
@@ -1352,7 +1445,7 @@ function UI:InitializeProfileTextFrame()
     frame:Hide()
 
     if frame.TitleText then
-        frame.TitleText:SetText("Profile Manager")
+        frame.TitleText:SetText("Manage Profile")
     end
 
     local selectedBackground = frame:CreateTexture(nil, "BACKGROUND")
@@ -1389,25 +1482,11 @@ function UI:InitializeProfileTextFrame()
     )
     self.profileManagerCopyButton = copyButton
     self.profileTextExportButton = copyButton
-    copyButton:SetSize(134, 26)
-    copyButton:SetPoint("TOPLEFT", 18, -88)
+    copyButton:SetSize(172, 26)
+    copyButton:SetPoint("TOPLEFT", 44, -88)
     copyButton:SetText("Copy Profile")
     copyButton:SetScript("OnClick", function()
         self:ShowProfileText(true)
-    end)
-
-    local createButton = CreateFrame(
-        "Button",
-        nil,
-        frame,
-        "UIPanelButtonTemplate"
-    )
-    self.profileManagerCreateButton = createButton
-    createButton:SetSize(134, 26)
-    createButton:SetPoint("LEFT", copyButton, "RIGHT", 8, 0)
-    createButton:SetText("Create New")
-    createButton:SetScript("OnClick", function()
-        self:BeginProfileCreate()
     end)
 
     local replaceButton = CreateFrame(
@@ -1417,8 +1496,8 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileManagerReplaceButton = replaceButton
-    replaceButton:SetSize(134, 26)
-    replaceButton:SetPoint("LEFT", createButton, "RIGHT", 8, 0)
+    replaceButton:SetSize(172, 26)
+    replaceButton:SetPoint("LEFT", copyButton, "RIGHT", 8, 0)
     replaceButton:SetText("Replace Selected")
     replaceButton:SetScript("OnClick", function()
         self:BeginProfileReplace()
@@ -1431,7 +1510,7 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileManagerDeleteButton = deleteButton
-    deleteButton:SetSize(134, 26)
+    deleteButton:SetSize(172, 26)
     deleteButton:SetPoint("LEFT", replaceButton, "RIGHT", 8, 0)
     deleteButton:SetText("Delete Profile")
     deleteButton:SetScript("OnClick", function()
@@ -1651,6 +1730,80 @@ function UI:AddDetailsRow(text, color, spacing, fontObject)
     self.detailsContentHeight = self.detailsContentHeight + height
 end
 
+function UI:AcquireProfileDetailsRow()
+    local index = self.profileDetailsRowCount + 1
+    self.profileDetailsRowCount = index
+
+    local row = self.profileDetailsRows[index]
+    if not row then
+        row = self.profileDetailsContent:CreateFontString(
+            nil,
+            "OVERLAY",
+            "GameFontHighlightSmall"
+        )
+        row:SetJustifyH("LEFT")
+        row:SetJustifyV("TOP")
+        row:SetWordWrap(true)
+        row:SetWidth(494)
+        self.profileDetailsRows[index] = row
+    end
+
+    row:Show()
+    return row
+end
+
+function UI:AddProfileDetailsRow(text, color, spacing, fontObject)
+    local row = self:AcquireProfileDetailsRow()
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", 2, -self.profileDetailsContentHeight)
+    row:SetFontObject(
+        _G[fontObject or "GameFontHighlightSmall"]
+            or GameFontHighlightSmall
+    )
+    row:SetTextColor(color[1], color[2], color[3])
+    row:SetText(text)
+
+    local height = math.max(16, row:GetStringHeight()) + (spacing or 4)
+    self.profileDetailsContentHeight =
+        self.profileDetailsContentHeight + height
+end
+
+function UI:AddProfileDetailsCategory(name, changes, profile)
+    if #changes == 0 then
+        return
+    end
+
+    self:AddProfileDetailsRow(
+        CATEGORY_LABELS[name] .. " · " .. #changes,
+        COLORS.gold,
+        6,
+        "GameFontNormal"
+    )
+
+    if name == "actions" then
+        self:AddProfileDetailsRow(
+            UI.ActionPreview(profile),
+            COLORS.muted,
+            8
+        )
+    end
+
+    for _, change in ipairs(changes) do
+        local detail = "• " .. UI.DescribeChange(name, change)
+        if name == "actions" and change.before.kind then
+            local previous = displayActionName(
+                change.before.name,
+                change.before.kind
+            )
+            detail = detail .. "  (replaces " .. previous .. ")"
+        end
+        self:AddProfileDetailsRow(detail, COLORS.normal, 3)
+    end
+
+    self.profileDetailsContentHeight =
+        self.profileDetailsContentHeight + 4
+end
+
 function UI:AcquireProfileRow(index)
     local row = self.profileRows[index]
     if not row then
@@ -1848,110 +2001,6 @@ function UI:AddRow(text, color, spacing, fontObject)
     self.contentHeight = self.contentHeight + height
 end
 
-function UI:HideSelectedProfilePanel()
-    self.rowInset = 0
-    self.selectedProfileBackground:Hide()
-    self.selectedProfileTopBorder:Hide()
-    self.selectedProfileBottomBorder:Hide()
-end
-
-function UI:BeginSelectedProfilePanel()
-    self.contentHeight = self.contentHeight + 12
-    local top = self.contentHeight
-
-    self.selectedProfileBackground:ClearAllPoints()
-    self.selectedProfileBackground:SetPoint(
-        "TOPLEFT",
-        self.content,
-        "TOPLEFT",
-        0,
-        -top
-    )
-    self.selectedProfileBackground:Show()
-
-    self.selectedProfileTopBorder:ClearAllPoints()
-    self.selectedProfileTopBorder:SetPoint(
-        "TOPLEFT",
-        self.content,
-        "TOPLEFT",
-        0,
-        -top
-    )
-    self.selectedProfileTopBorder:SetPoint(
-        "TOPRIGHT",
-        self.content,
-        "TOPRIGHT",
-        0,
-        -top
-    )
-    self.selectedProfileTopBorder:Show()
-
-    self.contentHeight = self.contentHeight + 12
-    self.rowInset = 10
-end
-
-function UI:FinishSelectedProfilePanel()
-    self.rowInset = 0
-    self.contentHeight = self.contentHeight + 12
-    local bottom = self.contentHeight
-
-    self.selectedProfileBackground:SetPoint(
-        "BOTTOMRIGHT",
-        self.content,
-        "TOPRIGHT",
-        0,
-        -bottom
-    )
-
-    self.selectedProfileBottomBorder:ClearAllPoints()
-    self.selectedProfileBottomBorder:SetPoint(
-        "BOTTOMLEFT",
-        self.content,
-        "TOPLEFT",
-        0,
-        -bottom
-    )
-    self.selectedProfileBottomBorder:SetPoint(
-        "BOTTOMRIGHT",
-        self.content,
-        "TOPRIGHT",
-        0,
-        -bottom
-    )
-    self.selectedProfileBottomBorder:Show()
-end
-
-function UI:AddCategory(name, changes)
-    if #changes == 0 then
-        return
-    end
-
-    self:AddRow(
-        CATEGORY_LABELS[name] .. " · " .. #changes,
-        COLORS.gold,
-        6,
-        "GameFontNormal"
-    )
-
-    if name == "actions" then
-        self:AddRow(UI.ActionPreview(AutoMod.Preset), COLORS.muted, 8)
-    end
-
-    for _, change in ipairs(changes) do
-        local detail = "• " .. UI.DescribeChange(name, change)
-        if name == "actions" and change.before.kind then
-            local previous = displayActionName(
-                change.before.name,
-                change.before.kind
-            )
-            detail = detail .. "  (replaces " .. previous .. ")"
-        end
-        self:AddRow(detail, COLORS.normal, 3)
-    end
-
-    self.contentHeight = self.contentHeight + 4
-end
-
 function UI:SetStatus(text, color)
     self.status:SetText(text)
     self.status:SetTextColor(color[1], color[2], color[3])
@@ -1974,6 +2023,9 @@ function UI:SetMode(mode)
     self.notice = nil
     if mode ~= "history" and self.detailsFrame then
         self.detailsFrame:Hide()
+    end
+    if mode == "history" and self.profileDetailsFrame then
+        self.profileDetailsFrame:Hide()
     end
     self:Refresh()
 end
@@ -2001,6 +2053,10 @@ function UI:SelectProfile(profileID)
         self.detailsFrame:Hide()
     end
     self:Refresh()
+    if self.profileDetailsFrame then
+        self:RefreshProfileDetails()
+        self.profileDetailsFrame:Show()
+    end
 end
 
 function UI:SetProfileTextStatus(text, color)
@@ -2050,6 +2106,19 @@ function UI:SetProfileBuilderText(text, selectAll)
 end
 
 function UI:RefreshProfileManagerHeader()
+    local mode = self.profileManagerMode or "view"
+    if mode == "create" or mode == "confirm-create" then
+        if self.profileManagerSelectedTitle then
+            self.profileManagerSelectedTitle:SetText("New Profile")
+        end
+        if self.profileManagerSelectedMetadata then
+            self.profileManagerSelectedMetadata:SetText(
+                "Creates a separate per-character profile"
+            )
+        end
+        return
+    end
+
     local profile = AutoMod.Profiles:Selected(self.database)
         or AutoMod.Preset
     if not profile then
@@ -2091,8 +2160,16 @@ function UI:RefreshProfileManagerChrome()
     local viewing = not editing and not confirming
 
     self:RefreshProfileManagerHeader()
+    if self.profileTextFrame.TitleText then
+        self.profileTextFrame.TitleText:SetText(
+            (
+                mode == "create"
+                    or mode == "confirm-create"
+            ) and "New Profile"
+                or "Manage Profile"
+        )
+    end
     showWidget(self.profileManagerCopyButton, viewing)
-    showWidget(self.profileManagerCreateButton, viewing)
     showWidget(self.profileManagerReplaceButton, viewing)
     showWidget(self.profileManagerDeleteButton, viewing)
     showWidget(self.profileTextPromptButton, editing)
@@ -2119,7 +2196,7 @@ function UI:RefreshProfileManagerChrome()
         )
         self.profileTextInput:Enable()
     elseif mode == "create" then
-        self.profileManagerHeading:SetText("Create New Profile")
+        self.profileManagerHeading:SetText("New Profile")
         self.profileTextInstructions:SetText(
             "Paste a new AUTOMOD_PROFILE_V1 profile. The helper prompt is optional."
         )
@@ -2163,12 +2240,23 @@ function UI:RefreshProfileManagerChrome()
 end
 
 function UI:OpenProfileManager()
+    if self.profileDetailsFrame then
+        self.profileDetailsFrame:Hide()
+    end
     self.profileManagerMode = "view"
     self.profileManagerDraftText = nil
     self.profileManagerDraftProfile = nil
     self.profileManagerDraftReview = nil
     self.profileTextFrame:Show()
     self:ShowProfileText(false)
+end
+
+function UI:OpenNewProfile()
+    if self.profileDetailsFrame then
+        self.profileDetailsFrame:Hide()
+    end
+    self.profileTextFrame:Show()
+    self:BeginProfileCreate()
 end
 
 function UI:OpenProfileBuilder()
@@ -2299,7 +2387,7 @@ function UI:PreviewProfileManagerSave()
     local mode = self.profileManagerMode
     if mode ~= "create" and mode ~= "replace" then
         self:SetProfileTextStatus(
-            "Choose Create New or Replace Selected first.",
+            "Choose New Profile or Replace Selected first.",
             COLORS.red
         )
         return
@@ -2636,16 +2724,17 @@ function UI:ConfigureSetupFooter()
     self.applyButton:ClearAllPoints()
     self.applyButton:SetSize(140, 30)
     self.applyButton:SetPoint("BOTTOMRIGHT", -18, 42)
-    self.applyButton:SetText("Apply Profile")
+    self.applyButton:SetText("New Profile")
     self.applyButton:Show()
 
     self.profileTextButton:ClearAllPoints()
     self.profileTextButton:SetSize(140, 30)
     self.profileTextButton:SetPoint("BOTTOM", 0, 42)
+    self.profileTextButton:SetText("Manage Profile")
     self.profileTextButton:Show()
 
     self.hint:SetText(
-        "Selecting previews only. Apply Profile changes controls out of combat."
+        "Select a profile to open details and apply it. Creation and management are separate."
     )
 end
 
@@ -2784,6 +2873,229 @@ function UI:RefreshSnapshotDetails()
     end
 end
 
+function UI:RefreshProfileDetails()
+    local profile = AutoMod.Profiles:Selected(self.database)
+        or AutoMod.Preset
+    local plan = self.plan
+    if not profile or not plan then
+        self.profileDetailsFrame:Hide()
+        return
+    end
+
+    local revisionState = UI.ProfileRevisionState(
+        profile,
+        self.database
+    )
+    self.profileDetailsMetadata:SetText(
+        profile.title
+            .. "  •  v"
+            .. tostring(profile.version)
+            .. "  •  "
+            .. revisionState
+    )
+
+    self.profileDetailsRowCount = 0
+    self.profileDetailsContentHeight = 0
+    for _, row in ipairs(self.profileDetailsRows) do
+        row:Hide()
+    end
+
+    self:AddProfileDetailsRow(
+        "Purpose",
+        COLORS.gold,
+        5,
+        "GameFontNormal"
+    )
+    self:AddProfileDetailsRow(
+        "Profile ID: " .. profile.id,
+        COLORS.muted,
+        4
+    )
+    self:AddProfileDetailsRow(
+        profile.description and profile.description ~= ""
+                and profile.description
+            or "No purpose notes were provided for this profile.",
+        COLORS.muted,
+        10
+    )
+
+    if #plan.errors > 0 then
+        self:AddProfileDetailsRow(
+            "Setup needs attention",
+            COLORS.red,
+            6,
+            "GameFontNormal"
+        )
+        for _, err in ipairs(plan.errors) do
+            self:AddProfileDetailsRow(
+                "• " .. err,
+                COLORS.normal,
+                3
+            )
+        end
+    else
+        self:AddProfileDetailsRow(
+            "What Apply Profile will change",
+            COLORS.gold,
+            6,
+            "GameFontNormal"
+        )
+        if plan.totalChanges == 0 then
+            self:AddProfileDetailsRow(
+                "Everything in this profile already matches your character.",
+                COLORS.green,
+                7
+            )
+        end
+
+        self:AddProfileDetailsCategory(
+            "macros",
+            plan.macros,
+            profile
+        )
+        self:AddProfileDetailsCategory(
+            "actions",
+            plan.actions,
+            profile
+        )
+        self:AddProfileDetailsCategory(
+            "bindings",
+            plan.bindings,
+            profile
+        )
+        self:AddProfileDetailsCategory(
+            "cvars",
+            plan.cvars,
+            profile
+        )
+
+        if #plan.skipped > 0 then
+            self:AddProfileDetailsRow(
+                "Available as you level · " .. #plan.skipped,
+                COLORS.gold,
+                6,
+                "GameFontNormal"
+            )
+            for _, skipped in ipairs(plan.skipped) do
+                self:AddProfileDetailsRow(
+                    "• "
+                        .. skipped.name
+                        .. " will be placed after you learn it.",
+                    COLORS.muted,
+                    3
+                )
+            end
+        end
+
+        local usageRows = UI.UsageNoteRows(profile.usageNotes)
+        if #usageRows > 0 then
+            self:AddProfileDetailsRow(
+                "How to use this profile",
+                COLORS.gold,
+                6,
+                "GameFontNormal"
+            )
+            for _, note in ipairs(usageRows) do
+                self:AddProfileDetailsRow(
+                    note,
+                    COLORS.normal,
+                    4
+                )
+            end
+        end
+    end
+
+    local recoveryDetails = self.notice and self.notice.details
+    if not recoveryDetails
+        and AutoMod.History.GetRecovery(self.database)
+    then
+        recoveryDetails = UI.FormatRecoveryErrors(
+            self.database.recoveryErrors
+        )
+    end
+    if recoveryDetails and #recoveryDetails > 0 then
+        self:AddProfileDetailsRow(
+            "Recovery needed",
+            COLORS.red,
+            6,
+            "GameFontNormal"
+        )
+        for _, detail in ipairs(recoveryDetails) do
+            self:AddProfileDetailsRow(
+                "• " .. detail,
+                COLORS.normal,
+                3
+            )
+        end
+    end
+
+    self.profileDetailsContent:SetHeight(
+        math.max(self.profileDetailsContentHeight, 1)
+    )
+
+    local recovery = AutoMod.History.GetRecovery(self.database)
+    local inCombat = AutoMod.API:IsInCombat()
+    local isActiveRevision = revisionState == "Active"
+    local canApply = not inCombat
+        and #plan.errors == 0
+        and (plan.totalChanges > 0 or not isActiveRevision)
+        and not recovery
+    self:SetButtonEnabled(self.profileDetailsApplyButton, canApply)
+
+    local statusText
+    local statusColor
+    if self.notice then
+        statusText = self.notice.text
+        statusColor = self.notice.color
+    elseif #plan.errors > 0 then
+        statusText = "Resolve the setup issues below before applying."
+        statusColor = COLORS.red
+    elseif recovery then
+        statusText = "Finish recovery before applying another profile."
+        statusColor = COLORS.red
+    elseif inCombat then
+        statusText = "Finish combat to apply. Previewing is still safe."
+        statusColor = COLORS.orange
+    elseif plan.totalChanges == 0 and isActiveRevision then
+        statusText = profile.title
+            .. " is active and your setup matches."
+        statusColor = COLORS.green
+    elseif plan.totalChanges == 0 then
+        statusText = "Ready to activate. Your controls already match."
+        statusColor = COLORS.normal
+    elseif self.currentProfileMatch then
+        statusText = tostring(plan.totalChanges)
+            .. " changes switch from "
+            .. self.currentProfileMatch.title
+            .. "."
+        statusColor = COLORS.normal
+    else
+        statusText = tostring(plan.totalChanges)
+            .. " changes are ready. Your custom setup will be saved first."
+        statusColor = COLORS.normal
+    end
+    self.profileDetailsStatus:SetText(statusText)
+    self.profileDetailsStatus:SetTextColor(
+        statusColor[1],
+        statusColor[2],
+        statusColor[3]
+    )
+
+    if recovery then
+        self.profileDetailsHint:SetText(
+            "Finish recovery from the main window before applying."
+        )
+    elseif inCombat then
+        self.profileDetailsHint:SetText(
+            "Previewing is safe now; Apply Profile waits for combat to end."
+        )
+    else
+        self.profileDetailsHint:SetText(
+            "Previewing changes nothing. Apply Profile changes controls."
+        )
+    end
+end
+
 function UI:RefreshHistory(preset, plan)
     local snapshots = self.database.snapshots or {}
     local recovery = AutoMod.History.GetRecovery(self.database)
@@ -2918,11 +3230,12 @@ function UI:Refresh()
     end
 
     self.subtitle:SetText(
-        preset.title
-            .. "  •  v"
-            .. preset.version
+        "Profiles"
             .. "  •  "
-            .. UI.ProfileRevisionState(preset, self.database)
+            .. characterName()
+            .. "  •  "
+            .. #profiles
+            .. " saved"
     )
 
     self.rowCount = 0
@@ -2932,7 +3245,6 @@ function UI:Refresh()
     end
     self:HideProfileRows()
     self:HideHistoryRows()
-    self:HideSelectedProfilePanel()
 
     local snapshotCount = #(self.database.snapshots or {})
     local labels = UI.NavigationLabels(#profiles, snapshotCount)
@@ -2952,162 +3264,31 @@ function UI:Refresh()
         "GameFontNormal"
     )
     self:AddRow(
-        "Select a profile to preview its controls and notes. Selection alone changes nothing.",
+        "Select a profile to open its details, practical notes, and Apply Profile action.",
         COLORS.muted,
         8
     )
     for index, profile in ipairs(profiles) do
         self:AddProfileRow(profile, index, preset)
     end
-    self:BeginSelectedProfilePanel()
-    self:AddRow(
-        "Selected Profile",
-        COLORS.gold,
-        4,
-        "GameFontNormal"
-    )
-    self:AddRow(
-        preset.title .. " · v" .. tostring(preset.version),
-        COLORS.normal,
-        3,
-        "GameFontNormal"
-    )
-    if preset.description and preset.description ~= "" then
-        self:AddRow(preset.description, COLORS.muted, 8)
-    end
 
-    if #plan.errors > 0 then
-        if self.notice then
-            self:SetStatus(self.notice.text, self.notice.color)
-        else
-            self:SetStatus(
-                "Setup needs attention before anything can change.",
-                COLORS.red
-            )
-        end
-        self:AddRow("Setup needs attention", COLORS.red, 6, "GameFontNormal")
-        for _, err in ipairs(plan.errors) do
-            self:AddRow("• " .. err, COLORS.normal, 3)
-        end
+    if self.notice then
+        self:SetStatus(self.notice.text, self.notice.color)
+    elseif AutoMod.History.GetRecovery(self.database) then
+        self:SetStatus(
+            "Recovery is still needed. Click Undo Latest to retry.",
+            COLORS.red
+        )
     else
-        if self.notice then
-            self:SetStatus(self.notice.text, self.notice.color)
-        elseif AutoMod.History.GetRecovery(self.database) then
-            self:SetStatus(
-                "Recovery is still needed. Click Undo Latest to retry.",
-                COLORS.red
-            )
-        elseif AutoMod.API:IsInCombat() then
-            self:SetStatus(
-                "Finish combat to apply. Nothing has changed yet.",
-                COLORS.orange
-            )
-        elseif plan.totalChanges == 0 then
-            local isActiveRevision =
-                UI.ProfileRevisionState(preset, self.database) == "Active"
-            if isActiveRevision then
-                self:SetStatus(
-                    preset.title .. " is active and your setup matches.",
-                    COLORS.green
-                )
-            else
-                self:SetStatus(
-                    "Ready to activate "
-                        .. preset.title
-                        .. ". Your controls already match, so no restore point is needed.",
-                    COLORS.normal
-                )
-            end
-        else
-            if self.currentProfileMatch then
-                self:SetStatus(
-                    plan.totalChanges
-                        .. " changes switch from "
-                        .. self.currentProfileMatch.title
-                        .. ". Known profiles switch without a Restore Point.",
-                    COLORS.normal
-                )
-            else
-                self:SetStatus(
-                    plan.totalChanges
-                        .. " changes are ready. Your custom setup will be saved as a Restore Point.",
-                    COLORS.normal
-                )
-            end
-        end
-
-        self:AddCategory("macros", plan.macros)
-        self:AddCategory("actions", plan.actions)
-        self:AddCategory("bindings", plan.bindings)
-        self:AddCategory("cvars", plan.cvars)
-
-        if #plan.skipped > 0 then
-            self:AddRow(
-                "Available as you level · " .. #plan.skipped,
-                COLORS.gold,
-                6,
-                "GameFontNormal"
-            )
-            for _, skipped in ipairs(plan.skipped) do
-                self:AddRow(
-                    "• "
-                        .. skipped.name
-                        .. " will be placed after you learn it.",
-                    COLORS.muted,
-                    3
-                )
-            end
-        end
-
-        if plan.totalChanges == 0 and #plan.skipped == 0 then
-            self:AddRow(
-                "Everything in this profile already matches your character.",
-                COLORS.green,
-                4,
-                "GameFontNormal"
-            )
-        end
-
-        local usageRows = UI.UsageNoteRows(preset.usageNotes)
-        if #usageRows > 0 then
-            self:AddRow(
-                "How to use this setup",
-                COLORS.gold,
-                6,
-                "GameFontNormal"
-            )
-            for _, note in ipairs(usageRows) do
-                self:AddRow(note, COLORS.normal, 4)
-            end
-        end
-    end
-
-    local recoveryDetails = self.notice and self.notice.details
-    if not recoveryDetails
-        and AutoMod.History.GetRecovery(self.database)
-    then
-        recoveryDetails = UI.FormatRecoveryErrors(
-            self.database.recoveryErrors
+        self:SetStatus(
+            "Select a profile to open its details. Use Manage Profile or New Profile for changes.",
+            COLORS.normal
         )
     end
 
-    if recoveryDetails and #recoveryDetails > 0 then
-        self:AddRow("Recovery needed", COLORS.red, 6, "GameFontNormal")
-        for _, detail in ipairs(recoveryDetails) do
-            self:AddRow("• " .. detail, COLORS.normal, 3)
-        end
-    end
-
-    self:FinishSelectedProfilePanel()
     self.content:SetHeight(math.max(self.contentHeight, 1))
-
-    local isActiveRevision =
-        UI.ProfileRevisionState(preset, self.database) == "Active"
-    local canApply = not AutoMod.API:IsInCombat()
-        and #plan.errors == 0
-        and (plan.totalChanges > 0 or not isActiveRevision)
-        and not AutoMod.History.GetRecovery(self.database)
-    self:SetButtonEnabled(self.applyButton, canApply)
+    self:SetButtonEnabled(self.applyButton, true)
+    self:SetButtonEnabled(self.profileTextButton, preset ~= nil)
     self:SetButtonEnabled(
         self.undoButton,
         not AutoMod.API:IsInCombat()
@@ -3116,6 +3297,9 @@ function UI:Refresh()
                 or AutoMod.History.Latest(self.database) ~= nil
             )
     )
+    if self.profileDetailsFrame:IsShown() then
+        self:RefreshProfileDetails()
+    end
 end
 
 function UI:PrimaryAction()
@@ -3123,7 +3307,7 @@ function UI:PrimaryAction()
         self:RefreshSnapshotDetails()
         self.detailsFrame:Show()
     else
-        self:Apply()
+        self:OpenNewProfile()
     end
 end
 

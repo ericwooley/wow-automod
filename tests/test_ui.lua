@@ -358,10 +358,17 @@ Test.run("selecting a profile changes only the per-character preview", function(
     namespace.Preset = leveling
 
     local refreshed = false
+    local detailsRefreshed = false
+    local detailsShown = false
     local controller = setmetatable({
         database = {
             activeProfileID = leveling.id,
             selectedProfileID = leveling.id,
+        },
+        profileDetailsFrame = {
+            Show = function()
+                detailsShown = true
+            end,
         },
     }, {
         __index = namespace.UI,
@@ -369,10 +376,15 @@ Test.run("selecting a profile changes only the per-character preview", function(
     controller.Refresh = function()
         refreshed = true
     end
+    controller.RefreshProfileDetails = function()
+        detailsRefreshed = true
+    end
 
     controller:SelectProfile(dungeons.id)
 
     Test.truthy(refreshed)
+    Test.truthy(detailsRefreshed)
+    Test.truthy(detailsShown)
     Test.equal(namespace.Preset, dungeons)
     Test.equal(controller.database.selectedProfileID, dungeons.id)
     Test.equal(controller.database.activeProfileID, leveling.id)
@@ -382,6 +394,49 @@ Test.run("selecting a profile changes only the per-character preview", function(
         1,
         true
     ))
+end)
+
+Test.run("new profile is a top-level action outside manage profile", function()
+    local shown = false
+    local beganCreate = false
+    local controller = setmetatable({
+        profileTextFrame = {
+            Show = function()
+                shown = true
+            end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.BeginProfileCreate = function()
+        beganCreate = true
+    end
+
+    controller:OpenNewProfile()
+
+    Test.truthy(shown)
+    Test.truthy(beganCreate)
+end)
+
+Test.run("setup primary action opens new profile instead of applying", function()
+    local openedNew = false
+    local applied = false
+    local controller = setmetatable({
+        mode = "setup",
+    }, {
+        __index = namespace.UI,
+    })
+    controller.OpenNewProfile = function()
+        openedNew = true
+    end
+    controller.Apply = function()
+        applied = true
+    end
+
+    controller:PrimaryAction()
+
+    Test.truthy(openedNew)
+    Test.falsy(applied)
 end)
 
 Test.run("activates a matching selected profile without creating a restore point", function()
@@ -809,7 +864,6 @@ Test.run("create shows a prominent inline parse error without leaving the editor
         profileTextInstructions = control(),
         profileTextStatus = status,
         profileManagerCopyButton = control(),
-        profileManagerCreateButton = control(),
         profileManagerReplaceButton = control(),
         profileManagerDeleteButton = control(),
         profileTextPromptButton = control(),
@@ -921,7 +975,6 @@ Test.run("create parses pasted text and shows a concrete confirmation preview", 
         profileTextInstructions = control(),
         profileTextStatus = control(),
         profileManagerCopyButton = control(),
-        profileManagerCreateButton = control(),
         profileManagerReplaceButton = control(),
         profileManagerDeleteButton = control(),
         profileTextPromptButton = control(),
@@ -1924,19 +1977,41 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     namespace.UI:Initialize(database)
     namespace.UI:Refresh()
 
-    Test.truthy(namespace.UI.selectedProfileBackground)
-    Test.truthy(namespace.UI.selectedProfileBackground:IsShown())
-    Test.truthy(namespace.UI.selectedProfileTopBorder)
-    Test.truthy(namespace.UI.selectedProfileTopBorder:IsShown())
-    Test.truthy(namespace.UI.selectedProfileBottomBorder)
-    Test.truthy(namespace.UI.selectedProfileBottomBorder:IsShown())
+    Test.falsy(namespace.UI.selectedProfileBackground)
+    Test.falsy(namespace.UI.selectedProfileTopBorder)
+    Test.falsy(namespace.UI.selectedProfileBottomBorder)
+    Test.truthy(namespace.UI.profileDetailsFrame)
+    Test.truthy(namespace.UI.profileDetailsApplyButton)
+    Test.equal(
+        namespace.UI.profileDetailsApplyButton.text,
+        "Apply Profile"
+    )
+    namespace.UI:SelectProfile(dungeons.id)
+    Test.truthy(namespace.UI.profileDetailsFrame:IsShown())
+    Test.truthy(string.find(
+        namespace.UI.profileDetailsMetadata.text,
+        "Gnome Mage Dungeons",
+        1,
+        true
+    ))
+    local foundDungeonUsage = false
+    for _, row in ipairs(namespace.UI.profileDetailsRows) do
+        if string.find(
+            row.text,
+            "Let the tank establish threat.",
+            1,
+            true
+        ) then
+            foundDungeonUsage = true
+            break
+        end
+    end
+    Test.truthy(foundDungeonUsage)
 
     namespace.UI:SetMode("history")
+    Test.falsy(namespace.UI.profileDetailsFrame:IsShown())
 
     Test.truthy(namespace.UI.frame)
-    Test.falsy(namespace.UI.selectedProfileBackground:IsShown())
-    Test.falsy(namespace.UI.selectedProfileTopBorder:IsShown())
-    Test.falsy(namespace.UI.selectedProfileBottomBorder:IsShown())
     Test.truthy(namespace.UI.historyTab)
     Test.equal(namespace.UI.setupTab.text, "Profiles · 2")
     Test.equal(namespace.UI.historyTab.text, "Restore Points · 1")
@@ -1965,8 +2040,12 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     )
     Test.truthy(namespace.UI.profileManagerCopyButton)
     Test.equal(namespace.UI.profileManagerCopyButton.text, "Copy Profile")
-    Test.truthy(namespace.UI.profileManagerCreateButton)
-    Test.equal(namespace.UI.profileManagerCreateButton.text, "Create New")
+    namespace.UI:OpenProfileManager()
+    Test.falsy(namespace.UI.profileManagerCreateButton)
+    Test.equal(
+        namespace.UI.profileTextFrame.TitleText.text,
+        "Manage Profile"
+    )
     Test.truthy(namespace.UI.profileManagerReplaceButton)
     Test.equal(
         namespace.UI.profileManagerReplaceButton.text,
@@ -1978,7 +2057,15 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
         "Delete Profile"
     )
     Test.falsy(namespace.UI.profileTextProgress)
-    Test.equal(namespace.UI.profileTextButton.text, "Manage Profiles")
+    Test.equal(namespace.UI.profileTextButton.text, "Manage Profile")
+    namespace.UI:SetMode("setup")
+    Test.equal(namespace.UI.applyButton.text, "New Profile")
+    namespace.UI:OpenNewProfile()
+    Test.equal(namespace.UI.profileManagerMode, "create")
+    Test.equal(
+        namespace.UI.profileTextFrame.TitleText.text,
+        "New Profile"
+    )
     Test.equal(#namespace.UI.profileRows, 2)
     Test.equal(namespace.UI.selectedSnapshotID, 1)
     namespace.UI:SelectSnapshot(1)

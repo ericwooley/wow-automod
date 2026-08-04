@@ -18,10 +18,11 @@ or undo changes during combat.
 ## Profiles
 
 Open `/automod` to see the character's profile list. Selecting a profile only
-previews its complete changes and practical notes. **Apply Profile** makes the
-selected profile active and applies its changes. The selected preview and the
-active profile are remembered separately for each character, so browsing a
-different profile cannot silently switch the character on the next login.
+opens its complete changes and practical notes in a separate **Profile
+Details** window. **Apply Profile** lives in that details window and makes the
+selected profile active. The selected preview and the active profile are
+remembered separately for each character, so browsing a different profile
+cannot silently switch the character on the next login.
 
 The active profile is the only profile eligible for automatic version updates
 on login or `/reload`. If two profiles currently produce identical controls,
@@ -46,11 +47,14 @@ and group recovery.
 
 ### Managing profiles
 
-Click **Manage Profiles** in the Profiles footer. The Profile Manager is a
-small CRUD screen centered on the currently selected profile:
+The Profiles footer has separate top-level actions:
+
+- **Manage Profile** opens the currently selected profile.
+- **New Profile** opens a dedicated creation flow.
+
+**Manage Profile** is a small CRUD screen centered on one selected profile:
 
 - **Copy Profile** shows and highlights its raw text for backup or sharing.
-- **Create New** accepts a profile with a new ID.
 - **Replace Selected** accepts a replacement whose ID matches the selected
   profile.
 - **Delete Profile** removes an inactive per-character custom profile after
@@ -59,15 +63,15 @@ small CRUD screen centered on the currently selected profile:
   replacement. It removes that replacement and restores the bundled profile
   without changing the character's controls.
 
-Create and Replace both parse the pasted `AUTOMOD_PROFILE_V1` text when their
-action button is clicked. Invalid text stays in the editor and shows the exact
-error in red. Valid text opens a complete preview of the operation, purpose,
-profile-definition differences, full action bar, managed keys, and practical
-usage notes. Nothing is saved until the explicit confirmation action.
+New Profile and Replace both parse the pasted `AUTOMOD_PROFILE_V1` text when
+their action button is clicked. Invalid text stays in the editor and shows the
+exact error in red. Valid text opens a complete preview of the operation,
+purpose, profile-definition differences, full action bar, managed keys, and
+practical usage notes. Nothing is saved until the explicit confirmation action.
 **Confirm Create** or **Confirm Replace** is the single save confirmation after
 that preview.
 
-Opening the Profile Manager does not focus the raw-text field, so gameplay keys
+Opening Manage Profile does not focus the raw-text field, so gameplay keys
 remain unaffected. **Copy Profile** and **Copy Helper Prompt** explicitly focus
 and highlight their text for copying.
 
@@ -80,9 +84,10 @@ automatically.
 
 ### Creating a profile with an LLM
 
-Open **Manage Profiles**, choose **Create New** or **Replace Selected**, then
-click **Copy Helper Prompt**. The optional helper request contains the current
-character's:
+For a new profile, click the top-level **New Profile** action. For a
+replacement, click **Manage Profile**, then **Replace Selected**. Click
+**Copy Helper Prompt** from either editor. The optional helper request contains
+the current character's:
 
 - name, realm, level, race, class, and faction;
 - known spellbook abilities, ranks, and spell IDs;
