@@ -1416,6 +1416,72 @@ Test.run("previews automatic apply and requirement-only replacements", function(
     ))
 end)
 
+Test.run("previews action kind and optional-state replacement changes", function()
+    local existing = {
+        id = "gnome-mage-actions-v1",
+        title = "Gnome Mage Actions",
+        version = 1,
+        description = "Action comparison.",
+        usageNotes = {},
+        macros = {},
+        actions = {
+            {
+                slot = 1,
+                kind = "spell",
+                name = "Frostbolt",
+                optional = false,
+            },
+            {
+                slot = 2,
+                kind = "spell",
+                name = "Shared",
+                optional = false,
+            },
+        },
+        bindings = {},
+        cvars = {},
+    }
+    local draft = {
+        id = existing.id,
+        title = existing.title,
+        version = 2,
+        description = existing.description,
+        usageNotes = {},
+        macros = {},
+        actions = {
+            {
+                slot = 1,
+                kind = "spell",
+                name = "Frostbolt",
+                optional = true,
+            },
+            {
+                slot = 2,
+                kind = "macro",
+                name = "Shared",
+                optional = false,
+            },
+        },
+        bindings = {},
+        cvars = {},
+    }
+
+    local review = namespace.UI.ProfileDraftReview(draft, existing)
+
+    Test.truthy(string.find(
+        review.text,
+        "Action slot 1 changed: spell Frostbolt (required) → spell Frostbolt (optional)",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Action slot 2 changed: spell Shared (required) → macro Shared (required)",
+        1,
+        true
+    ))
+end)
+
 Test.run("sizes long wrapped profile previews so every section can scroll", function()
     local notes = {}
     for index = 1, 20 do

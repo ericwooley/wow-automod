@@ -289,6 +289,28 @@ local function displayMacroMetadata(macro)
         .. tostring(macro.icon or "default")
 end
 
+local function displayProfileAction(action)
+    if type(action) ~= "table" then
+        return "empty"
+    end
+
+    local actionName = tostring(action.label or action.name or "Unknown")
+    if action.label
+        and action.name
+        and action.label ~= action.name
+    then
+        actionName = actionName
+            .. " ("
+            .. tostring(action.name)
+            .. ")"
+    end
+
+    return tostring(action.kind or "unknown")
+        .. " "
+        .. actionName
+        .. (action.optional and " (optional)" or " (required)")
+end
+
 local function displayActionName(name, kind)
     for _, action in ipairs(
         (AutoMod.Preset and AutoMod.Preset.actions) or {}
@@ -595,20 +617,14 @@ function UI.ProfileDraftReview(profile, existingProfile)
             "slot",
             { "kind", "name", "label", "optional" },
             function(changeType, slot, currentAction, draftAction)
-                local currentLabel = currentAction
-                        and (currentAction.label or currentAction.name)
-                    or "empty"
-                local draftLabel = draftAction
-                        and (draftAction.label or draftAction.name)
-                    or "empty"
                 return "Action slot "
                     .. slot
                     .. " "
                     .. changeType
                     .. ": "
-                    .. tostring(currentLabel)
+                    .. displayProfileAction(currentAction)
                     .. " → "
-                    .. tostring(draftLabel)
+                    .. displayProfileAction(draftAction)
             end
         )
         appendRecordDifferences(
@@ -701,23 +717,10 @@ function UI.ProfileDraftReview(profile, existingProfile)
         lines[#lines + 1] = "• No managed actions."
     else
         for _, action in ipairs(profile.actions or {}) do
-            local actionName = tostring(action.label or action.name or "Unknown")
-            if action.label
-                and action.name
-                and action.label ~= action.name
-            then
-                actionName = actionName
-                    .. " ("
-                    .. tostring(action.name)
-                    .. ")"
-            end
             lines[#lines + 1] = "• Slot "
                 .. tostring(action.slot or "?")
                 .. ": "
-                .. tostring(action.kind or "unknown")
-                .. " "
-                .. actionName
-                .. (action.optional and " (optional)" or "")
+                .. displayProfileAction(action)
         end
     end
 
