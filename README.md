@@ -54,14 +54,22 @@ small CRUD screen centered on the currently selected profile:
 - **Replace Selected** accepts a replacement whose ID matches the selected
   profile.
 - **Delete Profile** removes an inactive per-character custom profile after
-  confirmation. Built-in and active profiles cannot be deleted.
+  confirmation. Active custom profiles cannot be deleted.
+- **Reset Built-in** appears when a built-in profile has a per-character
+  replacement. It removes that replacement and restores the bundled profile
+  without changing the character's controls.
 
 Create and Replace both parse the pasted `AUTOMOD_PROFILE_V1` text when their
 action button is clicked. Invalid text stays in the editor and shows the exact
 error in red. Valid text opens a complete preview of the operation, purpose,
 profile-definition differences, full action bar, managed keys, and practical
 usage notes. Nothing is saved until the explicit confirmation action.
-Replacement also uses a WoW confirmation dialog.
+**Confirm Create** or **Confirm Replace** is the single save confirmation after
+that preview.
+
+Opening the Profile Manager does not focus the raw-text field, so gameplay keys
+remain unaffected. **Copy Profile** and **Copy Helper Prompt** explicitly focus
+and highlight their text for copying.
 
 Saving is immediate and does not require a reload, but it changes only the
 selected profile preview until **Apply Profile**. Created profiles and

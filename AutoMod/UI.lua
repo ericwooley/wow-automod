@@ -81,6 +81,7 @@ function UI.ProfileDeleteAvailability(profile, database, registry)
     if type(profile) ~= "table" then
         return {
             enabled = false,
+            label = "Delete Profile",
             reason = "Select a profile first.",
         }
     end
@@ -88,8 +89,19 @@ function UI.ProfileDeleteAvailability(profile, database, registry)
         and type(registry.IsBuiltIn) == "function"
         and registry:IsBuiltIn(profile.id)
     then
+        if type(registry.IsOverride) == "function"
+            and registry:IsOverride(profile.id)
+        then
+            return {
+                enabled = true,
+                label = "Reset Built-in",
+                reason = "",
+                reset = true,
+            }
+        end
         return {
             enabled = false,
+            label = "Delete Profile",
             reason = "Built-in profiles cannot be deleted.",
         }
     end
@@ -98,6 +110,7 @@ function UI.ProfileDeleteAvailability(profile, database, registry)
     if database.activeProfileID == profile.id then
         return {
             enabled = false,
+            label = "Delete Profile",
             reason = "The active profile cannot be deleted. Apply another profile first.",
         }
     end
@@ -112,12 +125,14 @@ function UI.ProfileDeleteAvailability(profile, database, registry)
     if not imported then
         return {
             enabled = false,
+            label = "Delete Profile",
             reason = "Only per-character custom profiles can be deleted.",
         }
     end
 
     return {
         enabled = true,
+        label = "Delete Profile",
         reason = "",
     }
 end
@@ -1048,24 +1063,21 @@ function UI:Initialize(database)
             hideOnEscape = true,
             preferredIndex = 3,
         }
-        StaticPopupDialogs.AUTOMOD_REPLACE_PROFILE = {
-            text = "Replace \"%s\"?\n\nThis overwrites that saved profile for this character. Your controls do not change until you click Apply Profile.",
-            button1 = "Replace Profile",
+        StaticPopupDialogs.AUTOMOD_DELETE_PROFILE = {
+            text = "Delete \"%s\"?\n\nThis permanently removes the custom profile from this character.",
+            button1 = "Delete Profile",
             button2 = "Cancel",
             OnAccept = function()
-                AutoMod.UI:ConfirmReplaceProfileText()
-            end,
-            OnCancel = function()
-                AutoMod.UI:CancelReplaceProfileText()
+                AutoMod.UI:ConfirmDeleteProfile()
             end,
             timeout = 0,
             whileDead = true,
             hideOnEscape = true,
             preferredIndex = 3,
         }
-        StaticPopupDialogs.AUTOMOD_DELETE_PROFILE = {
-            text = "Delete \"%s\"?\n\nThis permanently removes the custom profile from this character.",
-            button1 = "Delete Profile",
+        StaticPopupDialogs.AUTOMOD_RESET_BUILTIN_PROFILE = {
+            text = "Reset \"%s\"?\n\nThis removes your saved replacement and restores AutoMod's built-in profile. Your controls do not change until you click Apply Profile.",
+            button1 = "Reset Built-in",
             button2 = "Cancel",
             OnAccept = function()
                 AutoMod.UI:ConfirmDeleteProfile()
@@ -1381,7 +1393,7 @@ function UI:InitializeProfileTextFrame()
     copyButton:SetPoint("TOPLEFT", 18, -88)
     copyButton:SetText("Copy Profile")
     copyButton:SetScript("OnClick", function()
-        self:ShowProfileText()
+        self:ShowProfileText(true)
     end)
 
     local createButton = CreateFrame(
@@ -2043,9 +2055,16 @@ function UI:RefreshProfileManagerHeader()
         self.profileManagerSelectedTitle:SetText(profile.title)
     end
     if self.profileManagerSelectedMetadata then
-        local source = AutoMod.Profiles:IsBuiltIn(profile.id)
-                and "Built-in"
-            or "Custom"
+        local source
+        if type(AutoMod.Profiles.IsOverride) == "function"
+            and AutoMod.Profiles:IsOverride(profile.id)
+        then
+            source = "Custom override"
+        elseif AutoMod.Profiles:IsBuiltIn(profile.id) then
+            source = "Built-in"
+        else
+            source = "Custom"
+        end
         local state = UI.ProfileRevisionState(profile, self.database)
         self.profileManagerSelectedMetadata:SetText(
             profile.id
@@ -2086,6 +2105,7 @@ function UI:RefreshProfileManagerChrome()
             self.profileManagerDeleteButton,
             deleteState.enabled
         )
+        self.profileManagerDeleteButton:SetText(deleteState.label)
         self.profileTextInstructions:SetText(
             deleteState.enabled
                     and "Raw profile text for backup or sharing."
@@ -2142,16 +2162,15 @@ function UI:OpenProfileManager()
     self.profileManagerDraftText = nil
     self.profileManagerDraftProfile = nil
     self.profileManagerDraftReview = nil
-    self.pendingProfileReplacementText = nil
     self.profileTextFrame:Show()
-    self:ShowProfileText()
+    self:ShowProfileText(false)
 end
 
 function UI:OpenProfileBuilder()
     self:OpenProfileManager()
 end
 
-function UI:ShowProfileText()
+function UI:ShowProfileText(selectAll)
     local exported, text = pcall(
         AutoMod.ProfileCodec.Export,
         AutoMod.Preset
@@ -2166,14 +2185,21 @@ function UI:ShowProfileText()
     end
 
     self.profileManagerMode = "view"
-    self:SetCopyableProfileText(text)
+    self:SetProfileManagerText(text, selectAll == true)
     if self.profileManagerHeading then
         self:RefreshProfileManagerChrome()
     end
-    self:SetProfileTextStatus(
-        "Selected profile highlighted. Copy with Cmd/Ctrl+C. Nothing changed.",
-        COLORS.normal
-    )
+    if selectAll then
+        self:SetProfileTextStatus(
+            "Selected profile highlighted. Copy with Cmd/Ctrl+C. Nothing changed.",
+            COLORS.normal
+        )
+    else
+        self:SetProfileTextStatus(
+            "Choose Copy Profile to copy this text. Nothing changed.",
+            COLORS.normal
+        )
+    end
 end
 
 function UI:SetCopyableProfileText(text)
@@ -2354,7 +2380,7 @@ function UI:CancelProfileManagerEdit()
             COLORS.normal
         )
     else
-        self:ShowProfileText()
+        self:ShowProfileText(false)
     end
 end
 
@@ -2366,7 +2392,7 @@ function UI:ProfileManagerPrimaryAction()
     elseif self.profileManagerMode == "confirm-create" then
         self:ConfirmProfileManagerSave()
     elseif self.profileManagerMode == "confirm-replace" then
-        self:RequestReplaceProfileText(self.profileManagerDraftText)
+        self:ConfirmProfileManagerReplacement()
     end
 end
 
@@ -2392,9 +2418,41 @@ function UI:ConfirmProfileManagerSave()
         self.profileManagerDraftText = nil
         self.profileManagerDraftProfile = nil
         self.profileManagerDraftReview = nil
-        self:ShowProfileText()
+        self:ShowProfileText(false)
         self:SetProfileTextStatus(
             "Created "
+                .. result.profile.title
+                .. " as the selected preview. Your character is unchanged.",
+            COLORS.green
+        )
+    end
+end
+
+function UI:ConfirmProfileManagerReplacement()
+    if self.profileManagerMode ~= "confirm-replace"
+        or not self.profileManagerDraftReview
+        or not self.profileManagerDraftText
+    then
+        self:SetProfileTextStatus(
+            "Create a valid replacement preview before confirming.",
+            COLORS.red
+        )
+        return
+    end
+
+    local result = self:ApplyProfileText(
+        AutoMod.ProfileCodec.Replace,
+        self.profileManagerDraftText,
+        "Replaced"
+    )
+    if result then
+        self.profileManagerMode = "view"
+        self.profileManagerDraftText = nil
+        self.profileManagerDraftProfile = nil
+        self.profileManagerDraftReview = nil
+        self:ShowProfileText(false)
+        self:SetProfileTextStatus(
+            "Replaced "
                 .. result.profile.title
                 .. " as the selected preview. Your character is unchanged.",
             COLORS.green
@@ -2469,104 +2527,6 @@ function UI:ImportProfileText()
     )
 end
 
-function UI:RequestReplaceProfileText(profileText)
-    self.pendingProfileReplacementText = nil
-    local text = profileText or self.profileTextInput:GetText()
-    local decoded, result = pcall(
-        AutoMod.ProfileCodec.Decode,
-        text,
-        AutoMod.Planner
-    )
-    if not decoded then
-        self:SetProfileTextStatus(
-            "Profile validation failed safely: " .. tostring(result),
-            COLORS.red
-        )
-        return
-    end
-    if not result.ok then
-        self:SetProfileTextStatus(result.error, COLORS.red)
-        return
-    end
-    if not AutoMod.Profiles:Get(result.profile.id) then
-        self:SetProfileTextStatus(
-            'Profile id "'
-                .. result.profile.id
-                .. '" does not exist. Use Create New to add it.',
-            COLORS.red
-        )
-        return
-    end
-    local selected = AutoMod.Profiles:Selected(self.database)
-    if selected and result.profile.id ~= selected.id then
-        self:SetProfileTextStatus(
-            "Replacement profile id must match the selected profile: "
-                .. selected.id
-                .. ".",
-            COLORS.red
-        )
-        return
-    end
-    if not StaticPopup_Show then
-        self:SetProfileTextStatus(
-            "Replace confirmation is unavailable. Nothing changed.",
-            COLORS.red
-        )
-        return
-    end
-
-    self.pendingProfileReplacementText = text
-    self:SetProfileTextStatus(
-        "Confirm Replace Profile to overwrite "
-            .. result.profile.title
-            .. ".",
-        COLORS.orange
-    )
-    StaticPopup_Show(
-        "AUTOMOD_REPLACE_PROFILE",
-        result.profile.title
-    )
-end
-
-function UI:ConfirmReplaceProfileText()
-    local text = self.pendingProfileReplacementText
-    self.pendingProfileReplacementText = nil
-    if not text then
-        self:SetProfileTextStatus(
-            "No profile replacement is waiting for confirmation.",
-            COLORS.red
-        )
-        return
-    end
-
-    local result = self:ApplyProfileText(
-        AutoMod.ProfileCodec.Replace,
-        text,
-        "Replaced"
-    )
-    if result and self.profileManagerMode then
-        self.profileManagerMode = "view"
-        self.profileManagerDraftText = nil
-        self.profileManagerDraftProfile = nil
-        self.profileManagerDraftReview = nil
-        self:ShowProfileText()
-        self:SetProfileTextStatus(
-            "Replaced "
-                .. result.profile.title
-                .. " as the selected preview. Your character is unchanged.",
-            COLORS.green
-        )
-    end
-end
-
-function UI:CancelReplaceProfileText()
-    self.pendingProfileReplacementText = nil
-    self:SetProfileTextStatus(
-        "Replace canceled. Nothing changed.",
-        COLORS.normal
-    )
-end
-
 function UI:RequestDeleteProfile()
     local selected = AutoMod.Profiles:Selected(self.database)
     local availability = UI.ProfileDeleteAvailability(
@@ -2587,12 +2547,19 @@ function UI:RequestDeleteProfile()
     end
 
     self.pendingProfileDeletionID = selected.id
-    StaticPopup_Show("AUTOMOD_DELETE_PROFILE", selected.title)
+    self.pendingProfileDeletionIsReset = availability.reset == true
+    StaticPopup_Show(
+        availability.reset
+                and "AUTOMOD_RESET_BUILTIN_PROFILE"
+            or "AUTOMOD_DELETE_PROFILE",
+        selected.title
+    )
 end
 
 function UI:ConfirmDeleteProfile()
     local profileID = self.pendingProfileDeletionID
     self.pendingProfileDeletionID = nil
+    self.pendingProfileDeletionIsReset = nil
     if not profileID then
         self:SetProfileTextStatus(
             "No profile deletion is waiting for confirmation.",
@@ -2620,19 +2587,20 @@ function UI:ConfirmDeleteProfile()
     end
 
     AutoMod.Preset = result.selected
+    local actionText = result.reset
+            and "Reset "
+                .. result.profile.title
+                .. " to its built-in version"
+        or "Deleted " .. result.profile.title
     self.notice = {
-        text = "Deleted "
-            .. result.profile.title
-            .. ". Your character was unchanged.",
+        text = actionText .. ". Your character was unchanged.",
         color = COLORS.green,
     }
     self.mode = "setup"
     self:Refresh()
-    self:ShowProfileText()
+    self:ShowProfileText(false)
     self:SetProfileTextStatus(
-        "Deleted "
-            .. result.profile.title
-            .. ". Your character was unchanged.",
+        actionText .. ". Your character was unchanged.",
         COLORS.green
     )
 end

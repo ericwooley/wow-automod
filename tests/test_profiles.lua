@@ -66,6 +66,37 @@ Test.run("removes custom profiles but preserves built-in profiles", function()
     Test.equal(#registry:All(), 1)
 end)
 
+Test.run("restores a replaced built-in profile to its bundled definition", function()
+    local registry = namespace.Profiles.New()
+    local bundled = profile(
+        "gnome-mage-leveling-v1",
+        "Gnome Mage Leveling"
+    )
+    local replacement = profile(
+        bundled.id,
+        "My Gnome Mage Leveling"
+    )
+
+    registry:Register(bundled, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Replace(replacement)
+
+    Test.truthy(registry:IsBuiltIn(bundled.id))
+    Test.truthy(registry:IsOverride(bundled.id))
+    Test.equal(registry:Get(bundled.id), replacement)
+
+    local restored = registry:RestoreBuiltIn(bundled.id)
+
+    Test.truthy(restored.ok, restored.error)
+    Test.equal(restored.profile, bundled)
+    Test.equal(restored.previous, replacement)
+    Test.equal(registry:Get(bundled.id), bundled)
+    Test.falsy(registry:IsOverride(bundled.id))
+    Test.equal(registry:Default(), bundled)
+end)
+
 Test.run("initializes per-character selection from a legacy applied profile", function()
     local registry = namespace.Profiles.New()
     local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")

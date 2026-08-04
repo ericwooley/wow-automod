@@ -35,6 +35,8 @@ function Registry.New()
         ordered = {},
         byID = {},
         builtInByID = {},
+        builtInProfilesByID = {},
+        overriddenByID = {},
         defaultID = nil,
     }, Registry)
 end
@@ -56,6 +58,7 @@ function Registry:Register(profile, options)
     table.insert(self.ordered, profile)
     if options.builtIn then
         self.builtInByID[profile.id] = true
+        self.builtInProfilesByID[profile.id] = profile
     end
 
     if options.default or not self.defaultID then
@@ -86,6 +89,9 @@ function Registry:Replace(profile)
         end
     end
     self.byID[profile.id] = profile
+    if self:IsBuiltIn(profile.id) then
+        self.overriddenByID[profile.id] = true
+    end
 
     return {
         ok = true,
@@ -97,6 +103,39 @@ end
 
 function Registry:IsBuiltIn(profileID)
     return self.builtInByID[profileID] == true
+end
+
+function Registry:IsOverride(profileID)
+    return self.overriddenByID[profileID] == true
+end
+
+function Registry:RestoreBuiltIn(profileID)
+    local bundled = self.builtInProfilesByID[profileID]
+    if not bundled then
+        return invalidRegistration(
+            string.format(
+                'Profile "%s" does not have a built-in version.',
+                tostring(profileID)
+            )
+        )
+    end
+
+    local previous = self.byID[profileID]
+    for index, registered in ipairs(self.ordered) do
+        if registered.id == profileID then
+            self.ordered[index] = bundled
+            break
+        end
+    end
+    self.byID[profileID] = bundled
+    self.overriddenByID[profileID] = nil
+
+    return {
+        ok = true,
+        profile = bundled,
+        previous = previous,
+        reset = true,
+    }
 end
 
 function Registry:Remove(profileID)
@@ -120,6 +159,8 @@ function Registry:Remove(profileID)
     end
     self.byID[profileID] = nil
     self.builtInByID[profileID] = nil
+    self.builtInProfilesByID[profileID] = nil
+    self.overriddenByID[profileID] = nil
 
     if self.defaultID == profileID then
         self.defaultID = self.ordered[1]

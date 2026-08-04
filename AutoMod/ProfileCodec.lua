@@ -567,14 +567,23 @@ local function storeImported(database, profile)
             and database.importedProfiles
         or {}
 
-    for index, imported in ipairs(database.importedProfiles) do
+    local compacted = {}
+    local stored = false
+    for _, imported in ipairs(database.importedProfiles) do
         if imported.id == profile.id then
-            database.importedProfiles[index] = profile
-            return
+            if not stored then
+                compacted[#compacted + 1] = profile
+                stored = true
+            end
+        else
+            compacted[#compacted + 1] = imported
         end
     end
 
-    database.importedProfiles[#database.importedProfiles + 1] = profile
+    if not stored then
+        compacted[#compacted + 1] = profile
+    end
+    database.importedProfiles = compacted
 end
 
 function Codec.Import(text, database, registry, planner)
@@ -668,39 +677,54 @@ function Codec.Delete(profileID, database, registry)
             'Profile id "' .. tostring(profileID) .. '" does not exist.'
         )
     end
-    if type(registry.IsBuiltIn) == "function"
-        and registry:IsBuiltIn(profileID)
-    then
-        return failure("Built-in profiles cannot be deleted.")
-    end
-    if database.activeProfileID == profileID then
-        return failure(
-            "The active profile cannot be deleted. Apply another profile first."
-        )
-    end
 
     local importedProfiles =
         type(database.importedProfiles) == "table"
             and database.importedProfiles
         or {}
-    local importedIndex
-    for index, imported in ipairs(importedProfiles) do
-        if imported.id == profileID then
-            importedIndex = index
+    local imported = false
+    for _, saved in ipairs(importedProfiles) do
+        if saved.id == profileID then
+            imported = true
             break
         end
     end
-    if not importedIndex then
+    if not imported then
+        if type(registry.IsBuiltIn) == "function"
+            and registry:IsBuiltIn(profileID)
+        then
+            return failure("Built-in profiles cannot be deleted.")
+        end
         return failure(
             "Only per-character custom profiles can be deleted."
         )
     end
 
-    local removed = registry:Remove(profileID)
+    local isOverride = type(registry.IsOverride) == "function"
+        and registry:IsOverride(profileID)
+    if database.activeProfileID == profileID and not isOverride then
+        return failure(
+            "The active profile cannot be deleted. Apply another profile first."
+        )
+    end
+
+    local removed
+    if isOverride
+        and type(registry.RestoreBuiltIn) == "function"
+    then
+        removed = registry:RestoreBuiltIn(profileID)
+    else
+        removed = registry:Remove(profileID)
+    end
     if not removed.ok then
         return removed
     end
-    table.remove(importedProfiles, importedIndex)
+
+    for index = #importedProfiles, 1, -1 do
+        if importedProfiles[index].id == profileID then
+            table.remove(importedProfiles, index)
+        end
+    end
     database.importedProfiles = importedProfiles
 
     local selected = registry:Selected(database)
@@ -718,6 +742,7 @@ function Codec.Delete(profileID, database, registry)
         ok = true,
         profile = profile,
         selected = selected,
+        reset = removed.reset == true,
     }
 end
 

@@ -355,6 +355,175 @@ Test.run("refuses to delete the active or a built-in profile", function()
     Test.equal(#database.importedProfiles, 1)
 end)
 
+Test.run("replacing and resetting a built-in profile survives reloads", function()
+    local bundled = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local registry = namespace.Profiles.New()
+    registry:Register(bundled, {
+        default = true,
+        builtIn = true,
+    })
+    local replacement = decodedCopy(bundled)
+    replacement.title = "My Gnome Mage Leveling"
+    local database = {
+        activeProfileID = bundled.id,
+        selectedProfileID = bundled.id,
+    }
+
+    local replaced = Codec.Replace(
+        Codec.Export(replacement),
+        database,
+        registry,
+        namespace.Planner
+    )
+    Test.truthy(replaced.ok, replaced.error)
+    Test.truthy(registry:IsOverride(bundled.id))
+
+    local reloadedBundled = decodedCopy(bundled)
+    local reloadedRegistry = namespace.Profiles.New()
+    reloadedRegistry:Register(reloadedBundled, {
+        default = true,
+        builtIn = true,
+    })
+    local loaded = Codec.LoadImported(
+        database,
+        reloadedRegistry,
+        namespace.Planner
+    )
+    Test.truthy(loaded.ok)
+    Test.truthy(reloadedRegistry:IsOverride(bundled.id))
+    Test.equal(
+        reloadedRegistry:Get(bundled.id).title,
+        "My Gnome Mage Leveling"
+    )
+
+    local reset = Codec.Delete(
+        bundled.id,
+        database,
+        reloadedRegistry
+    )
+    Test.truthy(reset.ok, reset.error)
+    Test.truthy(reset.reset)
+    Test.equal(reset.profile.title, "My Gnome Mage Leveling")
+    Test.equal(reset.selected.title, "Gnome Mage Leveling")
+    Test.falsy(reloadedRegistry:IsOverride(bundled.id))
+    Test.equal(#database.importedProfiles, 0)
+
+    local finalBundled = decodedCopy(bundled)
+    local finalRegistry = namespace.Profiles.New()
+    finalRegistry:Register(finalBundled, {
+        default = true,
+        builtIn = true,
+    })
+    local finalLoad = Codec.LoadImported(
+        database,
+        finalRegistry,
+        namespace.Planner
+    )
+    Test.truthy(finalLoad.ok)
+    Test.equal(finalRegistry:Get(bundled.id), finalBundled)
+    Test.falsy(finalRegistry:IsOverride(bundled.id))
+end)
+
+Test.run("replace canonicalizes duplicate saved profile records", function()
+    local bundled = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local custom = decodedCopy(bundled)
+    custom.id = "gnome-mage-farming-v1"
+    custom.title = "Old Farming Profile"
+    local stale = decodedCopy(custom)
+    stale.title = "Stale Farming Profile"
+    local replacement = decodedCopy(custom)
+    replacement.title = "Current Farming Profile"
+    local registry = namespace.Profiles.New()
+    registry:Register(bundled, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Register(custom)
+    local database = {
+        importedProfiles = {
+            custom,
+            stale,
+        },
+    }
+
+    local result = Codec.Replace(
+        Codec.Export(replacement),
+        database,
+        registry,
+        namespace.Planner
+    )
+
+    Test.truthy(result.ok, result.error)
+    Test.equal(#database.importedProfiles, 1)
+    Test.equal(
+        database.importedProfiles[1].title,
+        "Current Farming Profile"
+    )
+
+    local freshRegistry = namespace.Profiles.New()
+    freshRegistry:Register(decodedCopy(bundled), {
+        default = true,
+        builtIn = true,
+    })
+    local loaded = Codec.LoadImported(
+        database,
+        freshRegistry,
+        namespace.Planner
+    )
+    Test.truthy(loaded.ok)
+    Test.equal(
+        freshRegistry:Get(custom.id).title,
+        "Current Farming Profile"
+    )
+end)
+
+Test.run("delete removes every duplicate saved profile record", function()
+    local bundled = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local custom = decodedCopy(bundled)
+    custom.id = "gnome-mage-farming-v1"
+    custom.title = "Farming Profile"
+    local duplicate = decodedCopy(custom)
+    duplicate.title = "Duplicate Farming Profile"
+    local registry = namespace.Profiles.New()
+    registry:Register(bundled, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Register(custom)
+    local database = {
+        activeProfileID = bundled.id,
+        selectedProfileID = custom.id,
+        importedProfiles = {
+            custom,
+            duplicate,
+        },
+    }
+
+    local result = Codec.Delete(custom.id, database, registry)
+
+    Test.truthy(result.ok, result.error)
+    Test.equal(#database.importedProfiles, 0)
+
+    local freshRegistry = namespace.Profiles.New()
+    freshRegistry:Register(decodedCopy(bundled), {
+        default = true,
+        builtIn = true,
+    })
+    local loaded = Codec.LoadImported(
+        database,
+        freshRegistry,
+        namespace.Planner
+    )
+    Test.truthy(loaded.ok)
+    Test.falsy(freshRegistry:Get(custom.id))
+end)
+
 Test.run("loads saved imports into a fresh registry in stored order", function()
     local builtInLeveling = decodedCopy(
         namespace.Profiles:Get("gnome-mage-leveling-v1")

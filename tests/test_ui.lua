@@ -124,7 +124,7 @@ Test.run("names proposed profiles and rollback history by user goal", function()
     Test.equal(labels.history, "Restore Points · 5")
 end)
 
-Test.run("only inactive per-character custom profiles can be deleted", function()
+Test.run("profile deletion distinguishes bundled overrides from profiles", function()
     local builtIn = {
         id = "gnome-mage-leveling-v1",
     }
@@ -134,6 +134,9 @@ Test.run("only inactive per-character custom profiles can be deleted", function(
     local registry = {
         IsBuiltIn = function(_, profileID)
             return profileID == builtIn.id
+        end,
+        IsOverride = function(_, profileID)
+            return profileID == builtIn.id and builtIn.overridden
         end,
     }
     local database = {
@@ -155,6 +158,16 @@ Test.run("only inactive per-character custom profiles can be deleted", function(
         1,
         true
     ))
+
+    builtIn.overridden = true
+    local overrideState = namespace.UI.ProfileDeleteAvailability(
+        builtIn,
+        database,
+        registry
+    )
+    Test.truthy(overrideState.enabled)
+    Test.truthy(overrideState.reset)
+    Test.equal(overrideState.label, "Reset Built-in")
 
     database.activeProfileID = custom.id
     local activeState = namespace.UI.ProfileDeleteAvailability(
@@ -178,6 +191,58 @@ Test.run("only inactive per-character custom profiles can be deleted", function(
     )
     Test.truthy(customState.enabled)
     Test.equal(customState.reason, "")
+end)
+
+Test.run("a bundled override uses the reset confirmation", function()
+    local previousRegistry = namespace.Profiles
+    local bundled = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    local replacement = {
+        id = bundled.id,
+        title = "My Gnome Mage Leveling",
+        version = 7,
+    }
+    local registry = namespace.Profiles.New()
+    registry:Register(bundled, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Replace(replacement)
+    namespace.Profiles = registry
+    local database = {
+        activeProfileID = bundled.id,
+        selectedProfileID = bundled.id,
+        importedProfiles = {
+            replacement,
+        },
+    }
+    local controller = setmetatable({
+        database = database,
+        profileTextStatus = {
+            SetText = function() end,
+            SetTextColor = function() end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    local popup
+    StaticPopup_Show = function(key, title)
+        popup = {
+            key = key,
+            title = title,
+        }
+    end
+
+    controller:RequestDeleteProfile()
+
+    Test.equal(popup.key, "AUTOMOD_RESET_BUILTIN_PROFILE")
+    Test.equal(popup.title, replacement.title)
+    Test.equal(controller.pendingProfileDeletionID, bundled.id)
+    Test.truthy(controller.pendingProfileDeletionIsReset)
+    namespace.Profiles = previousRegistry
 end)
 
 Test.run("create and replace drafts must target the requested profile operation", function()
@@ -494,7 +559,7 @@ Test.run("suppresses the restored profile instead of the selected preview", func
     Test.equal(suppressedProfile, leveling)
 end)
 
-Test.run("opens copy text for the selected profile without changing it", function()
+Test.run("shows profile text without stealing focus until copy", function()
     local selected = {
         id = "gnome-mage-leveling-v1",
         title = "Gnome Mage Leveling",
@@ -522,6 +587,9 @@ Test.run("opens copy text for the selected profile without changing it", functio
         SetFocus = function(self)
             self.focused = true
         end,
+        ClearFocus = function(self)
+            self.focused = false
+        end,
         SetHeight = function() end,
     }
     local frame = {
@@ -546,16 +614,39 @@ Test.run("opens copy text for the selected profile without changing it", functio
         __index = namespace.UI,
     })
 
-    controller:ShowProfileText()
+    controller:ShowProfileText(false)
 
     Test.equal(
         input.text,
         "AUTOMOD_PROFILE_V1\nprofile text\nend"
     )
+    Test.falsy(input.highlighted)
+    Test.falsy(input.focused)
+    Test.truthy(frame.shown)
+    Test.truthy(string.find(status.text, "Copy Profile", 1, true))
+
+    controller:ShowProfileText(true)
+
     Test.truthy(input.highlighted)
     Test.truthy(input.focused)
-    Test.truthy(frame.shown)
-    Test.truthy(string.find(status.text, "Copy", 1, true))
+end)
+
+Test.run("opening the profile manager does not request text focus", function()
+    local requestedSelection
+    local controller = setmetatable({
+        profileTextFrame = {
+            Show = function() end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.ShowProfileText = function(_, selectAll)
+        requestedSelection = selectAll
+    end
+
+    controller:OpenProfileManager()
+
+    Test.equal(requestedSelection, false)
 end)
 
 Test.run("builds a copyable LLM prompt from live character context", function()
@@ -1033,7 +1124,7 @@ Test.run("imports a new profile as a preview without replacing one", function()
     ))
 end)
 
-Test.run("requires confirmation before replacing a profile", function()
+Test.run("confirm replace saves directly after the concrete preview", function()
     local registry = namespace.Profiles.New()
     local leveling = {
         id = "gnome-mage-leveling-v1",
@@ -1101,7 +1192,15 @@ Test.run("requires confirmation before replacing a profile", function()
     local controller = setmetatable({
         currentProfileMatch = leveling,
         database = database,
+        profileManagerMode = "confirm-replace",
+        profileManagerDraftText = "replacement profile text",
+        profileManagerDraftReview = {
+            operation = "replace",
+        },
         profileTextInput = input,
+        profileTextFrame = {
+            Show = function() end,
+        },
         profileTextStatus = status,
         profileTextScroll = {
             UpdateScrollChildRect = function() end,
@@ -1121,19 +1220,10 @@ Test.run("requires confirmation before replacing a profile", function()
         }
     end
 
-    controller:RequestReplaceProfileText()
-
-    Test.equal(replaceCalls, 0)
-    Test.equal(popup.key, "AUTOMOD_REPLACE_PROFILE")
-    Test.equal(popup.title, replacement.title)
-    Test.equal(
-        controller.pendingProfileReplacementText,
-        "replacement profile text"
-    )
-
-    controller:ConfirmReplaceProfileText()
+    controller:ProfileManagerPrimaryAction()
 
     Test.equal(replaceCalls, 1)
+    Test.falsy(popup)
     Test.truthy(refreshed)
     Test.equal(namespace.Preset, replacement)
     Test.equal(database.selectedProfileID, replacement.id)
@@ -1895,11 +1985,11 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.detailsFrame:IsShown())
     Test.truthy(StaticPopupDialogs.AUTOMOD_RESTORE_SNAPSHOT)
     Test.truthy(StaticPopupDialogs.AUTOMOD_DELETE_SNAPSHOT)
-    Test.truthy(StaticPopupDialogs.AUTOMOD_REPLACE_PROFILE)
     Test.truthy(StaticPopupDialogs.AUTOMOD_DELETE_PROFILE)
+    Test.truthy(StaticPopupDialogs.AUTOMOD_RESET_BUILTIN_PROFILE)
     Test.equal(
-        StaticPopupDialogs.AUTOMOD_REPLACE_PROFILE.button1,
-        "Replace Profile"
+        StaticPopupDialogs.AUTOMOD_RESET_BUILTIN_PROFILE.button1,
+        "Reset Built-in"
     )
 end)
 
