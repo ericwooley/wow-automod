@@ -464,6 +464,19 @@ function UI.ProfileDraftReview(profile, existingProfile)
     profile = profile or {}
     local replacing = type(existingProfile) == "table"
     local operation = replacing and "replace" or "create"
+    local effectiveVersion = profile.version
+    if replacing
+        and AutoMod.ProfileCodec
+        and type(
+            AutoMod.ProfileCodec.EffectiveReplacementVersion
+        ) == "function"
+    then
+        effectiveVersion =
+            AutoMod.ProfileCodec.EffectiveReplacementVersion(
+                profile,
+                existingProfile
+            )
+    end
     local actionLabel = replacing
             and "Replace Profile"
         or "Create Profile"
@@ -472,7 +485,7 @@ function UI.ProfileDraftReview(profile, existingProfile)
         "",
         tostring(profile.title or "Untitled profile")
             .. " v"
-            .. tostring(profile.version or "?"),
+            .. tostring(effectiveVersion or "?"),
         "ID: " .. tostring(profile.id or "Unknown"),
     }
 
@@ -503,12 +516,12 @@ function UI.ProfileDraftReview(profile, existingProfile)
     local differences = {}
     if replacing then
         local existingRequirements = existingProfile.requirements or {}
-        if profile.version ~= existingProfile.version then
+        if effectiveVersion ~= existingProfile.version then
             differences[#differences + 1] =
                 "Profile version changed: "
                     .. tostring(existingProfile.version)
                     .. " → "
-                    .. tostring(profile.version)
+                    .. tostring(effectiveVersion)
         end
         if profile.autoApply ~= existingProfile.autoApply then
             differences[#differences + 1] =
@@ -1260,11 +1273,17 @@ function UI:InitializeDetailsFrame()
 end
 
 function UI.ProfileTextHeight(text)
-    local lineCount = 0
-    for _ in string.gmatch(tostring(text or "") .. "\n", "(.-)\n") do
-        lineCount = lineCount + 1
+    local visualLines = 0
+    for line in string.gmatch(
+        tostring(text or "") .. "\n",
+        "(.-)\n"
+    ) do
+        visualLines = visualLines + math.max(
+            1,
+            math.ceil(#line / 72)
+        )
     end
-    return math.max(390, lineCount * 15 + 20)
+    return math.max(390, visualLines * 15 + 20)
 end
 
 function UI:InitializeProfileTextFrame()

@@ -607,6 +607,17 @@ function Codec.Import(text, database, registry, planner)
     }
 end
 
+function Codec.EffectiveReplacementVersion(profile, previous)
+    local version = profile.version
+    if Codec.Export(previous) ~= Codec.Export(profile)
+        and version <= previous.version
+    then
+        return previous.version + 1, true
+    end
+
+    return version, false
+end
+
 function Codec.Replace(text, database, registry, planner)
     database = database or {}
     local decoded = Codec.Decode(text, planner)
@@ -624,13 +635,9 @@ function Codec.Replace(text, database, registry, planner)
         )
     end
 
-    local versionAdjusted = false
-    if Codec.Export(previous) ~= Codec.Export(profile)
-        and profile.version <= previous.version
-    then
-        profile.version = previous.version + 1
-        versionAdjusted = true
-    end
+    local effectiveVersion, versionAdjusted =
+        Codec.EffectiveReplacementVersion(profile, previous)
+    profile.version = effectiveVersion
 
     local registered = registry:Replace(profile)
     if not registered.ok then

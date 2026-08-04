@@ -242,6 +242,21 @@ Test.run("replaces only an existing profile for one character", function()
     Test.equal(database.selectedProfileID, leveling.id)
 end)
 
+Test.run("calculates the effective replacement version before saving", function()
+    local existing = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local replacement = decodedCopy(existing)
+    replacement.title = "Updated Gnome Mage Leveling"
+
+    local version, adjusted =
+        Codec.EffectiveReplacementVersion(replacement, existing)
+
+    Test.equal(version, existing.version + 1)
+    Test.truthy(adjusted)
+    Test.equal(replacement.version, existing.version)
+end)
+
 Test.run("refuses to replace a profile that does not exist", function()
     local registry = namespace.Profiles.New()
     local leveling = decodedCopy(

@@ -3,6 +3,8 @@ local namespace = {}
 
 assert(loadfile("AutoMod/History.lua"))("AutoMod", namespace)
 assert(loadfile("AutoMod/Profiles.lua"))("AutoMod", namespace)
+assert(loadfile("AutoMod/ProfileCodec.lua"))("AutoMod", namespace)
+local actualProfileCodec = namespace.ProfileCodec
 assert(loadfile("AutoMod/UI.lua"))("AutoMod", namespace)
 
 Test.run("describes bindings with player-facing labels", function()
@@ -1225,6 +1227,8 @@ Test.run("describes practical setup usage notes", function()
     Test.equal(rows[2], "• Use Mouse 4 to sheep a mouseover target.")
 end)
 
+namespace.ProfileCodec = actualProfileCodec
+
 Test.run("previews an LLM profile draft before saving it", function()
     local existing = {
         id = "gnome-mage-leveling-v1",
@@ -1382,6 +1386,18 @@ Test.run("previews automatic apply and requirement-only replacements", function(
     ))
     Test.truthy(string.find(
         review.text,
+        "Gnome Mage Leveling v7",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Profile version changed: 6 → 7",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
         "Class requirement changed: MAGE → PRIEST",
         1,
         true
@@ -1395,6 +1411,41 @@ Test.run("previews automatic apply and requirement-only replacements", function(
     Test.falsy(string.find(
         review.text,
         "No profile definition changes detected",
+        1,
+        true
+    ))
+end)
+
+Test.run("sizes long wrapped profile previews so every section can scroll", function()
+    local notes = {}
+    for index = 1, 20 do
+        notes[index] = string.rep(
+            "Use Frostbolt to control range before the next action. ",
+            8
+        )
+    end
+    local review = namespace.UI.ProfileDraftReview({
+        id = "gnome-mage-long-notes-v1",
+        title = "Gnome Mage Long Notes",
+        version = 1,
+        description = string.rep("Long practical description. ", 18),
+        usageNotes = notes,
+        macros = {},
+        actions = {
+            {
+                slot = 20,
+                kind = "spell",
+                name = "Blink",
+            },
+        },
+        bindings = {},
+        cvars = {},
+    })
+
+    Test.truthy(namespace.UI.ProfileTextHeight(review.text) > 1800)
+    Test.truthy(string.find(
+        review.text,
+        "Slot 20: spell Blink",
         1,
         true
     ))
