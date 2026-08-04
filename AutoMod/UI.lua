@@ -603,6 +603,11 @@ function UI.ProfileDraftReview(profile, existingProfile)
             "name",
             { "icon", "body", "perCharacter" },
             function(changeType, name, currentMacro, draftMacro)
+                if changeType == "removed" then
+                    return 'Macro "'
+                        .. name
+                        .. '" no longer managed; its current in-game value stays unchanged.'
+                end
                 local detail = 'Macro "'
                     .. name
                     .. '" '
@@ -630,6 +635,11 @@ function UI.ProfileDraftReview(profile, existingProfile)
             "slot",
             { "kind", "name", "label", "optional" },
             function(changeType, slot, currentAction, draftAction)
+                if changeType == "removed" then
+                    return "Action slot "
+                        .. slot
+                        .. " no longer managed; its current in-game value stays unchanged."
+                end
                 return "Action slot "
                     .. slot
                     .. " "
@@ -648,6 +658,10 @@ function UI.ProfileDraftReview(profile, existingProfile)
             "key",
             { "slot" },
             function(changeType, key, currentBinding, draftBinding)
+                if changeType == "removed" then
+                    return displayKey(key)
+                        .. " no longer managed; its current in-game binding stays unchanged."
+                end
                 local currentSlot = currentBinding
                         and tostring(currentBinding.slot)
                     or "unbound"
@@ -671,6 +685,10 @@ function UI.ProfileDraftReview(profile, existingProfile)
             "name",
             { "value" },
             function(changeType, name, currentSetting, draftSetting)
+                if changeType == "removed" then
+                    return (CVAR_LABELS[name] or name)
+                        .. " no longer managed; its current in-game value stays unchanged."
+                end
                 local currentValue = currentSetting
                         and displaySettingValue(currentSetting.value)
                     or "unset"

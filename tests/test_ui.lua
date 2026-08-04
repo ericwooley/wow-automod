@@ -1505,6 +1505,82 @@ Test.run("previews action kind and optional-state replacement changes", function
     ))
 end)
 
+Test.run("explains that removed records stop management without clearing controls", function()
+    local existing = {
+        id = "gnome-mage-managed-v1",
+        title = "Gnome Mage Managed",
+        version = 1,
+        description = "Removal comparison.",
+        usageNotes = {},
+        macros = {
+            {
+                name = "OldMacro",
+                icon = 134400,
+                body = "#showtooltip Frostbolt\n/cast Frostbolt",
+                perCharacter = true,
+            },
+        },
+        actions = {
+            {
+                slot = 3,
+                kind = "spell",
+                name = "Frostbolt",
+                optional = false,
+            },
+        },
+        bindings = {
+            {
+                slot = 3,
+                key = "R",
+            },
+        },
+        cvars = {
+            {
+                name = "autoLootDefault",
+                value = "1",
+            },
+        },
+    }
+    local draft = {
+        id = existing.id,
+        title = existing.title,
+        version = 2,
+        description = existing.description,
+        usageNotes = {},
+        macros = {},
+        actions = {},
+        bindings = {},
+        cvars = {},
+    }
+
+    local review = namespace.UI.ProfileDraftReview(draft, existing)
+
+    Test.truthy(string.find(
+        review.text,
+        'Macro "OldMacro" no longer managed; its current in-game value stays unchanged.',
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Action slot 3 no longer managed; its current in-game value stays unchanged.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "R no longer managed; its current in-game binding stays unchanged.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        review.text,
+        "Auto loot no longer managed; its current in-game value stays unchanged.",
+        1,
+        true
+    ))
+end)
+
 Test.run("sizes long wrapped profile previews so every section can scroll", function()
     local notes = {}
     for index = 1, 20 do
