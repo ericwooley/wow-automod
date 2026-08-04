@@ -34,6 +34,7 @@ function Registry.New()
     return setmetatable({
         ordered = {},
         byID = {},
+        builtInByID = {},
         defaultID = nil,
     }, Registry)
 end
@@ -53,6 +54,9 @@ function Registry:Register(profile, options)
 
     self.byID[profile.id] = profile
     table.insert(self.ordered, profile)
+    if options.builtIn then
+        self.builtInByID[profile.id] = true
+    end
 
     if options.default or not self.defaultID then
         self.defaultID = profile.id
@@ -88,6 +92,44 @@ function Registry:Replace(profile)
         profile = profile,
         previous = previous,
         replaced = true,
+    }
+end
+
+function Registry:IsBuiltIn(profileID)
+    return self.builtInByID[profileID] == true
+end
+
+function Registry:Remove(profileID)
+    local profile = self.byID[profileID]
+    if not profile then
+        return invalidRegistration(
+            string.format('Unknown profile "%s".', tostring(profileID))
+        )
+    end
+    if self:IsBuiltIn(profileID) then
+        return invalidRegistration(
+            "Built-in profiles cannot be deleted."
+        )
+    end
+
+    for index, registered in ipairs(self.ordered) do
+        if registered.id == profileID then
+            table.remove(self.ordered, index)
+            break
+        end
+    end
+    self.byID[profileID] = nil
+    self.builtInByID[profileID] = nil
+
+    if self.defaultID == profileID then
+        self.defaultID = self.ordered[1]
+            and self.ordered[1].id
+            or nil
+    end
+
+    return {
+        ok = true,
+        profile = profile,
     }
 end
 

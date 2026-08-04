@@ -247,7 +247,12 @@ local function appendSelectedProfileSummary(lines, profile)
     end
 end
 
-function LLMPrompt.Build(context, selectedProfileText, selectedProfile)
+function LLMPrompt.Build(
+    context,
+    selectedProfileText,
+    selectedProfile,
+    operation
+)
     if type(context) ~= "table" then
         error("Character context is required.")
     end
@@ -259,6 +264,26 @@ function LLMPrompt.Build(context, selectedProfileText, selectedProfile)
     if type(selectedProfile) ~= "table" then
         error("Selected profile is required.")
     end
+    if operation ~= nil
+        and operation ~= "create"
+        and operation ~= "replace"
+    then
+        error("Prompt operation must be create or replace.")
+    end
+
+    local profileScopeInstruction
+    if operation == "create" then
+        profileScopeInstruction =
+            "Create a new profile with a new stable id. Keep the selected profile available as a familiar reference."
+    elseif operation == "replace" then
+        profileScopeInstruction =
+            'Replace the selected profile and keep its id "'
+                .. singleLine(selectedProfile.id)
+                .. '". Do not ask whether to create or replace.'
+    else
+        profileScopeInstruction =
+            "Ask whether to create a new profile or update the selected profile only after you understand my goal. A new profile keeps the selected profile available; an update keeps its id and replaces its saved definition."
+    end
 
     local lines = {
         "You are my interactive designer for a safe World of Warcraft Classic Era AutoMod profile.",
@@ -266,6 +291,7 @@ function LLMPrompt.Build(context, selectedProfileText, selectedProfile)
         "YOUR JOB",
         "Begin by asking one plain-language question: What do you want this profile to help you do?",
         "Do not begin with a questionnaire, a list of configuration fields, or a summary of the character data below.",
+        profileScopeInstruction,
         "",
         "GUIDED CONVERSATION",
         "Guide the conversation one decision at a time. Ask a short follow-up only when the answer would materially change the recommended profile.",
@@ -273,7 +299,6 @@ function LLMPrompt.Build(context, selectedProfileText, selectedProfile)
         "Do not ask me for a change budget.",
         "Do not ask me to design macros, action slots, or bindings for you. Those are your recommendations to make.",
         "If I say \"whatever is best\" or give a vague preference, recommend a complete setup and explain the important tradeoff in plain language.",
-        "Ask whether to create a new profile or update the selected profile only after you understand my goal. A new profile keeps the selected profile available; an update keeps its id and replaces its saved definition.",
         "Ask about a specific key or control only when my preference matters. Prefer the familiar controls in the selected profile unless a different choice clearly serves the goal, and explain any proposed change.",
         "Use only abilities the character actually knows. Do not make me confirm facts already present in CHARACTER CONTEXT.",
         "Keep the questions grounded in the activity I describe. Classic Era has no Arena mode, so do not suggest Arena.",

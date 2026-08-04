@@ -168,13 +168,19 @@ local dungeons = profile({
 
 local levelingRegistration = AutoMod.Profiles:Register(
     leveling,
-    { default = true }
+    {
+        default = true,
+        builtIn = true,
+    }
 )
 if not levelingRegistration.ok then
     error(levelingRegistration.error)
 end
 
-local dungeonRegistration = AutoMod.Profiles:Register(dungeons)
+local dungeonRegistration = AutoMod.Profiles:Register(
+    dungeons,
+    { builtIn = true }
+)
 if not dungeonRegistration.ok then
     error(dungeonRegistration.error)
 end

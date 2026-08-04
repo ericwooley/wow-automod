@@ -646,6 +646,74 @@ function Codec.Replace(text, database, registry, planner)
     }
 end
 
+function Codec.Delete(profileID, database, registry)
+    database = database or {}
+    if type(registry) ~= "table"
+        or type(registry.Get) ~= "function"
+        or type(registry.Remove) ~= "function"
+    then
+        return failure("Profile registry is unavailable.")
+    end
+
+    local profile = registry:Get(profileID)
+    if not profile then
+        return failure(
+            'Profile id "' .. tostring(profileID) .. '" does not exist.'
+        )
+    end
+    if type(registry.IsBuiltIn) == "function"
+        and registry:IsBuiltIn(profileID)
+    then
+        return failure("Built-in profiles cannot be deleted.")
+    end
+    if database.activeProfileID == profileID then
+        return failure(
+            "The active profile cannot be deleted. Apply another profile first."
+        )
+    end
+
+    local importedProfiles =
+        type(database.importedProfiles) == "table"
+            and database.importedProfiles
+        or {}
+    local importedIndex
+    for index, imported in ipairs(importedProfiles) do
+        if imported.id == profileID then
+            importedIndex = index
+            break
+        end
+    end
+    if not importedIndex then
+        return failure(
+            "Only per-character custom profiles can be deleted."
+        )
+    end
+
+    local removed = registry:Remove(profileID)
+    if not removed.ok then
+        return removed
+    end
+    table.remove(importedProfiles, importedIndex)
+    database.importedProfiles = importedProfiles
+
+    local selected = registry:Selected(database)
+    if database.selectedProfileID == profileID or not selected then
+        selected = registry:Active(database) or registry:Default()
+        database.selectedProfileID = selected and selected.id or nil
+    end
+    if database.profileTransitionSource
+        and database.profileTransitionSource.id == profileID
+    then
+        database.profileTransitionSource = nil
+    end
+
+    return {
+        ok = true,
+        profile = profile,
+        selected = selected,
+    }
+end
+
 function Codec.LoadImported(database, registry, planner)
     database = database or {}
     local errors = {}

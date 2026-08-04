@@ -83,11 +83,23 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
                 keys = { "1", "BUTTON5" },
             },
         },
-    }, selectedProfileText, selectedProfile)
+    }, selectedProfileText, selectedProfile, "create")
 
     Test.truthy(string.find(
         prompt,
         "What do you want this profile to help you do?",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Create a new profile with a new stable id",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        prompt,
+        "Ask whether to create a new profile or update the selected profile",
         1,
         true
     ))
@@ -112,12 +124,6 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
     Test.truthy(string.find(
         prompt,
         "Do not ask me to design macros, action slots, or bindings for you",
-        1,
-        true
-    ))
-    Test.truthy(string.find(
-        prompt,
-        "Ask whether to create a new profile or update the selected profile only after you understand my goal",
         1,
         true
     ))
@@ -246,6 +252,21 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
     local arcane = string.find(prompt, "[Arcane]", 1, true)
     local frost = string.find(prompt, "[Frost]", 1, true)
     Test.truthy(arcane and frost and arcane < frost)
+
+    local replacementPrompt = namespace.LLMPrompt.Build({
+        name = "Omamagadin",
+        level = 10,
+        className = "Mage",
+        classToken = "MAGE",
+        raceName = "Gnome",
+        raceToken = "Gnome",
+    }, selectedProfileText, selectedProfile, "replace")
+    Test.truthy(string.find(
+        replacementPrompt,
+        'Replace the selected profile and keep its id "gnome-mage-leveling-v1"',
+        1,
+        true
+    ))
 end)
 
 Test.finish()

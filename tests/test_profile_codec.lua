@@ -266,6 +266,80 @@ Test.run("refuses to replace a profile that does not exist", function()
     Test.equal(#(database.importedProfiles or {}), 0)
 end)
 
+Test.run("deletes only an inactive custom profile for one character", function()
+    local registry = namespace.Profiles.New()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local custom = decodedCopy(leveling)
+    custom.id = "gnome-mage-pvp-v1"
+    custom.title = "Gnome Mage PvP"
+    registry:Register(leveling, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Register(custom)
+    local database = {
+        activeProfileID = leveling.id,
+        selectedProfileID = custom.id,
+        importedProfiles = {
+            custom,
+        },
+    }
+
+    local result = Codec.Delete(custom.id, database, registry)
+
+    Test.truthy(result.ok, result.error)
+    Test.equal(result.profile, custom)
+    Test.falsy(registry:Get(custom.id))
+    Test.equal(#database.importedProfiles, 0)
+    Test.equal(database.activeProfileID, leveling.id)
+    Test.equal(database.selectedProfileID, leveling.id)
+end)
+
+Test.run("refuses to delete the active or a built-in profile", function()
+    local registry = namespace.Profiles.New()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local custom = decodedCopy(leveling)
+    custom.id = "gnome-mage-pvp-v1"
+    custom.title = "Gnome Mage PvP"
+    registry:Register(leveling, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Register(custom)
+    local database = {
+        activeProfileID = custom.id,
+        selectedProfileID = custom.id,
+        importedProfiles = {
+            custom,
+        },
+    }
+
+    local activeResult = Codec.Delete(custom.id, database, registry)
+    local builtInResult = Codec.Delete(leveling.id, database, registry)
+
+    Test.falsy(activeResult.ok)
+    Test.truthy(string.find(
+        activeResult.error,
+        "active profile",
+        1,
+        true
+    ))
+    Test.falsy(builtInResult.ok)
+    Test.truthy(string.find(
+        builtInResult.error,
+        "Built-in profiles",
+        1,
+        true
+    ))
+    Test.equal(registry:Get(custom.id), custom)
+    Test.equal(registry:Get(leveling.id), leveling)
+    Test.equal(#database.importedProfiles, 1)
+end)
+
 Test.run("loads saved imports into a fresh registry in stored order", function()
     local builtInLeveling = decodedCopy(
         namespace.Profiles:Get("gnome-mage-leveling-v1")

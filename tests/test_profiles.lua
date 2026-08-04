@@ -41,6 +41,31 @@ Test.run("rejects invalid and duplicate profile registrations", function()
     Test.equal(#registry:All(), 1)
 end)
 
+Test.run("removes custom profiles but preserves built-in profiles", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")
+    local custom = profile("gnome-mage-pvp-v1", "Gnome Mage PvP")
+
+    registry:Register(leveling, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Register(custom)
+
+    Test.truthy(registry:IsBuiltIn(leveling.id))
+    Test.falsy(registry:IsBuiltIn(custom.id))
+
+    local builtInRemoval = registry:Remove(leveling.id)
+    Test.falsy(builtInRemoval.ok)
+    Test.equal(registry:Get(leveling.id), leveling)
+
+    local customRemoval = registry:Remove(custom.id)
+    Test.truthy(customRemoval.ok, customRemoval.error)
+    Test.equal(customRemoval.profile, custom)
+    Test.falsy(registry:Get(custom.id))
+    Test.equal(#registry:All(), 1)
+end)
+
 Test.run("initializes per-character selection from a legacy applied profile", function()
     local registry = namespace.Profiles.New()
     local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")
