@@ -1093,6 +1093,7 @@ Test.run("confirm create saves only the selected profile preview", function()
         activeProfileID = existing.id,
         selectedProfileID = existing.id,
     }
+    local detailsRefreshed = false
     local controller = setmetatable({
         currentProfileMatch = existing,
         database = database,
@@ -1103,7 +1104,19 @@ Test.run("confirm create saves only the selected profile preview", function()
         },
         profileTextInput = input,
         profileTextFrame = {
-            Show = function() end,
+            shown = true,
+            Show = function(self)
+                self.shown = true
+            end,
+            Hide = function(self)
+                self.shown = false
+            end,
+        },
+        profileDetailsFrame = {
+            shown = false,
+            Show = function(self)
+                self.shown = true
+            end,
         },
         profileTextStatus = status,
         profileTextScroll = {
@@ -1113,6 +1126,9 @@ Test.run("confirm create saves only the selected profile preview", function()
         __index = namespace.UI,
     })
     controller.Refresh = function() end
+    controller.RefreshProfileDetails = function()
+        detailsRefreshed = true
+    end
 
     controller:ConfirmProfileManagerSave()
 
@@ -1121,9 +1137,12 @@ Test.run("confirm create saves only the selected profile preview", function()
     Test.equal(database.activeProfileID, existing.id)
     Test.equal(database.selectedProfileID, draft.id)
     Test.equal(input.text, "normalized created profile")
+    Test.falsy(controller.profileTextFrame.shown)
+    Test.truthy(controller.profileDetailsFrame.shown)
+    Test.truthy(detailsRefreshed)
     Test.truthy(string.find(
-        status.text,
-        "Your character is unchanged",
+        controller.notice.text,
+        "Nothing has changed",
         1,
         true
     ))
@@ -1278,6 +1297,7 @@ Test.run("confirm replace saves directly after the concrete preview", function()
         selectedProfileID = leveling.id,
     }
     local refreshed = false
+    local detailsRefreshed = false
     local controller = setmetatable({
         currentProfileMatch = leveling,
         database = database,
@@ -1288,7 +1308,19 @@ Test.run("confirm replace saves directly after the concrete preview", function()
         },
         profileTextInput = input,
         profileTextFrame = {
-            Show = function() end,
+            shown = true,
+            Show = function(self)
+                self.shown = true
+            end,
+            Hide = function(self)
+                self.shown = false
+            end,
+        },
+        profileDetailsFrame = {
+            shown = false,
+            Show = function(self)
+                self.shown = true
+            end,
         },
         profileTextStatus = status,
         profileTextScroll = {
@@ -1299,6 +1331,9 @@ Test.run("confirm replace saves directly after the concrete preview", function()
     })
     controller.Refresh = function()
         refreshed = true
+    end
+    controller.RefreshProfileDetails = function()
+        detailsRefreshed = true
     end
 
     local popup
@@ -1317,6 +1352,9 @@ Test.run("confirm replace saves directly after the concrete preview", function()
     Test.equal(namespace.Preset, replacement)
     Test.equal(database.selectedProfileID, replacement.id)
     Test.equal(database.profileTransitionSource, leveling)
+    Test.falsy(controller.profileTextFrame.shown)
+    Test.truthy(controller.profileDetailsFrame.shown)
+    Test.truthy(detailsRefreshed)
     Test.truthy(string.find(status.text, "Replaced", 1, true))
 end)
 
@@ -1890,6 +1928,7 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
         local value = {
             shown = true,
             text = "",
+            scripts = {},
         }
         return setmetatable(value, {
             __index = function(_, method)
@@ -1926,6 +1965,10 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
                 elseif method == "Hide" then
                     return function(self)
                         self.shown = false
+                    end
+                elseif method == "SetScript" then
+                    return function(self, event, callback)
+                        self.scripts[event] = callback
                     end
                 end
 
@@ -2043,6 +2086,17 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
         end
     end
     Test.truthy(foundDungeonUsage)
+    local appliedProfileID
+    local originalApply = namespace.UI.Apply
+    namespace.UI.Apply = function()
+        appliedProfileID = namespace.Preset.id
+    end
+    Test.truthy(namespace.UI.profileDetailsApplyButton.scripts.OnClick)
+    namespace.UI.profileDetailsApplyButton.scripts.OnClick(
+        namespace.UI.profileDetailsApplyButton
+    )
+    Test.equal(appliedProfileID, dungeons.id)
+    namespace.UI.Apply = originalApply
 
     namespace.UI:SetMode("history")
     Test.falsy(namespace.UI.profileDetailsFrame:IsShown())

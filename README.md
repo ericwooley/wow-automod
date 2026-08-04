@@ -69,7 +69,8 @@ exact error in red. Valid text opens a complete preview of the operation,
 purpose, profile-definition differences, full action bar, managed keys, and
 practical usage notes. Nothing is saved until the explicit confirmation action.
 **Confirm Create** or **Confirm Replace** is the single save confirmation after
-that preview.
+that preview. After saving, AutoMod closes the editor and opens the selected
+profile's **Profile Details** window so it can be reviewed and applied.
 
 Opening Manage Profile does not focus the raw-text field, so gameplay keys
 remain unaffected. **Copy Profile** and **Copy Helper Prompt** explicitly focus

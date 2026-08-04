@@ -2053,6 +2053,10 @@ function UI:SelectProfile(profileID)
         self.detailsFrame:Hide()
     end
     self:Refresh()
+    self:OpenSelectedProfileDetails()
+end
+
+function UI:OpenSelectedProfileDetails()
     if self.profileDetailsFrame then
         self:RefreshProfileDetails()
         self.profileDetailsFrame:Show()
@@ -2525,13 +2529,11 @@ function UI:ConfirmProfileManagerSave()
         self.profileManagerDraftText = nil
         self.profileManagerDraftProfile = nil
         self.profileManagerDraftReview = nil
-        self:ShowProfileText(false)
-        self:SetProfileTextStatus(
-            "Created "
-                .. result.profile.title
-                .. " as the selected preview. Your character is unchanged.",
-            COLORS.green
-        )
+        if type(self.profileTextInput.ClearFocus) == "function" then
+            self.profileTextInput:ClearFocus()
+        end
+        self.profileTextFrame:Hide()
+        self:OpenSelectedProfileDetails()
     end
 end
 
@@ -2557,13 +2559,11 @@ function UI:ConfirmProfileManagerReplacement()
         self.profileManagerDraftText = nil
         self.profileManagerDraftProfile = nil
         self.profileManagerDraftReview = nil
-        self:ShowProfileText(false)
-        self:SetProfileTextStatus(
-            "Replaced "
-                .. result.profile.title
-                .. " as the selected preview. Your character is unchanged.",
-            COLORS.green
-        )
+        if type(self.profileTextInput.ClearFocus) == "function" then
+            self.profileTextInput:ClearFocus()
+        end
+        self.profileTextFrame:Hide()
+        self:OpenSelectedProfileDetails()
     end
 end
 
