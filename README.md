@@ -44,41 +44,37 @@ controls. **Leveling** explains solo pulls, escapes, and finishing attacks.
 **Dungeons** explains tank threat, marked Polymorph targets, mana conservation,
 and group recovery.
 
-### Building, copying, and importing profiles
+### Managing profiles
 
-Click **Build Profile** in the Profiles footer. The builder uses one fixed
-in-game window with three steps: copy an LLM request, paste a finished profile,
-then review and save it.
+Click **Manage Profiles** in the Profiles footer. The Profile Manager is a
+small CRUD screen centered on the currently selected profile:
 
-To copy the selected profile:
+- **Copy Profile** shows and highlights its raw text for backup or sharing.
+- **Create New** accepts a profile with a new ID.
+- **Replace Selected** accepts a replacement whose ID matches the selected
+  profile.
+- **Delete Profile** removes an inactive per-character custom profile after
+  confirmation. Built-in and active profiles cannot be deleted.
 
-1. Open **Build Profile**.
-2. Click **Selected Profile**.
-3. Use `Cmd+A`, then `Cmd+C` on macOS (`Ctrl+A`, then `Ctrl+C` elsewhere).
-4. Paste the profile text wherever you want to save or share it.
-
-To import or replace raw profile text without using an LLM:
-
-1. Continue from **Copy LLM Request** to **Paste Finished Profile**.
-2. Paste the complete `AUTOMOD_PROFILE_V1` text and click
-   **Validate Profile**.
-3. Review the operation, purpose, profile-definition differences, full action
-   bar, managed keys, and practical usage notes.
-4. Click **Import New Profile** for a new ID or **Replace Profile** for an
-   existing ID. Replacement still requires a separate confirmation.
-5. Return to **Profiles** to inspect the live character change preview, then
-   click **Apply Profile** when ready.
+Create and Replace both parse the pasted `AUTOMOD_PROFILE_V1` text when their
+action button is clicked. Invalid text stays in the editor and shows the exact
+error in red. Valid text opens a complete preview of the operation, purpose,
+profile-definition differences, full action bar, managed keys, and practical
+usage notes. Nothing is saved until the explicit confirmation action.
+Replacement also uses a WoW confirmation dialog.
 
 Saving is immediate and does not require a reload, but it changes only the
-selected profile preview until Apply. Imported profiles and replacements are
-stored per character in `AutoModDB` and load again on the next login or
-`/reload`. When replacement text changes an existing profile without advancing
-its version, AutoMod advances the replacement's version automatically.
+selected profile preview until **Apply Profile**. Created profiles and
+replacements are stored per character in `AutoModDB` and load again on the
+next login or `/reload`. When replacement text changes an existing profile
+without advancing its version, AutoMod advances the replacement's version
+automatically.
 
 ### Creating a profile with an LLM
 
-Open **Build Profile**. AutoMod immediately fills and selects a base request
-containing the current character's:
+Open **Manage Profiles**, choose **Create New** or **Replace Selected**, then
+click **Copy Helper Prompt**. The optional helper request contains the current
+character's:
 
 - name, realm, level, race, class, and faction;
 - known spellbook abilities, ranks, and spell IDs;
@@ -88,7 +84,8 @@ containing the current character's:
 - currently selected AutoMod profile as valid import text.
 
 Copy the request and paste it into the LLM you want to use. AutoMod does not
-contact an LLM or send this information anywhere.
+contact an LLM or send this information anywhere. You can skip the helper
+entirely and paste or edit raw profile text yourself.
 
 The LLM begins with one plain-language question about what you want the profile
 to accomplish. It then guides the conversation adaptively, asks only questions
@@ -104,15 +101,14 @@ profile.
 After you answer, the LLM is instructed to return only raw
 `AUTOMOD_PROFILE_V1` text in AutoMod's percent-encoded format. For reliable
 copying, the LLM writes the visible token `<TAB>` between fields instead of a
-literal tab; AutoMod converts those tokens during validation. Continue to
-**Paste Finished Profile**, paste the final response, validate it, review the
-complete preview, and save it. AutoMod chooses **Import New Profile** or
-**Replace Profile** from the returned ID and requires confirmation before a
-replacement. Applying remains a separate action on the Profiles screen.
+literal tab; AutoMod converts those tokens while parsing. Paste the final
+response into the same Create or Replace editor and click its action button.
+Review the complete preview, then confirm. Applying remains a separate action
+on the Profiles screen.
 
 The exported `AUTOMOD_PROFILE_V1` format is percent-encoded data, not Lua.
-Import accepts only its fixed record types and validates the complete profile
-before adding or replacing anything. Macro bodies remain readable in the
+The parser accepts only its fixed record types and validates the complete
+profile before creating or replacing anything. Macro bodies remain readable in the
 export and appear in full in the Apply preview. Imported macros using
 `/run`, `/script`, `/dump`, `/console`, or `/click` are rejected. Pasted Lua or
 malformed text is rejected and never executed.

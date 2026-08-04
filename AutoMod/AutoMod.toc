@@ -1,8 +1,8 @@
 ## Interface: 11509
 ## Title: AutoMod
-## Notes: Preview, generate LLM prompts, import, apply, and restore profiles for macros, action bars, bindings, and safe settings.
+## Notes: Create, preview, apply, copy, replace, delete, and restore profiles for macros, action bars, bindings, and safe settings.
 ## Author: Eric Wooley
-## Version: 0.8.0
+## Version: 0.9.0
 ## SavedVariablesPerCharacter: AutoModDB
 
 Planner.lua

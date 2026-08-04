@@ -97,6 +97,12 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
         1,
         true
     ))
+    Test.truthy(string.find(
+        prompt,
+        "Use a new stable id that does not match the selected profile",
+        1,
+        true
+    ))
     Test.falsy(string.find(
         prompt,
         "Ask whether to create a new profile or update the selected profile",
@@ -264,6 +270,12 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
     Test.truthy(string.find(
         replacementPrompt,
         'Replace the selected profile and keep its id "gnome-mage-leveling-v1"',
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        replacementPrompt,
+        'Use the selected profile id exactly: "gnome-mage-leveling-v1"',
         1,
         true
     ))

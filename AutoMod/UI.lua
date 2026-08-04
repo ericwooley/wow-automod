@@ -77,6 +77,76 @@ function UI.NavigationLabels(profileCount, snapshotCount)
     }
 end
 
+function UI.ProfileDeleteAvailability(profile, database, registry)
+    if type(profile) ~= "table" then
+        return {
+            enabled = false,
+            reason = "Select a profile first.",
+        }
+    end
+    if type(registry) == "table"
+        and type(registry.IsBuiltIn) == "function"
+        and registry:IsBuiltIn(profile.id)
+    then
+        return {
+            enabled = false,
+            reason = "Built-in profiles cannot be deleted.",
+        }
+    end
+
+    database = database or {}
+    if database.activeProfileID == profile.id then
+        return {
+            enabled = false,
+            reason = "The active profile cannot be deleted. Apply another profile first.",
+        }
+    end
+
+    local imported = false
+    for _, saved in ipairs(database.importedProfiles or {}) do
+        if saved.id == profile.id then
+            imported = true
+            break
+        end
+    end
+    if not imported then
+        return {
+            enabled = false,
+            reason = "Only per-character custom profiles can be deleted.",
+        }
+    end
+
+    return {
+        enabled = true,
+        reason = "",
+    }
+end
+
+function UI.ProfileDraftTargetError(mode, draftProfile, selected, registry)
+    if type(draftProfile) ~= "table" then
+        return "profile data is missing."
+    end
+    if mode == "create" then
+        if registry and registry:Get(draftProfile.id) then
+            return 'id "'
+                .. draftProfile.id
+                .. '" already exists. Choose another id or use Replace Selected.'
+        end
+        return
+    end
+
+    if mode == "replace"
+        and (
+            not selected
+            or draftProfile.id ~= selected.id
+        )
+    then
+        return "the profile id must remain "
+            .. tostring(selected and selected.id or "unchanged")
+            .. "."
+    end
+end
+
 function UI.HistoryScopeText(characterName)
     return "Restore points are saved for "
         .. tostring(characterName or "this character")
@@ -357,12 +427,12 @@ end
 function UI.ProfileDraftReview(profile, existingProfile)
     profile = profile or {}
     local replacing = type(existingProfile) == "table"
-    local operation = replacing and "replace" or "import"
+    local operation = replacing and "replace" or "create"
     local actionLabel = replacing
             and "Replace Profile"
-        or "Import New Profile"
+        or "Create Profile"
     local lines = {
-        replacing and "REPLACE EXISTING PROFILE" or "IMPORT NEW PROFILE",
+        replacing and "REPLACE EXISTING PROFILE" or "CREATE NEW PROFILE",
         "",
         tostring(profile.title or "Untitled profile")
             .. " v"
@@ -767,9 +837,9 @@ function UI:Initialize(database)
     self.profileTextButton = profileTextButton
     profileTextButton:SetSize(140, 30)
     profileTextButton:SetPoint("BOTTOM", 0, 42)
-    profileTextButton:SetText("Build Profile")
+    profileTextButton:SetText("Manage Profiles")
     profileTextButton:SetScript("OnClick", function()
-        self:OpenProfileBuilder()
+        self:OpenProfileManager()
     end)
 
     local hint = frame:CreateFontString(
@@ -816,6 +886,18 @@ function UI:Initialize(database)
             end,
             OnCancel = function()
                 AutoMod.UI:CancelReplaceProfileText()
+            end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+            preferredIndex = 3,
+        }
+        StaticPopupDialogs.AUTOMOD_DELETE_PROFILE = {
+            text = "Delete \"%s\"?\n\nThis permanently removes the custom profile from this character.",
+            button1 = "Delete Profile",
+            button2 = "Cancel",
+            OnAccept = function()
+                AutoMod.UI:ConfirmDeleteProfile()
             end,
             timeout = 0,
             whileDead = true,
@@ -1081,43 +1163,103 @@ function UI:InitializeProfileTextFrame()
     frame:Hide()
 
     if frame.TitleText then
-        frame.TitleText:SetText("Profile Builder")
+        frame.TitleText:SetText("Profile Manager")
     end
 
-    local progress = frame:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontDisableSmall"
-    )
-    self.profileTextProgress = progress
-    progress:SetPoint("TOPLEFT", 18, -34)
-    progress:SetPoint("TOPRIGHT", -18, -34)
-    progress:SetJustifyH("LEFT")
-    progress:SetText("Step 1 of 3")
+    local selectedBackground = frame:CreateTexture(nil, "BACKGROUND")
+    selectedBackground:SetPoint("TOPLEFT", 14, -30)
+    selectedBackground:SetPoint("TOPRIGHT", -14, -30)
+    selectedBackground:SetHeight(50)
+    selectedBackground:SetColorTexture(0.12, 0.09, 0.035, 0.8)
 
-    self.profileTextProgressSegments = {}
-    for index = 1, 3 do
-        local segment = frame:CreateTexture(nil, "ARTWORK")
-        self.profileTextProgressSegments[index] = segment
-        segment:SetPoint(
-            "TOPLEFT",
-            18 + ((index - 1) * 194),
-            -52
-        )
-        segment:SetSize(184, 3)
-        segment:SetColorTexture(0.2, 0.18, 0.13, 0.9)
-    end
-
-    local stepTitle = frame:CreateFontString(
+    local selectedTitle = frame:CreateFontString(
         nil,
         "OVERLAY",
         "GameFontNormal"
     )
-    self.profileTextStepTitle = stepTitle
-    stepTitle:SetPoint("TOPLEFT", 18, -64)
-    stepTitle:SetPoint("TOPRIGHT", -18, -64)
-    stepTitle:SetJustifyH("LEFT")
-    stepTitle:SetText("Copy LLM Request")
+    self.profileManagerSelectedTitle = selectedTitle
+    selectedTitle:SetPoint("TOPLEFT", 24, -39)
+    selectedTitle:SetPoint("TOPRIGHT", -24, -39)
+    selectedTitle:SetJustifyH("LEFT")
+
+    local selectedMetadata = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontDisableSmall"
+    )
+    self.profileManagerSelectedMetadata = selectedMetadata
+    selectedMetadata:SetPoint("TOPLEFT", 24, -61)
+    selectedMetadata:SetPoint("TOPRIGHT", -24, -61)
+    selectedMetadata:SetJustifyH("LEFT")
+
+    local copyButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.profileManagerCopyButton = copyButton
+    self.profileTextExportButton = copyButton
+    copyButton:SetSize(134, 26)
+    copyButton:SetPoint("TOPLEFT", 18, -88)
+    copyButton:SetText("Copy Profile")
+    copyButton:SetScript("OnClick", function()
+        self:ShowProfileText()
+    end)
+
+    local createButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.profileManagerCreateButton = createButton
+    createButton:SetSize(134, 26)
+    createButton:SetPoint("LEFT", copyButton, "RIGHT", 8, 0)
+    createButton:SetText("Create New")
+    createButton:SetScript("OnClick", function()
+        self:BeginProfileCreate()
+    end)
+
+    local replaceButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.profileManagerReplaceButton = replaceButton
+    replaceButton:SetSize(134, 26)
+    replaceButton:SetPoint("LEFT", createButton, "RIGHT", 8, 0)
+    replaceButton:SetText("Replace Selected")
+    replaceButton:SetScript("OnClick", function()
+        self:BeginProfileReplace()
+    end)
+
+    local deleteButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.profileManagerDeleteButton = deleteButton
+    deleteButton:SetSize(134, 26)
+    deleteButton:SetPoint("LEFT", replaceButton, "RIGHT", 8, 0)
+    deleteButton:SetText("Delete Profile")
+    deleteButton:SetScript("OnClick", function()
+        self:RequestDeleteProfile()
+    end)
+
+    local heading = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontNormal"
+    )
+    self.profileManagerHeading = heading
+    self.profileTextStepTitle = heading
+    heading:SetPoint("TOPLEFT", 18, -128)
+    heading:SetPoint("TOPRIGHT", -18, -128)
+    heading:SetJustifyH("LEFT")
+    heading:SetText("Selected Profile")
 
     local instructions = frame:CreateFontString(
         nil,
@@ -1125,18 +1267,18 @@ function UI:InitializeProfileTextFrame()
         "GameFontHighlightSmall"
     )
     self.profileTextInstructions = instructions
-    instructions:SetPoint("TOPLEFT", 18, -84)
-    instructions:SetPoint("TOPRIGHT", -18, -84)
+    instructions:SetPoint("TOPLEFT", 18, -150)
+    instructions:SetPoint("TOPRIGHT", -18, -150)
     instructions:SetJustifyH("LEFT")
     instructions:SetJustifyV("TOP")
     instructions:SetWordWrap(true)
     instructions:SetText(
-        "Copy this request into an LLM. It contains the character and selected profile; the LLM will guide the conversation."
+        "Raw profile text for backup or sharing."
     )
 
     local container = CreateFrame("Frame", nil, frame)
-    container:SetPoint("TOPLEFT", 18, -120)
-    container:SetPoint("BOTTOMRIGHT", -18, 128)
+    container:SetPoint("TOPLEFT", 18, -181)
+    container:SetPoint("BOTTOMRIGHT", -18, 122)
 
     local background = container:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints()
@@ -1155,7 +1297,7 @@ function UI:InitializeProfileTextFrame()
     local input = CreateFrame("EditBox", nil, scroll)
     self.profileTextInput = input
     input:SetWidth(548)
-    input:SetHeight(390)
+    input:SetHeight(270)
     input:SetAutoFocus(false)
     input:SetMultiLine(true)
     input:SetMaxLetters(math.max(
@@ -1168,14 +1310,25 @@ function UI:InitializeProfileTextFrame()
     input:SetScript("OnTextChanged", function(edit)
         edit:SetHeight(UI.ProfileTextHeight(edit:GetText()))
         scroll:UpdateScrollChildRect()
-        if not self.profileBuilderRendering
-            and self.profileBuilderStep == 2
+        if not self.profileManagerRendering
+            and (
+                self.profileManagerMode == "create"
+                or self.profileManagerMode == "replace"
+            )
         then
-            self.profileBuilderDraftText = nil
-            self.profileBuilderDraftProfile = nil
-            self.profileBuilderDraftReview = nil
+            self.profileManagerDraftText = nil
+            self.profileManagerDraftProfile = nil
+            self.profileManagerDraftReview = nil
+            local verb = self.profileManagerMode == "replace"
+                    and "replace"
+                or "create"
             self:SetProfileTextStatus(
-                "Paste the complete LLM result, then validate it.",
+                "Paste a complete AUTOMOD_PROFILE_V1 profile, then click "
+                    .. (
+                        verb == "replace"
+                            and "Replace Profile."
+                        or "Create Profile."
+                    ),
                 COLORS.normal
             )
         end
@@ -1185,20 +1338,6 @@ function UI:InitializeProfileTextFrame()
     end)
     scroll:SetScrollChild(input)
 
-    local exportButton = CreateFrame(
-        "Button",
-        nil,
-        frame,
-        "UIPanelButtonTemplate"
-    )
-    self.profileTextExportButton = exportButton
-    exportButton:SetSize(170, 26)
-    exportButton:SetPoint("BOTTOMLEFT", 18, 84)
-    exportButton:SetText("Selected Profile")
-    exportButton:SetScript("OnClick", function()
-        self:ShowProfileText()
-    end)
-
     local promptButton = CreateFrame(
         "Button",
         nil,
@@ -1206,9 +1345,9 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileTextPromptButton = promptButton
-    promptButton:SetSize(170, 26)
-    promptButton:SetPoint("LEFT", exportButton, "RIGHT", 8, 0)
-    promptButton:SetText("LLM Request")
+    promptButton:SetSize(172, 28)
+    promptButton:SetPoint("BOTTOMLEFT", 18, 48)
+    promptButton:SetText("Copy Helper Prompt")
     promptButton:SetScript("OnClick", function()
         self:ShowLLMPrompt()
     end)
@@ -1221,11 +1360,11 @@ function UI:InitializeProfileTextFrame()
     )
     self.profileTextBackButton = backButton
     self.profileTextImportButton = backButton
-    backButton:SetSize(150, 30)
-    backButton:SetPoint("BOTTOMLEFT", 18, 48)
-    backButton:SetText("Back")
+    backButton:SetSize(120, 30)
+    backButton:SetPoint("LEFT", promptButton, "RIGHT", 8, 0)
+    backButton:SetText("Cancel")
     backButton:SetScript("OnClick", function()
-        self:ProfileBuilderBack()
+        self:CancelProfileManagerEdit()
     end)
 
     local primaryButton = CreateFrame(
@@ -1236,29 +1375,28 @@ function UI:InitializeProfileTextFrame()
     )
     self.profileTextPrimaryButton = primaryButton
     self.profileTextReplaceButton = primaryButton
-    primaryButton:SetSize(190, 30)
+    primaryButton:SetSize(172, 30)
     primaryButton:SetPoint("BOTTOMRIGHT", -18, 48)
-    primaryButton:SetText("I've Copied It")
+    primaryButton:SetText("Create Profile")
     primaryButton:SetScript("OnClick", function()
-        self:ProfileBuilderPrimaryAction()
+        self:ProfileManagerPrimaryAction()
     end)
 
     local status = frame:CreateFontString(
         nil,
         "OVERLAY",
-        "GameFontDisableSmall"
+        "GameFontNormalSmall"
     )
     self.profileTextStatus = status
-    status:SetPoint("BOTTOMLEFT", 18, 18)
-    status:SetPoint("BOTTOMRIGHT", -18, 18)
-    status:SetJustifyH("CENTER")
+    status:SetPoint("BOTTOMLEFT", 18, 84)
+    status:SetPoint("BOTTOMRIGHT", -18, 84)
+    status:SetJustifyH("LEFT")
     status:SetWordWrap(true)
     status:SetText(
-        "AutoMod sends nothing. Copying and pasting are always manual."
+        "Choose an action above. Nothing changes on your character until Apply Profile."
     )
 
-    self.profileBuilderStep = 1
-    self.profileBuilderView = "prompt"
+    self.profileManagerMode = "view"
 
     if UISpecialFrames then
         table.insert(UISpecialFrames, "AutoModProfileTextFrame")
@@ -1693,8 +1831,8 @@ local function showWidget(widget, shown)
     end
 end
 
-function UI:SetProfileBuilderText(text, selectAll)
-    self.profileBuilderRendering = true
+function UI:SetProfileManagerText(text, selectAll)
+    self.profileManagerRendering = true
     if type(self.profileTextInput.Enable) == "function" then
         self.profileTextInput:Enable()
     end
@@ -1707,113 +1845,132 @@ function UI:SetProfileBuilderText(text, selectAll)
     elseif type(self.profileTextInput.ClearFocus) == "function" then
         self.profileTextInput:ClearFocus()
     end
-    self.profileBuilderRendering = false
+    self.profileManagerRendering = false
 end
 
-function UI:RefreshProfileBuilderChrome()
-    if not self.profileTextProgress then
+function UI:SetProfileBuilderText(text, selectAll)
+    self:SetProfileManagerText(text, selectAll)
+end
+
+function UI:RefreshProfileManagerHeader()
+    local profile = AutoMod.Profiles:Selected(self.database)
+        or AutoMod.Preset
+    if not profile then
         return
     end
 
-    local step = self.profileBuilderStep or 1
-    local numericStep = step == "saved" and 3 or step
-    self.profileTextProgress:SetText(
-        step == "saved" and "Saved" or "Step " .. numericStep .. " of 3"
-    )
-    for index, segment in ipairs(
-        self.profileTextProgressSegments or {}
-    ) do
-        if index <= numericStep then
-            segment:SetColorTexture(1.0, 0.82, 0.2, 0.95)
-        else
-            segment:SetColorTexture(0.2, 0.18, 0.13, 0.9)
-        end
+    if self.profileManagerSelectedTitle then
+        self.profileManagerSelectedTitle:SetText(profile.title)
     end
+    if self.profileManagerSelectedMetadata then
+        local source = AutoMod.Profiles:IsBuiltIn(profile.id)
+                and "Built-in"
+            or "Custom"
+        local state = self.database.activeProfileID == profile.id
+                and "Active"
+            or "Preview"
+        self.profileManagerSelectedMetadata:SetText(
+            profile.id
+                .. "  •  v"
+                .. tostring(profile.version)
+                .. "  •  "
+                .. source
+                .. "  •  "
+                .. state
+        )
+    end
+end
 
-    if step == 1 then
-        self.profileTextStepTitle:SetText(
-            self.profileBuilderView == "profile"
-                    and "Selected Profile"
-                or "Copy LLM Request"
+function UI:RefreshProfileManagerChrome()
+    local mode = self.profileManagerMode or "view"
+    local editing = mode == "create" or mode == "replace"
+    local confirming = mode == "confirm-create"
+        or mode == "confirm-replace"
+    local viewing = not editing and not confirming
+
+    self:RefreshProfileManagerHeader()
+    showWidget(self.profileManagerCopyButton, viewing)
+    showWidget(self.profileManagerCreateButton, viewing)
+    showWidget(self.profileManagerReplaceButton, viewing)
+    showWidget(self.profileManagerDeleteButton, viewing)
+    showWidget(self.profileTextPromptButton, editing)
+    showWidget(self.profileTextBackButton, editing or confirming)
+    showWidget(self.profileTextPrimaryButton, editing or confirming)
+
+    if viewing then
+        self.profileManagerHeading:SetText("Selected Profile")
+        local deleteState = UI.ProfileDeleteAvailability(
+            AutoMod.Profiles:Selected(self.database),
+            self.database,
+            AutoMod.Profiles
+        )
+        self:SetButtonEnabled(
+            self.profileManagerDeleteButton,
+            deleteState.enabled
         )
         self.profileTextInstructions:SetText(
-            self.profileBuilderView == "profile"
-                    and "This is the selected profile's raw export. Copy it for backup or sharing, or return to the LLM request."
-                or "Copy this request into an LLM. It contains the character and selected profile; the LLM will guide the conversation."
-        )
-        showWidget(self.profileTextExportButton, true)
-        showWidget(self.profileTextPromptButton, true)
-        self:SetButtonEnabled(
-            self.profileTextExportButton,
-            self.profileBuilderView ~= "profile"
-        )
-        self:SetButtonEnabled(
-            self.profileTextPromptButton,
-            self.profileBuilderView ~= "prompt"
-        )
-        showWidget(self.profileTextBackButton, false)
-        showWidget(self.profileTextPrimaryButton, true)
-        self.profileTextPrimaryButton:SetText(
-            self.profileBuilderView == "profile"
-                    and "Back to LLM Request"
-                or "I've Copied It"
+            deleteState.enabled
+                    and "Raw profile text for backup or sharing."
+                or "Raw profile text for backup or sharing. "
+                    .. deleteState.reason
         )
         self.profileTextInput:Enable()
-    elseif step == 2 then
-        self.profileTextStepTitle:SetText("Paste Finished Profile")
+    elseif mode == "create" then
+        self.profileManagerHeading:SetText("Create New Profile")
         self.profileTextInstructions:SetText(
-            "After the LLM finishes guiding you, paste its complete AUTOMOD_PROFILE_V1 result here."
+            "Paste a new AUTOMOD_PROFILE_V1 profile. The helper prompt is optional."
         )
-        showWidget(self.profileTextExportButton, false)
-        showWidget(self.profileTextPromptButton, false)
-        showWidget(self.profileTextBackButton, true)
-        showWidget(self.profileTextPrimaryButton, true)
-        self.profileTextPrimaryButton:SetText("Validate Profile")
+        self.profileTextPrimaryButton:SetText("Create Profile")
         self:SetButtonEnabled(self.profileTextPrimaryButton, true)
         self.profileTextInput:Enable()
-    elseif step == 3 then
-        self.profileTextStepTitle:SetText("Review and Save")
-        self.profileTextInstructions:SetText(
-            "Review the complete profile preview below. Saving changes only the selected profile preview, never the character."
+    elseif mode == "replace" then
+        self.profileManagerHeading:SetText(
+            "Replace "
+                .. tostring(
+                    AutoMod.Preset and AutoMod.Preset.title
+                        or "Selected Profile"
+                )
         )
-        showWidget(self.profileTextExportButton, false)
-        showWidget(self.profileTextPromptButton, false)
-        showWidget(self.profileTextBackButton, true)
-        showWidget(self.profileTextPrimaryButton, true)
+        self.profileTextInstructions:SetText(
+            "Paste the replacement profile. Its profile id must match the selected profile."
+        )
+        self.profileTextPrimaryButton:SetText("Replace Profile")
+        self:SetButtonEnabled(self.profileTextPrimaryButton, true)
+        self.profileTextInput:Enable()
+    else
+        self.profileManagerHeading:SetText(
+            mode == "confirm-replace"
+                    and "Confirm Replacement"
+                or "Confirm New Profile"
+        )
+        self.profileTextInstructions:SetText(
+            "Review the exact profile changes below before saving. Your character is still unchanged."
+        )
         self.profileTextPrimaryButton:SetText(
-            self.profileBuilderDraftReview
-                    and self.profileBuilderDraftReview.actionLabel
-                or "Save Profile"
+            mode == "confirm-replace"
+                    and "Confirm Replace"
+                or "Confirm Create"
         )
         self:SetButtonEnabled(
             self.profileTextPrimaryButton,
-            self.profileBuilderDraftReview ~= nil
+            self.profileManagerDraftReview ~= nil
         )
-        self.profileTextInput:Disable()
-    else
-        self.profileTextStepTitle:SetText("Saved")
-        self.profileTextInstructions:SetText(
-            "The profile is selected as a preview. Return to Profiles to review the live changes and apply when ready."
-        )
-        showWidget(self.profileTextExportButton, false)
-        showWidget(self.profileTextPromptButton, false)
-        showWidget(self.profileTextBackButton, false)
-        showWidget(self.profileTextPrimaryButton, true)
-        self.profileTextPrimaryButton:SetText("Return to Profiles")
-        self:SetButtonEnabled(self.profileTextPrimaryButton, true)
         self.profileTextInput:Disable()
     end
 end
 
-function UI:OpenProfileBuilder()
-    self.profileBuilderStep = 1
-    self.profileBuilderView = "prompt"
-    self.profileBuilderDraftText = nil
-    self.profileBuilderDraftProfile = nil
-    self.profileBuilderDraftReview = nil
+function UI:OpenProfileManager()
+    self.profileManagerMode = "view"
+    self.profileManagerDraftText = nil
+    self.profileManagerDraftProfile = nil
+    self.profileManagerDraftReview = nil
     self.pendingProfileReplacementText = nil
     self.profileTextFrame:Show()
-    self:ShowLLMPrompt()
+    self:ShowProfileText()
+end
+
+function UI:OpenProfileBuilder()
+    self:OpenProfileManager()
 end
 
 function UI:ShowProfileText()
@@ -1830,19 +1987,20 @@ function UI:ShowProfileText()
         return
     end
 
-    self.profileBuilderStep = 1
-    self.profileBuilderView = "profile"
+    self.profileManagerMode = "view"
     self:SetCopyableProfileText(text)
-    self:RefreshProfileBuilderChrome()
+    if self.profileManagerHeading then
+        self:RefreshProfileManagerChrome()
+    end
     self:SetProfileTextStatus(
-        "Selected profile highlighted. Copy with Cmd/Ctrl+C.",
+        "Selected profile highlighted. Copy with Cmd/Ctrl+C. Nothing changed.",
         COLORS.normal
     )
 end
 
 function UI:SetCopyableProfileText(text)
     self.profileTextFrame:Show()
-    self:SetProfileBuilderText(text, true)
+    self:SetProfileManagerText(text, true)
 end
 
 function UI:ShowLLMPrompt()
@@ -1876,7 +2034,8 @@ function UI:ShowLLMPrompt()
         AutoMod.LLMPrompt.Build,
         context,
         profileText,
-        AutoMod.Preset
+        AutoMod.Preset,
+        self.profileManagerMode == "replace" and "replace" or "create"
     )
     if not built then
         self:SetProfileTextStatus(
@@ -1886,31 +2045,57 @@ function UI:ShowLLMPrompt()
         return
     end
 
-    self.profileBuilderStep = 1
-    self.profileBuilderView = "prompt"
     self:SetCopyableProfileText(prompt)
-    self:RefreshProfileBuilderChrome()
     self:SetProfileTextStatus(
-        "Request highlighted. Copy with Cmd/Ctrl+C and paste it into your LLM. AutoMod sends nothing.",
+        "Helper prompt highlighted. Copy it into an LLM, then paste the returned profile here. AutoMod sends nothing.",
         COLORS.normal
     )
 end
 
-function UI:BeginProfilePaste()
-    self.profileBuilderStep = 2
-    self.profileBuilderDraftText = nil
-    self.profileBuilderDraftProfile = nil
-    self.profileBuilderDraftReview = nil
-    self:SetProfileBuilderText("", false)
+function UI:BeginProfileCreate()
+    self.profileManagerMode = "create"
+    self.profileManagerDraftText = nil
+    self.profileManagerDraftProfile = nil
+    self.profileManagerDraftReview = nil
+    self:SetProfileManagerText("", false)
     self.profileTextInput:SetFocus()
-    self:RefreshProfileBuilderChrome()
+    self:RefreshProfileManagerChrome()
     self:SetProfileTextStatus(
-        "Paste the complete LLM result, then validate it.",
+        "Paste a complete profile, then click Create Profile.",
         COLORS.normal
     )
 end
 
-function UI:ValidateProfileBuilderText()
+function UI:BeginProfileReplace()
+    self.profileManagerMode = "replace"
+    self.profileManagerDraftText = nil
+    self.profileManagerDraftProfile = nil
+    self.profileManagerDraftReview = nil
+    local exported, text = pcall(
+        AutoMod.ProfileCodec.Export,
+        AutoMod.Preset
+    )
+    self:SetProfileManagerText(exported and text or "", false)
+    self.profileTextInput:SetFocus()
+    self:RefreshProfileManagerChrome()
+    self:SetProfileTextStatus(
+        exported
+                and "Edit or replace the raw profile, then click Replace Profile."
+            or "Could not load the selected profile: " .. tostring(text),
+        exported and COLORS.normal or COLORS.red
+    )
+end
+
+function UI:PreviewProfileManagerSave()
+    local mode = self.profileManagerMode
+    if mode ~= "create" and mode ~= "replace" then
+        self:SetProfileTextStatus(
+            "Choose Create New or Replace Selected first.",
+            COLORS.red
+        )
+        return
+    end
+
     local text = self.profileTextInput:GetText()
     local decoded, result = pcall(
         AutoMod.ProfileCodec.Decode,
@@ -1919,120 +2104,123 @@ function UI:ValidateProfileBuilderText()
     )
     if not decoded then
         self:SetProfileTextStatus(
-            "Profile validation failed safely: " .. tostring(result),
+            "Couldn't "
+                .. mode
+                .. " profile: validation failed safely: "
+                .. tostring(result),
             COLORS.red
         )
         return
     end
     if not result.ok then
-        self:SetProfileTextStatus(result.error, COLORS.red)
-        return
-    end
-
-    local existing = AutoMod.Profiles:Get(result.profile.id)
-    local review = UI.ProfileDraftReview(result.profile, existing)
-    self.profileBuilderDraftText = text
-    self.profileBuilderDraftProfile = result.profile
-    self.profileBuilderDraftReview = review
-    self.profileBuilderStep = 3
-    self:SetProfileBuilderText(review.text, false)
-    self:RefreshProfileBuilderChrome()
-    self:SetProfileTextStatus(
-        "Profile validated. Review everything before saving.",
-        COLORS.green
-    )
-end
-
-function UI:ProfileBuilderBack()
-    if self.profileBuilderStep == 3 then
-        self.profileBuilderStep = 2
-        self:SetProfileBuilderText(
-            self.profileBuilderDraftText or "",
-            false
-        )
-        self.profileTextInput:SetFocus()
-        self:RefreshProfileBuilderChrome()
         self:SetProfileTextStatus(
-            "Edit the pasted profile if needed, then validate it again.",
-            COLORS.normal
-        )
-    elseif self.profileBuilderStep == 2 then
-        self:ShowLLMPrompt()
-    elseif self.profileBuilderStep == "saved" then
-        self.profileTextFrame:Hide()
-    end
-end
-
-function UI:ProfileBuilderPrimaryAction()
-    if self.profileBuilderStep == 1 then
-        if self.profileBuilderView == "profile" then
-            self:ShowLLMPrompt()
-        else
-            self:BeginProfilePaste()
-        end
-    elseif self.profileBuilderStep == 2 then
-        self:ValidateProfileBuilderText()
-    elseif self.profileBuilderStep == 3 then
-        self:SaveProfileBuilderDraft()
-    elseif self.profileBuilderStep == "saved" then
-        self.profileTextFrame:Hide()
-        self.frame:Show()
-        self:Refresh()
-    end
-end
-
-function UI:ShowProfileBuilderSaved(result, successVerb)
-    self.profileBuilderStep = "saved"
-    self.profileBuilderDraftProfile = result.profile
-    self:SetProfileBuilderText(
-        table.concat({
-            "SAVED",
-            "",
-            tostring(result.profile.title)
-                .. " v"
-                .. tostring(result.profile.version),
-            "",
-            successVerb
-                .. " as the selected profile preview.",
-            "Your character has not changed.",
-            "",
-            "Return to Profiles to inspect every live change and click Apply Profile when ready.",
-        }, "\n"),
-        false
-    )
-    self:RefreshProfileBuilderChrome()
-    self:SetProfileTextStatus(
-        successVerb
-            .. " "
-            .. tostring(result.profile.title)
-            .. " as a preview.",
-        COLORS.green
-    )
-end
-
-function UI:SaveProfileBuilderDraft()
-    if not self.profileBuilderDraftReview
-        or not self.profileBuilderDraftText
-    then
-        self:SetProfileTextStatus(
-            "Validate a profile before saving it.",
+            "Couldn't " .. mode .. " profile: " .. result.error,
             COLORS.red
         )
         return
     end
 
-    if self.profileBuilderDraftReview.operation == "replace" then
-        self:RequestReplaceProfileText(self.profileBuilderDraftText)
+    local existing = mode == "replace"
+            and AutoMod.Profiles:Selected(self.database)
+        or nil
+    local targetError = UI.ProfileDraftTargetError(
+        mode,
+        result.profile,
+        existing,
+        AutoMod.Profiles
+    )
+    if targetError then
+        self:SetProfileTextStatus(
+            "Couldn't " .. mode .. " profile: " .. targetError,
+            COLORS.red
+        )
+        return
+    end
+
+    local review = UI.ProfileDraftReview(result.profile, existing)
+    self.profileManagerDraftText = text
+    self.profileManagerDraftProfile = result.profile
+    self.profileManagerDraftReview = review
+    self.profileManagerMode = mode == "replace"
+            and "confirm-replace"
+        or "confirm-create"
+    self:SetProfileManagerText(review.text, false)
+    self:RefreshProfileManagerChrome()
+    self:SetProfileTextStatus(
+        "Profile parsed successfully. Confirm to save this profile preview.",
+        COLORS.green
+    )
+end
+
+function UI:CancelProfileManagerEdit()
+    if self.profileManagerMode == "confirm-create" then
+        self.profileManagerMode = "create"
+        self:SetProfileManagerText(
+            self.profileManagerDraftText or "",
+            false
+        )
+        self:RefreshProfileManagerChrome()
+        self:SetProfileTextStatus(
+            "Edit the pasted profile, then click Create Profile again.",
+            COLORS.normal
+        )
+    elseif self.profileManagerMode == "confirm-replace" then
+        self.profileManagerMode = "replace"
+        self:SetProfileManagerText(
+            self.profileManagerDraftText or "",
+            false
+        )
+        self:RefreshProfileManagerChrome()
+        self:SetProfileTextStatus(
+            "Edit the pasted profile, then click Replace Profile again.",
+            COLORS.normal
+        )
+    else
+        self:ShowProfileText()
+    end
+end
+
+function UI:ProfileManagerPrimaryAction()
+    if self.profileManagerMode == "create"
+        or self.profileManagerMode == "replace"
+    then
+        self:PreviewProfileManagerSave()
+    elseif self.profileManagerMode == "confirm-create" then
+        self:ConfirmProfileManagerSave()
+    elseif self.profileManagerMode == "confirm-replace" then
+        self:RequestReplaceProfileText(self.profileManagerDraftText)
+    end
+end
+
+function UI:ConfirmProfileManagerSave()
+    if self.profileManagerMode ~= "confirm-create"
+        or not self.profileManagerDraftReview
+        or not self.profileManagerDraftText
+    then
+        self:SetProfileTextStatus(
+            "Create a valid profile preview before confirming.",
+            COLORS.red
+        )
         return
     end
 
     local result = self:ApplyProfileText(
         AutoMod.ProfileCodec.Import,
-        self.profileBuilderDraftText,
-        "Imported"
+        self.profileManagerDraftText,
+        "Created"
     )
     if result then
-        self:ShowProfileBuilderSaved(result, "Imported")
+        self.profileManagerMode = "view"
+        self.profileManagerDraftText = nil
+        self.profileManagerDraftProfile = nil
+        self.profileManagerDraftReview = nil
+        self:ShowProfileText()
+        self:SetProfileTextStatus(
+            "Created "
+                .. result.profile.title
+                .. " as the selected preview. Your character is unchanged.",
+            COLORS.green
+        )
     end
 end
 
@@ -2067,9 +2255,7 @@ function UI:ApplyProfileText(operation, text, successVerb)
     AutoMod.Profiles:Select(self.database, result.profile.id)
     AutoMod.Preset = result.profile
     local normalized = AutoMod.ProfileCodec.Export(result.profile)
-    self.profileTextInput:SetText(normalized)
-    self.profileTextInput:SetHeight(UI.ProfileTextHeight(normalized))
-    self.profileTextScroll:UpdateScrollChildRect()
+    self:SetProfileManagerText(normalized, false)
 
     local versionNote = result.versionAdjusted
             and " Its version was advanced to v"
@@ -2128,7 +2314,17 @@ function UI:RequestReplaceProfileText(profileText)
         self:SetProfileTextStatus(
             'Profile id "'
                 .. result.profile.id
-                .. '" does not exist. Use Import to add it.',
+                .. '" does not exist. Use Create New to add it.',
+            COLORS.red
+        )
+        return
+    end
+    local selected = AutoMod.Profiles:Selected(self.database)
+    if selected and result.profile.id ~= selected.id then
+        self:SetProfileTextStatus(
+            "Replacement profile id must match the selected profile: "
+                .. selected.id
+                .. ".",
             COLORS.red
         )
         return
@@ -2170,8 +2366,18 @@ function UI:ConfirmReplaceProfileText()
         text,
         "Replaced"
     )
-    if result and self.profileTextProgress then
-        self:ShowProfileBuilderSaved(result, "Replaced")
+    if result and self.profileManagerMode then
+        self.profileManagerMode = "view"
+        self.profileManagerDraftText = nil
+        self.profileManagerDraftProfile = nil
+        self.profileManagerDraftReview = nil
+        self:ShowProfileText()
+        self:SetProfileTextStatus(
+            "Replaced "
+                .. result.profile.title
+                .. " as the selected preview. Your character is unchanged.",
+            COLORS.green
+        )
     end
 end
 
@@ -2180,6 +2386,76 @@ function UI:CancelReplaceProfileText()
     self:SetProfileTextStatus(
         "Replace canceled. Nothing changed.",
         COLORS.normal
+    )
+end
+
+function UI:RequestDeleteProfile()
+    local selected = AutoMod.Profiles:Selected(self.database)
+    local availability = UI.ProfileDeleteAvailability(
+        selected,
+        self.database,
+        AutoMod.Profiles
+    )
+    if not availability.enabled then
+        self:SetProfileTextStatus(availability.reason, COLORS.red)
+        return
+    end
+    if not StaticPopup_Show then
+        self:SetProfileTextStatus(
+            "Delete confirmation is unavailable. Nothing changed.",
+            COLORS.red
+        )
+        return
+    end
+
+    self.pendingProfileDeletionID = selected.id
+    StaticPopup_Show("AUTOMOD_DELETE_PROFILE", selected.title)
+end
+
+function UI:ConfirmDeleteProfile()
+    local profileID = self.pendingProfileDeletionID
+    self.pendingProfileDeletionID = nil
+    if not profileID then
+        self:SetProfileTextStatus(
+            "No profile deletion is waiting for confirmation.",
+            COLORS.red
+        )
+        return
+    end
+
+    local deleted, result = pcall(
+        AutoMod.ProfileCodec.Delete,
+        profileID,
+        self.database,
+        AutoMod.Profiles
+    )
+    if not deleted then
+        self:SetProfileTextStatus(
+            "Profile deletion failed safely: " .. tostring(result),
+            COLORS.red
+        )
+        return
+    end
+    if not result.ok then
+        self:SetProfileTextStatus(result.error, COLORS.red)
+        return
+    end
+
+    AutoMod.Preset = result.selected
+    self.notice = {
+        text = "Deleted "
+            .. result.profile.title
+            .. ". Your character was unchanged.",
+        color = COLORS.green,
+    }
+    self.mode = "setup"
+    self:Refresh()
+    self:ShowProfileText()
+    self:SetProfileTextStatus(
+        "Deleted "
+            .. result.profile.title
+            .. ". Your character was unchanged.",
+        COLORS.green
     )
 end
 

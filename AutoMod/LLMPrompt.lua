@@ -285,6 +285,20 @@ function LLMPrompt.Build(
             "Ask whether to create a new profile or update the selected profile only after you understand my goal. A new profile keeps the selected profile available; an update keeps its id and replaces its saved definition."
     end
 
+    local profileIDRule
+    if operation == "create" then
+        profileIDRule =
+            "- Use a new stable id that does not match the selected profile."
+    elseif operation == "replace" then
+        profileIDRule =
+            '- Use the selected profile id exactly: "'
+                .. singleLine(selectedProfile.id)
+                .. '".'
+    else
+        profileIDRule =
+            "- Use the same id to replace the selected profile, or a new stable id to create another profile."
+    end
+
     local lines = {
         "You are my interactive designer for a safe World of Warcraft Classic Era AutoMod profile.",
         "",
@@ -325,7 +339,7 @@ function LLMPrompt.Build(
         "Do not use a Markdown code fence, commentary, headings, or text before or after the profile.",
         "Begin AUTOMOD_PROFILE_V1 at the first character of line 1. The profile record must be line 2. Do not add blank lines.",
         "Between every pair of fields, write the exact five-character token <TAB>. Do not insert a literal tab character.",
-        "Do not use spaces to align fields or replace <TAB>. AutoMod converts each visible <TAB> token during import.",
+        "Do not use spaces to align fields or replace <TAB>. AutoMod converts each visible <TAB> token while parsing.",
         "Before responding, self-check the field count on every line and verify that no profile line uses spaces as its field separator.",
         "Keep macros within normal WoW secure-command restrictions. A macro cannot make combat decisions or cast multiple global-cooldown abilities from one key press.",
         "",
@@ -348,7 +362,7 @@ function LLMPrompt.Build(
         "Exactly one profile record:",
         "profile<TAB>id<TAB>title<TAB>version<TAB>auto-apply<TAB>description<TAB>class-token<TAB>race",
         "- id and title are required; version is a positive integer.",
-        "- Use the same id to replace the selected profile, or a new stable id to add another profile.",
+        profileIDRule,
         "- Class token should match the character token shown above.",
         "",
         "Zero or more practical usage notes:",
@@ -359,7 +373,7 @@ function LLMPrompt.Build(
         "- Macro names are 1 to 16 characters and bodies are at most 255 characters.",
         "- icon-type is number, string, or empty. Use empty with an empty icon value when no icon is supplied.",
         "- per-character must be 1 or 0.",
-        "- Imported macros may not use /click, /console, /dump, /run, or /script.",
+        "- Profile macros may not use /click, /console, /dump, /run, or /script.",
         "",
         "Zero or more action placements:",
         "action<TAB>slot<TAB>kind<TAB>name<TAB>label<TAB>optional",
@@ -379,7 +393,7 @@ function LLMPrompt.Build(
         "end",
         "",
         "SELECTED PROFILE TEMPLATE",
-        "This is valid import text for the currently selected profile, rendered with visible <TAB> separators for reliable copying. Use it as the structural starting point and preserve it unless I approve specific changes.",
+        "This is valid profile text for the currently selected profile, rendered with visible <TAB> separators for reliable copying. Use it as the structural starting point and preserve it unless I approve specific changes.",
         selectedProfileText:gsub("\t", "<TAB>"),
     }
 

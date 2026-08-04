@@ -122,6 +122,108 @@ Test.run("names proposed profiles and rollback history by user goal", function()
     Test.equal(labels.history, "Restore Points · 5")
 end)
 
+Test.run("only inactive per-character custom profiles can be deleted", function()
+    local builtIn = {
+        id = "gnome-mage-leveling-v1",
+    }
+    local custom = {
+        id = "gnome-mage-pvp-v1",
+    }
+    local registry = {
+        IsBuiltIn = function(_, profileID)
+            return profileID == builtIn.id
+        end,
+    }
+    local database = {
+        activeProfileID = builtIn.id,
+        importedProfiles = {
+            custom,
+        },
+    }
+
+    local builtInState = namespace.UI.ProfileDeleteAvailability(
+        builtIn,
+        database,
+        registry
+    )
+    Test.falsy(builtInState.enabled)
+    Test.truthy(string.find(
+        builtInState.reason,
+        "Built-in",
+        1,
+        true
+    ))
+
+    database.activeProfileID = custom.id
+    local activeState = namespace.UI.ProfileDeleteAvailability(
+        custom,
+        database,
+        registry
+    )
+    Test.falsy(activeState.enabled)
+    Test.truthy(string.find(
+        activeState.reason,
+        "active",
+        1,
+        true
+    ))
+
+    database.activeProfileID = builtIn.id
+    local customState = namespace.UI.ProfileDeleteAvailability(
+        custom,
+        database,
+        registry
+    )
+    Test.truthy(customState.enabled)
+    Test.equal(customState.reason, "")
+end)
+
+Test.run("create and replace drafts must target the requested profile operation", function()
+    local selected = {
+        id = "gnome-mage-leveling-v1",
+    }
+    local registry = {
+        Get = function(_, profileID)
+            if profileID == selected.id then
+                return selected
+            end
+        end,
+    }
+
+    local duplicateError = namespace.UI.ProfileDraftTargetError(
+        "create",
+        selected,
+        selected,
+        registry
+    )
+    Test.truthy(string.find(
+        duplicateError,
+        "already exists",
+        1,
+        true
+    ))
+
+    local replacementError = namespace.UI.ProfileDraftTargetError(
+        "replace",
+        { id = "gnome-mage-pvp-v1" },
+        selected,
+        registry
+    )
+    Test.truthy(string.find(
+        replacementError,
+        selected.id,
+        1,
+        true
+    ))
+
+    Test.falsy(namespace.UI.ProfileDraftTargetError(
+        "replace",
+        { id = selected.id },
+        selected,
+        registry
+    ))
+end)
+
 Test.run("formats selected snapshot metadata for the history list", function()
     Test.equal(
         namespace.UI.SnapshotMetadata({
@@ -455,10 +557,11 @@ Test.run("builds a copyable LLM prompt from live character context", function()
     }
     namespace.LLMPrompt = {
         MAX_TEXT_LENGTH = 65535,
-        Build = function(actualContext, profileText, profile)
+        Build = function(actualContext, profileText, profile, operation)
             Test.equal(actualContext, context)
             Test.equal(profileText, "selected profile text")
             Test.equal(profile, selected)
+            Test.equal(operation, "create")
             return "copyable LLM prompt"
         end,
     }
@@ -490,6 +593,7 @@ Test.run("builds a copyable LLM prompt from live character context", function()
         profileTextInput = input,
         profileTextFrame = frame,
         profileTextStatus = status,
+        profileManagerMode = "create",
         profileTextScroll = {
             UpdateScrollChildRect = function() end,
         },
@@ -511,7 +615,7 @@ Test.run("builds a copyable LLM prompt from live character context", function()
     ))
 end)
 
-Test.run("validates a pasted profile and previews it before saving", function()
+Test.run("create shows a prominent inline parse error without leaving the editor", function()
     local existing = {
         id = "gnome-mage-leveling-v1",
         title = "Gnome Mage Leveling",
@@ -523,14 +627,117 @@ Test.run("validates a pasted profile and previews it before saving", function()
         bindings = {},
         cvars = {},
     }
-    local draft = {
-        id = existing.id,
-        title = "Gnome Mage PvP",
-        version = 7,
-        description = "PvP controls.",
-        usageNotes = {
-            "Use Frostbolt to keep enemies at range.",
+    local registry = namespace.Profiles.New()
+    registry:Register(existing, { default = true })
+    namespace.Profiles = registry
+    namespace.ProfileCodec = {
+        Decode = function(text, planner)
+            Test.equal(text, "broken pasted profile")
+            Test.equal(planner, namespace.Planner)
+            return {
+                ok = false,
+                error = "Line 2: the profile record must come first.",
+            }
+        end,
+    }
+
+    local function control(text)
+        return {
+            text = text or "",
+            shown = true,
+            enabled = true,
+            SetText = function(self, value)
+                self.text = value
+            end,
+            GetText = function(self)
+                return self.text
+            end,
+            SetTextColor = function(self, ...)
+                self.color = { ... }
+            end,
+            SetHeight = function() end,
+            SetColorTexture = function() end,
+            SetFocus = function(self)
+                self.focused = true
+            end,
+            HighlightText = function(self)
+                self.highlighted = true
+            end,
+            ClearFocus = function(self)
+                self.focused = false
+            end,
+            Show = function(self)
+                self.shown = true
+            end,
+            Hide = function(self)
+                self.shown = false
+            end,
+            Enable = function(self)
+                self.enabled = true
+            end,
+            Disable = function(self)
+                self.enabled = false
+            end,
+        }
+    end
+
+    local input = control("broken pasted profile")
+    local primary = control()
+    primary:SetText("Create Profile")
+    local status = control()
+    local controller = setmetatable({
+        profileManagerMode = "create",
+        profileTextInput = input,
+        profileTextFrame = control(),
+        profileManagerHeading = control(),
+        profileTextInstructions = control(),
+        profileTextStatus = status,
+        profileManagerCopyButton = control(),
+        profileManagerCreateButton = control(),
+        profileManagerReplaceButton = control(),
+        profileManagerDeleteButton = control(),
+        profileTextPromptButton = control(),
+        profileTextBackButton = control(),
+        profileTextPrimaryButton = primary,
+        profileTextScroll = {
+            UpdateScrollChildRect = function() end,
         },
+    }, {
+        __index = namespace.UI,
+    })
+
+    controller:PreviewProfileManagerSave()
+
+    Test.equal(controller.profileManagerMode, "create")
+    Test.equal(input.text, "broken pasted profile")
+    Test.equal(primary.text, "Create Profile")
+    Test.truthy(string.find(
+        status.text,
+        "Couldn't create profile:",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        status.text,
+        "Line 2",
+        1,
+        true
+    ))
+    Test.equal(status.color[1], 1.0)
+end)
+
+Test.run("create parses pasted text and shows a concrete confirmation preview", function()
+    local existing = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+        version = 6,
+    }
+    local draft = {
+        id = "gnome-mage-pvp-v1",
+        title = "Gnome Mage PvP",
+        version = 1,
+        description = "PvP controls.",
+        usageNotes = {},
         macros = {},
         actions = {},
         bindings = {},
@@ -573,17 +780,17 @@ Test.run("validates a pasted profile and previews it before saving", function()
             ClearFocus = function(self)
                 self.focused = false
             end,
-            Show = function(self)
-                self.shown = true
-            end,
-            Hide = function(self)
-                self.shown = false
-            end,
             Enable = function(self)
                 self.enabled = true
             end,
             Disable = function(self)
                 self.enabled = false
+            end,
+            Show = function(self)
+                self.shown = true
+            end,
+            Hide = function(self)
+                self.shown = false
             end,
         }
     end
@@ -591,46 +798,41 @@ Test.run("validates a pasted profile and previews it before saving", function()
     local input = control("pasted profile text")
     local primary = control()
     local controller = setmetatable({
-        profileBuilderStep = 2,
+        profileManagerMode = "create",
         profileTextInput = input,
         profileTextFrame = control(),
-        profileTextProgress = control(),
-        profileTextStepTitle = control(),
+        profileManagerHeading = control(),
         profileTextInstructions = control(),
         profileTextStatus = control(),
-        profileTextExportButton = control(),
+        profileManagerCopyButton = control(),
+        profileManagerCreateButton = control(),
+        profileManagerReplaceButton = control(),
+        profileManagerDeleteButton = control(),
         profileTextPromptButton = control(),
         profileTextBackButton = control(),
         profileTextPrimaryButton = primary,
-        profileTextProgressSegments = {
-            control(),
-            control(),
-            control(),
-        },
         profileTextScroll = {
             UpdateScrollChildRect = function() end,
         },
     }, {
         __index = namespace.UI,
     })
+    controller:PreviewProfileManagerSave()
 
-    controller:ValidateProfileBuilderText()
-
-    Test.equal(controller.profileBuilderStep, 3)
-    Test.equal(controller.profileBuilderDraftText, "pasted profile text")
-    Test.equal(controller.profileBuilderDraftProfile, draft)
-    Test.equal(controller.profileBuilderDraftReview.operation, "replace")
-    Test.equal(primary.text, "Replace Profile")
+    Test.equal(controller.profileManagerMode, "confirm-create")
+    Test.equal(controller.profileManagerDraftText, "pasted profile text")
+    Test.equal(controller.profileManagerDraftProfile, draft)
+    Test.equal(primary.text, "Confirm Create")
     Test.truthy(string.find(
         input.text,
-        "REPLACE EXISTING PROFILE",
+        "CREATE NEW PROFILE",
         1,
         true
     ))
-    Test.equal(registry:Get(existing.id), existing)
+    Test.falsy(registry:Get(draft.id))
 end)
 
-Test.run("saves a validated new profile as a preview and not as character changes", function()
+Test.run("confirm create saves only the selected profile preview", function()
     local existing = {
         id = "gnome-mage-leveling-v1",
         title = "Gnome Mage Leveling",
@@ -640,12 +842,6 @@ Test.run("saves a validated new profile as a preview and not as character change
         id = "gnome-mage-pvp-v1",
         title = "Gnome Mage PvP",
         version = 1,
-        description = "PvP controls.",
-        usageNotes = {},
-        macros = {},
-        actions = {},
-        bindings = {},
-        cvars = {},
     }
     local registry = namespace.Profiles.New()
     registry:Register(existing, { default = true })
@@ -653,7 +849,8 @@ Test.run("saves a validated new profile as a preview and not as character change
     namespace.Preset = existing
     namespace.ProfileCodec = {
         Import = function(text, database, targetRegistry, planner)
-            Test.equal(text, "validated profile text")
+            Test.equal(text, "valid pasted profile")
+            Test.equal(targetRegistry, registry)
             Test.equal(planner, namespace.Planner)
             targetRegistry:Register(draft)
             database.importedProfiles = { draft }
@@ -664,35 +861,29 @@ Test.run("saves a validated new profile as a preview and not as character change
                 versionAdjusted = false,
             }
         end,
-        Export = function()
-            return "normalized profile"
+        Export = function(profile)
+            Test.equal(profile, draft)
+            return "normalized created profile"
         end,
     }
 
-    local function control()
-        return {
-            text = "",
-            shown = true,
-            SetText = function(self, value)
-                self.text = value
-            end,
-            SetTextColor = function() end,
-            SetHeight = function() end,
-            SetColorTexture = function() end,
-            ClearFocus = function() end,
-            Enable = function() end,
-            Disable = function() end,
-            Show = function(self)
-                self.shown = true
-            end,
-            Hide = function(self)
-                self.shown = false
-            end,
-        }
-    end
-
-    local input = control()
-    local primary = control()
+    local input = {
+        text = "",
+        Enable = function() end,
+        SetText = function(self, text)
+            self.text = text
+        end,
+        SetHeight = function() end,
+        ClearFocus = function() end,
+        SetFocus = function() end,
+        HighlightText = function() end,
+    }
+    local status = {
+        SetText = function(self, text)
+            self.text = text
+        end,
+        SetTextColor = function() end,
+    }
     local database = {
         activeProfileID = existing.id,
         selectedProfileID = existing.id,
@@ -700,28 +891,16 @@ Test.run("saves a validated new profile as a preview and not as character change
     local controller = setmetatable({
         currentProfileMatch = existing,
         database = database,
-        profileBuilderStep = 3,
-        profileBuilderDraftText = "validated profile text",
-        profileBuilderDraftProfile = draft,
-        profileBuilderDraftReview = {
-            operation = "import",
-            actionLabel = "Import New Profile",
+        profileManagerMode = "confirm-create",
+        profileManagerDraftText = "valid pasted profile",
+        profileManagerDraftReview = {
+            operation = "create",
         },
         profileTextInput = input,
-        profileTextFrame = control(),
-        profileTextProgress = control(),
-        profileTextStepTitle = control(),
-        profileTextInstructions = control(),
-        profileTextStatus = control(),
-        profileTextExportButton = control(),
-        profileTextPromptButton = control(),
-        profileTextBackButton = control(),
-        profileTextPrimaryButton = primary,
-        profileTextProgressSegments = {
-            control(),
-            control(),
-            control(),
+        profileTextFrame = {
+            Show = function() end,
         },
+        profileTextStatus = status,
         profileTextScroll = {
             UpdateScrollChildRect = function() end,
         },
@@ -730,17 +909,16 @@ Test.run("saves a validated new profile as a preview and not as character change
     })
     controller.Refresh = function() end
 
-    controller:SaveProfileBuilderDraft()
+    controller:ConfirmProfileManagerSave()
 
-    Test.equal(controller.profileBuilderStep, "saved")
+    Test.equal(controller.profileManagerMode, "view")
     Test.equal(namespace.Preset, draft)
     Test.equal(database.activeProfileID, existing.id)
     Test.equal(database.selectedProfileID, draft.id)
-    Test.equal(primary.text, "Return to Profiles")
-    Test.truthy(string.find(input.text, "SAVED", 1, true))
+    Test.equal(input.text, "normalized created profile")
     Test.truthy(string.find(
-        input.text,
-        "Your character has not changed",
+        status.text,
+        "Your character is unchanged",
         1,
         true
     ))
@@ -1160,7 +1338,7 @@ Test.run("previews an LLM profile draft before saving it", function()
     ))
 end)
 
-Test.run("labels a new LLM profile draft as an import", function()
+Test.run("labels a new profile draft as a create operation", function()
     local draft = {
         id = "gnome-mage-pvp-v1",
         title = "Gnome Mage PvP",
@@ -1175,11 +1353,11 @@ Test.run("labels a new LLM profile draft as an import", function()
 
     local review = namespace.UI.ProfileDraftReview(draft)
 
-    Test.equal(review.operation, "import")
-    Test.equal(review.actionLabel, "Import New Profile")
+    Test.equal(review.operation, "create")
+    Test.equal(review.actionLabel, "Create Profile")
     Test.truthy(string.find(
         review.text,
-        "IMPORT NEW PROFILE",
+        "CREATE NEW PROFILE",
         1,
         true
     ))
@@ -1361,19 +1539,34 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.profileTextImportButton)
     Test.equal(
         namespace.UI.profileTextImportButton.text,
-        "Back"
+        "Cancel"
     )
     Test.truthy(namespace.UI.profileTextReplaceButton)
     Test.equal(
         namespace.UI.profileTextReplaceButton.text,
-        "I've Copied It"
+        "Create Profile"
     )
     Test.truthy(namespace.UI.profileTextPromptButton)
     Test.equal(
         namespace.UI.profileTextPromptButton.text,
-        "LLM Request"
+        "Copy Helper Prompt"
     )
-    Test.equal(namespace.UI.profileTextButton.text, "Build Profile")
+    Test.truthy(namespace.UI.profileManagerCopyButton)
+    Test.equal(namespace.UI.profileManagerCopyButton.text, "Copy Profile")
+    Test.truthy(namespace.UI.profileManagerCreateButton)
+    Test.equal(namespace.UI.profileManagerCreateButton.text, "Create New")
+    Test.truthy(namespace.UI.profileManagerReplaceButton)
+    Test.equal(
+        namespace.UI.profileManagerReplaceButton.text,
+        "Replace Selected"
+    )
+    Test.truthy(namespace.UI.profileManagerDeleteButton)
+    Test.equal(
+        namespace.UI.profileManagerDeleteButton.text,
+        "Delete Profile"
+    )
+    Test.falsy(namespace.UI.profileTextProgress)
+    Test.equal(namespace.UI.profileTextButton.text, "Manage Profiles")
     Test.equal(#namespace.UI.profileRows, 2)
     Test.equal(namespace.UI.selectedSnapshotID, 1)
     namespace.UI:SelectSnapshot(1)
@@ -1381,6 +1574,7 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(StaticPopupDialogs.AUTOMOD_RESTORE_SNAPSHOT)
     Test.truthy(StaticPopupDialogs.AUTOMOD_DELETE_SNAPSHOT)
     Test.truthy(StaticPopupDialogs.AUTOMOD_REPLACE_PROFILE)
+    Test.truthy(StaticPopupDialogs.AUTOMOD_DELETE_PROFILE)
     Test.equal(
         StaticPopupDialogs.AUTOMOD_REPLACE_PROFILE.button1,
         "Replace Profile"
