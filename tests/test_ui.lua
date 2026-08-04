@@ -226,6 +226,29 @@ Test.run("create and replace drafts must target the requested profile operation"
     ))
 end)
 
+Test.run("labels only the applied profile revision as active", function()
+    local profile = {
+        id = "gnome-mage-leveling-v1",
+        version = 7,
+    }
+    local database = {
+        activeProfileID = profile.id,
+        lastAppliedPresetID = profile.id,
+        lastAppliedPresetVersion = 6,
+    }
+
+    Test.equal(
+        namespace.UI.ProfileRevisionState(profile, database),
+        "Preview"
+    )
+
+    database.lastAppliedPresetVersion = profile.version
+    Test.equal(
+        namespace.UI.ProfileRevisionState(profile, database),
+        "Active"
+    )
+end)
+
 Test.run("formats selected snapshot metadata for the history list", function()
     Test.equal(
         namespace.UI.SnapshotMetadata({

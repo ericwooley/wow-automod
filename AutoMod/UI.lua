@@ -147,6 +147,19 @@ function UI.ProfileDraftTargetError(mode, draftProfile, selected, registry)
     end
 end
 
+function UI.ProfileRevisionState(profile, database)
+    database = database or {}
+    if type(profile) == "table"
+        and database.activeProfileID == profile.id
+        and database.lastAppliedPresetID == profile.id
+        and database.lastAppliedPresetVersion == profile.version
+    then
+        return "Active"
+    end
+
+    return "Preview"
+end
+
 function UI.HistoryScopeText(characterName)
     return "Restore points are saved for "
         .. tostring(characterName or "this character")
@@ -1664,9 +1677,12 @@ function UI:AcquireProfileRow(index)
     return row
 end
 
-function UI:AddProfileRow(profile, index, activeProfile, selectedProfile)
+function UI:AddProfileRow(profile, index, selectedProfile)
     local row = self:AcquireProfileRow(index)
-    local isActive = activeProfile and activeProfile.id == profile.id
+    local isActive = UI.ProfileRevisionState(
+        profile,
+        self.database
+    ) == "Active"
     local isSelected = selectedProfile and selectedProfile.id == profile.id
 
     row.profileID = profile.id
@@ -2012,9 +2028,7 @@ function UI:RefreshProfileManagerHeader()
         local source = AutoMod.Profiles:IsBuiltIn(profile.id)
                 and "Built-in"
             or "Custom"
-        local state = self.database.activeProfileID == profile.id
-                and "Active"
-            or "Preview"
+        local state = UI.ProfileRevisionState(profile, self.database)
         self.profileManagerSelectedMetadata:SetText(
             profile.id
                 .. "  •  v"
@@ -2882,7 +2896,6 @@ function UI:Refresh()
     AutoMod.History.Initialize(self.database)
     local profiles = AutoMod.Profiles:All()
     local preset = AutoMod.Profiles:Selected(self.database)
-    local activeProfile = AutoMod.Profiles:Active(self.database)
     AutoMod.Preset = preset
     local state = AutoMod.API:CaptureState(preset)
     local plan = AutoMod.Planner.BuildPlan(preset, state)
@@ -2918,11 +2931,7 @@ function UI:Refresh()
             .. "  •  v"
             .. preset.version
             .. "  •  "
-            .. (
-                activeProfile and activeProfile.id == preset.id
-                    and "Active"
-                    or "Preview"
-            )
+            .. UI.ProfileRevisionState(preset, self.database)
     )
 
     self.rowCount = 0
@@ -2957,7 +2966,7 @@ function UI:Refresh()
         8
     )
     for index, profile in ipairs(profiles) do
-        self:AddProfileRow(profile, index, activeProfile, preset)
+        self:AddProfileRow(profile, index, preset)
     end
     self:BeginSelectedProfilePanel()
     self:AddRow(
@@ -3003,9 +3012,8 @@ function UI:Refresh()
                 COLORS.orange
             )
         elseif plan.totalChanges == 0 then
-            local isActiveRevision = self.database.activeProfileID == preset.id
-                and self.database.lastAppliedPresetID == preset.id
-                and self.database.lastAppliedPresetVersion == preset.version
+            local isActiveRevision =
+                UI.ProfileRevisionState(preset, self.database) == "Active"
             if isActiveRevision then
                 self:SetStatus(
                     preset.title .. " is active and your setup matches.",
@@ -3102,9 +3110,8 @@ function UI:Refresh()
     self:FinishSelectedProfilePanel()
     self.content:SetHeight(math.max(self.contentHeight, 1))
 
-    local isActiveRevision = self.database.activeProfileID == preset.id
-        and self.database.lastAppliedPresetID == preset.id
-        and self.database.lastAppliedPresetVersion == preset.version
+    local isActiveRevision =
+        UI.ProfileRevisionState(preset, self.database) == "Active"
     local canApply = not AutoMod.API:IsInCombat()
         and #plan.errors == 0
         and (plan.totalChanges > 0 or not isActiveRevision)
