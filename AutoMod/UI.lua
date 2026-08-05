@@ -1661,8 +1661,10 @@ function UI:InitializeProfileTextFrame()
     primaryButton:SetSize(172, 30)
     primaryButton:SetPoint("BOTTOMRIGHT", -18, 48)
     primaryButton:SetText("Validate Profile")
-    primaryButton:SetScript("OnClick", function()
-        self:RunProfileManagerPrimaryAction()
+    primaryButton:SetScript("OnClick", function(button)
+        self:RunProfileManagerPrimaryAction(
+            button and button.autoModAction
+        )
     end)
 
     local status = frame:CreateFontString(
@@ -2368,6 +2370,7 @@ function UI:RefreshProfileManagerChrome()
     showWidget(self.profileTextPromptButton, editing)
     showWidget(self.profileTextBackButton, editing or confirming)
     showWidget(self.profileTextPrimaryButton, editing or confirming)
+    self.profileTextPrimaryButton.autoModAction = nil
     if editing or confirming then
         self.profileTextBackButton:SetText(
             confirming and "Back" or "Cancel"
@@ -2428,6 +2431,7 @@ function UI:RefreshProfileManagerChrome()
                 "Paste the complete AUTOMOD_PROFILE_V1 response from the LLM, then validate it. The helper prompt opens separately and never replaces this draft."
             )
         end
+        self.profileTextPrimaryButton.autoModAction = "create"
         self.profileTextPrimaryButton:SetText("Validate Profile")
         self:SetButtonEnabled(self.profileTextPrimaryButton, true)
         self.profileTextInput:Enable()
@@ -2454,6 +2458,7 @@ function UI:RefreshProfileManagerChrome()
                 "Paste the replacement profile. Its profile id must match the selected profile."
             )
         end
+        self.profileTextPrimaryButton.autoModAction = "replace"
         self.profileTextPrimaryButton:SetText("Replace Profile")
         self:SetButtonEnabled(self.profileTextPrimaryButton, true)
         self.profileTextInput:Enable()
@@ -2471,6 +2476,7 @@ function UI:RefreshProfileManagerChrome()
                     and "Confirm Replace"
                 or "Confirm Create"
         )
+        self.profileTextPrimaryButton.autoModAction = mode
         self:SetButtonEnabled(
             self.profileTextPrimaryButton,
             self.profileManagerDraftReview ~= nil
@@ -2797,8 +2803,15 @@ function UI:ProfileManagerPrimaryAction()
     end
 end
 
-function UI:RunProfileManagerPrimaryAction()
-    local mode = self.profileManagerMode
+function UI:RunProfileManagerPrimaryAction(requestedMode)
+    local mode = requestedMode or self.profileManagerMode
+    if mode == "create"
+        or mode == "replace"
+        or mode == "confirm-create"
+        or mode == "confirm-replace"
+    then
+        self.profileManagerMode = mode
+    end
     local editText
     if (mode == "create" or mode == "replace")
         and self.profileTextInput
