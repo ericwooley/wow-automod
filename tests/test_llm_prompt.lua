@@ -226,7 +226,7 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
     ))
     Test.truthy(string.find(
         prompt,
-        "Every record line must start with its record name followed immediately by <TAB>",
+        "Every field-bearing record line must start with its record name followed immediately by <TAB>",
         1,
         true
     ))
@@ -238,7 +238,13 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
     ))
     Test.truthy(string.find(
         prompt,
-        "Count fields including the record name: profile 8, note 2, macro 6, action 6, binding 3, cvar 3",
+        "The final terminator is exactly end with no <TAB> after it",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Count fields including the record name: profile 8, note 2, macro 6, action 6, binding 3, cvar 3, end 1",
         1,
         true
     ))
