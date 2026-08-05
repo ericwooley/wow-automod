@@ -2657,6 +2657,9 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     namespace.UI.profileTextInput:SetText(
         "AUTOMOD_PROFILE_V1\nprofile-without-separators\nend"
     )
+    namespace.UI.profileTextInput.scripts.OnTextChanged(
+        namespace.UI.profileTextInput
+    )
     namespace.UI.profileManagerMode = "view"
     Test.truthy(namespace.UI.profileTextPrimaryButton.scripts.OnClick)
     namespace.UI.profileTextPrimaryButton.scripts.OnClick(
@@ -2673,6 +2676,25 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
         1,
         true
     ))
+    namespace.UI.profileTextInput.scripts.OnTextChanged(
+        namespace.UI.profileTextInput
+    )
+    Test.equal(
+        namespace.UI.profileManagerHeading.text,
+        "Profile Needs Fixing"
+    )
+    Test.truthy(string.find(
+        namespace.UI.profileTextStatus.text,
+        "Line 2",
+        1,
+        true
+    ))
+    namespace.UI.profileTextInput:SetText("corrected profile")
+    namespace.UI.profileTextInput.scripts.OnTextChanged(
+        namespace.UI.profileTextInput
+    )
+    Test.equal(namespace.UI.profileManagerHeading.text, "Paste Profile")
+    Test.falsy(namespace.UI.profileManagerValidationError)
     namespace.UI:BeginProfileCreate()
     namespace.UI.profileTextInput:SetText("draft profile stays here")
     Test.truthy(namespace.UI.profileTextPromptButton.scripts.OnClick)

@@ -1587,9 +1587,14 @@ function UI:InitializeProfileTextFrame()
         _G.GameFontHighlightSmall or GameFontHighlightSmall
     )
     input:SetScript("OnTextChanged", function(edit)
-        edit:SetHeight(UI.ProfileTextHeight(edit:GetText()))
+        local currentText = edit:GetText()
+        local textChanged =
+            currentText ~= self.profileManagerObservedText
+        self.profileManagerObservedText = currentText
+        edit:SetHeight(UI.ProfileTextHeight(currentText))
         scroll:UpdateScrollChildRect()
         if not self.profileManagerRendering
+            and textChanged
             and (
                 self.profileManagerMode == "create"
                 or self.profileManagerMode == "replace"
@@ -2227,12 +2232,16 @@ local function showWidget(widget, shown)
 end
 
 function UI:SetProfileManagerText(text, selectAll)
+    local renderedText = text or ""
     self.profileManagerRendering = true
+    self.profileManagerObservedText = renderedText
     if type(self.profileTextInput.Enable) == "function" then
         self.profileTextInput:Enable()
     end
-    self.profileTextInput:SetText(text or "")
-    self.profileTextInput:SetHeight(UI.ProfileTextHeight(text))
+    self.profileTextInput:SetText(renderedText)
+    self.profileTextInput:SetHeight(
+        UI.ProfileTextHeight(renderedText)
+    )
     self.profileTextScroll:UpdateScrollChildRect()
     if selectAll then
         self.profileTextInput:SetFocus()
