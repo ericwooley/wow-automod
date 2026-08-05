@@ -50,7 +50,7 @@ and group recovery.
 The Profiles footer has separate top-level actions:
 
 - **Manage Profile** opens the currently selected profile.
-- **New Profile** opens a dedicated creation flow.
+- **Create Profile** opens a dedicated paste-and-validation flow.
 
 **Manage Profile** is a small CRUD screen centered on one selected profile:
 
@@ -72,9 +72,10 @@ again. Deletion does not remove macros, action-bar buttons, bindings, restore
 points, or settings from the character; only **Apply Profile** or a restore
 operation changes those controls.
 
-New Profile and Replace both parse the pasted `AUTOMOD_PROFILE_V1` text when
-their action button is clicked. Invalid text stays in the editor and shows the
-exact error in red. Valid text opens a complete preview of the operation,
+Create and Replace both parse the pasted `AUTOMOD_PROFILE_V1` text when
+**Validate Profile** or **Replace Profile** is clicked. Invalid text stays in
+the editor and shows the exact error in red. Valid text opens a complete
+preview of the operation,
 purpose, profile-definition differences, full action bar, managed keys, and
 practical usage notes. Nothing is saved until the explicit confirmation action.
 **Confirm Create** or **Confirm Replace** is the single save confirmation after
@@ -82,8 +83,9 @@ that preview. After saving, AutoMod closes the editor and opens the selected
 profile's **Profile Details** window so it can be reviewed and applied.
 
 Opening Manage Profile does not focus the raw-text field, so gameplay keys
-remain unaffected. **Copy Profile** and **Copy Helper Prompt** explicitly focus
-and highlight their text for copying.
+remain unaffected. **Copy Profile** explicitly focuses its export text.
+**Open Helper Prompt** uses a separate copy window and never
+replaces or edits the pasted profile draft.
 
 Saving is immediate and does not require a reload, but it changes only the
 selected profile preview until **Apply Profile**. Created profiles and
@@ -94,11 +96,14 @@ automatically.
 
 ### Creating a profile with an LLM
 
-For a new profile, click the top-level **New Profile** action. For a
-replacement, click **Manage Profile**, then **Replace Selected**. Click
-**Copy Helper Prompt** from either editor. The optional helper request contains
+For a new profile, click the top-level **Create Profile** action to open the
+paste window. For a replacement, click **Manage Profile**, then
+**Replace Selected**. Click **Open Helper Prompt** from either editor to open a
+separate copy window. Close that prompt window when copying is complete; the
+profile paste field remains unchanged. The optional helper request contains
 the current character's:
 
+- detected WoW client, version, build, and interface number;
 - name, realm, level, race, class, and faction;
 - known spellbook abilities, ranks, and spell IDs;
 - skill lines and professions;
@@ -110,11 +115,13 @@ Copy the request and paste it into the LLM you want to use. AutoMod does not
 contact an LLM or send this information anywhere. You can skip the helper
 entirely and paste or edit raw profile text yourself.
 
-The LLM begins with one plain-language question about what you want the profile
-to accomplish. It then guides the conversation adaptively, asks only questions
-whose answers materially affect the recommendation, and uses its own judgment
-to design the macros, action slots, keys, and practical notes. It does not ask
-for a “change budget” or make you design those records yourself.
+The LLM begins with a concrete preliminary recommendation grounded in the
+detected WoW client, character, known spells, current controls, and selected
+profile. It then asks one plain-language question at a time, updates the
+recommendation as needed, and asks only questions whose answers materially
+affect the setup. It uses its own judgment to design the macros, action slots,
+keys, and practical notes. It does not ask for a “change budget” or make you
+design those records yourself.
 
 After it understands the goal, the LLM recommends one complete plan with the
 profile's purpose, main controls, meaningful changes from the selected

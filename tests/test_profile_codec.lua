@@ -277,7 +277,7 @@ Test.run("refuses to replace a profile that does not exist", function()
     )
 
     Test.falsy(result.ok)
-    Test.truthy(string.find(result.error, "Use New Profile", 1, true))
+    Test.truthy(string.find(result.error, "Use Create Profile", 1, true))
     Test.falsy(registry:Get(farming.id))
     Test.equal(#(database.importedProfiles or {}), 0)
 end)

@@ -46,6 +46,60 @@ local function actionMatches(actual, desired)
     return actual.id == desired.id
 end
 
+local function projectName(projectID)
+    local projects = {
+        {
+            id = WOW_PROJECT_MAINLINE,
+            name = "World of Warcraft Retail",
+        },
+        {
+            id = WOW_PROJECT_CLASSIC,
+            name = "World of Warcraft Classic Era",
+        },
+        {
+            id = WOW_PROJECT_BURNING_CRUSADE_CLASSIC,
+            name = "World of Warcraft Burning Crusade Classic",
+        },
+        {
+            id = WOW_PROJECT_WRATH_CLASSIC,
+            name = "World of Warcraft Wrath Classic",
+        },
+        {
+            id = WOW_PROJECT_CATACLYSM_CLASSIC,
+            name = "World of Warcraft Cataclysm Classic",
+        },
+        {
+            id = WOW_PROJECT_MISTS_CLASSIC,
+            name = "World of Warcraft Mists of Pandaria Classic",
+        },
+    }
+    for _, project in ipairs(projects) do
+        if project.id ~= nil and project.id == projectID then
+            return project.name
+        end
+    end
+
+    if projectID ~= nil then
+        return "World of Warcraft (project " .. tostring(projectID) .. ")"
+    end
+    return "World of Warcraft"
+end
+
+function API:GetClientContext()
+    local version, build, _, interfaceVersion
+    if GetBuildInfo then
+        version, build, _, interfaceVersion = GetBuildInfo()
+    end
+
+    return {
+        projectID = WOW_PROJECT_ID,
+        name = projectName(WOW_PROJECT_ID),
+        version = version,
+        build = build,
+        interfaceVersion = interfaceVersion,
+    }
+end
+
 function API:IsInCombat()
     return InCombatLockdown()
 end
@@ -342,6 +396,7 @@ function API:CaptureCharacterContext()
         name = name,
         realm = GetRealmName and GetRealmName() or nil,
         level = UnitLevel and UnitLevel("player") or nil,
+        client = self:GetClientContext(),
         className = className,
         classToken = classToken,
         raceName = raceName,

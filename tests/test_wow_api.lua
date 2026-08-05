@@ -371,6 +371,12 @@ Test.run("captures complete character context for an LLM prompt", function()
     UnitFactionGroup = function()
         return "Alliance"
     end
+    WOW_PROJECT_ID = 2
+    WOW_PROJECT_CLASSIC = 2
+    WOW_PROJECT_MAINLINE = 1
+    GetBuildInfo = function()
+        return "1.15.9", "68940", "Aug 5 2026", 11509
+    end
     GetBindingKey = function(command)
         if command == "ACTIONBUTTON1" then
             return "1", "BUTTON5"
@@ -382,6 +388,10 @@ Test.run("captures complete character context for an LLM prompt", function()
     Test.equal(context.name, "Omamagadin")
     Test.equal(context.realm, "Whitemane")
     Test.equal(context.level, 10)
+    Test.equal(context.client.name, "World of Warcraft Classic Era")
+    Test.equal(context.client.version, "1.15.9")
+    Test.equal(context.client.build, "68940")
+    Test.equal(context.client.interfaceVersion, 11509)
     Test.equal(context.classToken, "MAGE")
     Test.equal(context.raceName, "Gnome")
     Test.equal(context.faction, "Alliance")

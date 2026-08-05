@@ -967,7 +967,7 @@ function UI:Initialize(database)
     self.applyButton = applyButton
     applyButton:SetSize(140, 30)
     applyButton:SetPoint("BOTTOMRIGHT", -18, 42)
-    applyButton:SetText("New Profile")
+    applyButton:SetText("Create Profile")
     applyButton:SetScript("OnClick", function()
         self:PrimaryAction()
     end)
@@ -1077,10 +1077,12 @@ function UI:Initialize(database)
     self:InitializeDetailsFrame()
     self:InitializeProfileDetailsFrame()
     self:InitializeProfileTextFrame()
+    self:InitializeLLMPromptFrame()
     frame:SetScript("OnHide", function()
         self.detailsFrame:Hide()
         self.profileDetailsFrame:Hide()
         self.profileTextFrame:Hide()
+        self.promptFrame:Hide()
     end)
 end
 
@@ -1604,7 +1606,7 @@ function UI:InitializeProfileTextFrame()
                     .. (
                         verb == "replace"
                             and "Replace Profile."
-                        or "Create Profile."
+                        or "Validate Profile."
                     ),
                 COLORS.normal
             )
@@ -1624,7 +1626,7 @@ function UI:InitializeProfileTextFrame()
     self.profileTextPromptButton = promptButton
     promptButton:SetSize(172, 28)
     promptButton:SetPoint("BOTTOMLEFT", 18, 48)
-    promptButton:SetText("Copy Helper Prompt")
+    promptButton:SetText("Open Helper Prompt")
     promptButton:SetScript("OnClick", function()
         self:ShowLLMPrompt()
     end)
@@ -1654,7 +1656,7 @@ function UI:InitializeProfileTextFrame()
     self.profileTextReplaceButton = primaryButton
     primaryButton:SetSize(172, 30)
     primaryButton:SetPoint("BOTTOMRIGHT", -18, 48)
-    primaryButton:SetText("Create Profile")
+    primaryButton:SetText("Validate Profile")
     primaryButton:SetScript("OnClick", function()
         self:ProfileManagerPrimaryAction()
     end)
@@ -1677,6 +1679,132 @@ function UI:InitializeProfileTextFrame()
 
     if UISpecialFrames then
         table.insert(UISpecialFrames, "AutoModProfileTextFrame")
+    end
+end
+
+function UI:InitializeLLMPromptFrame()
+    local frame = CreateFrame(
+        "Frame",
+        "AutoModLLMPromptFrame",
+        UIParent,
+        "BasicFrameTemplateWithInset"
+    )
+    self.promptFrame = frame
+    frame:SetSize(680, 620)
+    frame:SetPoint("CENTER")
+    frame:SetClampedToScreen(true)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameLevel(100)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetScript("OnHide", function()
+        if self.promptTextInput
+            and type(self.promptTextInput.ClearFocus) == "function"
+        then
+            self.promptTextInput:ClearFocus()
+        end
+    end)
+    frame:Hide()
+
+    if frame.TitleText then
+        frame.TitleText:SetText("Helper Prompt")
+    end
+
+    local instructions = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontHighlightSmall"
+    )
+    instructions:SetPoint("TOPLEFT", 18, -38)
+    instructions:SetPoint("TOPRIGHT", -18, -38)
+    instructions:SetJustifyH("LEFT")
+    instructions:SetWordWrap(true)
+    instructions:SetText(
+        "Copy this prompt into an LLM. Close this window when you are done; your pasted profile draft is kept separately."
+    )
+
+    local container = CreateFrame("Frame", nil, frame)
+    container:SetPoint("TOPLEFT", 18, -76)
+    container:SetPoint("BOTTOMRIGHT", -18, 122)
+
+    local background = container:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints()
+    background:SetColorTexture(0.04, 0.04, 0.04, 0.9)
+
+    local scroll = CreateFrame(
+        "ScrollFrame",
+        "AutoModLLMPromptScrollFrame",
+        container,
+        "UIPanelScrollFrameTemplate"
+    )
+    self.promptTextScroll = scroll
+    scroll:SetPoint("TOPLEFT", 8, -8)
+    scroll:SetPoint("BOTTOMRIGHT", -28, 8)
+
+    local input = CreateFrame("EditBox", nil, scroll)
+    self.promptTextInput = input
+    input:SetWidth(608)
+    input:SetHeight(390)
+    input:SetAutoFocus(false)
+    input:SetMultiLine(true)
+    input:SetMaxLetters(AutoMod.LLMPrompt.MAX_TEXT_LENGTH or 65535)
+    input:SetFontObject(
+        _G.GameFontHighlightSmall or GameFontHighlightSmall
+    )
+    input:SetScript("OnTextChanged", function(edit)
+        edit:SetHeight(UI.ProfileTextHeight(edit:GetText()))
+        scroll:UpdateScrollChildRect()
+    end)
+    input:SetScript("OnEscapePressed", function(edit)
+        edit:ClearFocus()
+    end)
+    scroll:SetScrollChild(input)
+
+    local selectButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.promptSelectButton = selectButton
+    selectButton:SetSize(220, 30)
+    selectButton:SetPoint("BOTTOMLEFT", 18, 48)
+    selectButton:SetText("Select Prompt to Copy")
+    selectButton:SetScript("OnClick", function()
+        self:SelectLLMPrompt()
+    end)
+
+    local closeButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.promptCloseButton = closeButton
+    closeButton:SetSize(140, 30)
+    closeButton:SetPoint("BOTTOMRIGHT", -18, 48)
+    closeButton:SetText("Close")
+    closeButton:SetScript("OnClick", function()
+        self:CloseLLMPrompt()
+    end)
+
+    local status = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontNormalSmall"
+    )
+    self.promptStatus = status
+    status:SetPoint("BOTTOMLEFT", 18, 84)
+    status:SetPoint("BOTTOMRIGHT", -18, 84)
+    status:SetJustifyH("LEFT")
+    status:SetWordWrap(true)
+    status:SetText("The prompt will be selected for copying.")
+
+    if UISpecialFrames then
+        table.insert(UISpecialFrames, "AutoModLLMPromptFrame")
     end
 end
 
@@ -2114,6 +2242,48 @@ function UI:SetProfileManagerText(text, selectAll)
     self.profileManagerRendering = false
 end
 
+function UI:SetPromptStatus(text, color)
+    self.promptStatus:SetText(text)
+    self.promptStatus:SetTextColor(
+        color[1],
+        color[2],
+        color[3]
+    )
+end
+
+function UI:SetPromptText(text, selectAll)
+    self.promptTextInput:SetText(text or "")
+    self.promptTextInput:SetHeight(UI.ProfileTextHeight(text))
+    self.promptTextScroll:UpdateScrollChildRect()
+    if selectAll then
+        self.promptTextInput:SetFocus()
+        self.promptTextInput:HighlightText()
+    else
+        if type(self.promptTextInput.HighlightText) == "function" then
+            self.promptTextInput:HighlightText(0, 0)
+        end
+        if type(self.promptTextInput.ClearFocus) == "function" then
+            self.promptTextInput:ClearFocus()
+        end
+    end
+end
+
+function UI:SelectLLMPrompt()
+    self.promptTextInput:SetFocus()
+    self.promptTextInput:HighlightText()
+    self:SetPromptStatus(
+        "Prompt selected. Copy with Cmd/Ctrl+C, then close this window.",
+        COLORS.normal
+    )
+end
+
+function UI:CloseLLMPrompt()
+    if type(self.promptTextInput.ClearFocus) == "function" then
+        self.promptTextInput:ClearFocus()
+    end
+    self.promptFrame:Hide()
+end
+
 function UI:SetProfileBuilderText(text, selectAll)
     self:SetProfileManagerText(text, selectAll)
 end
@@ -2122,7 +2292,7 @@ function UI:RefreshProfileManagerHeader()
     local mode = self.profileManagerMode or "view"
     if mode == "create" or mode == "confirm-create" then
         if self.profileManagerSelectedTitle then
-            self.profileManagerSelectedTitle:SetText("New Profile")
+            self.profileManagerSelectedTitle:SetText("Create Profile")
         end
         if self.profileManagerSelectedMetadata then
             self.profileManagerSelectedMetadata:SetText(
@@ -2178,7 +2348,7 @@ function UI:RefreshProfileManagerChrome()
             (
                 mode == "create"
                     or mode == "confirm-create"
-            ) and "New Profile"
+            ) and "Create Profile"
                 or "Manage Profile"
         )
     end
@@ -2233,11 +2403,11 @@ function UI:RefreshProfileManagerChrome()
         )
         self.profileTextInput:Enable()
     elseif mode == "create" then
-        self.profileManagerHeading:SetText("New Profile")
+        self.profileManagerHeading:SetText("Paste Profile")
         self.profileTextInstructions:SetText(
-            "Paste a new AUTOMOD_PROFILE_V1 profile. The helper prompt is optional."
+            "Paste the complete AUTOMOD_PROFILE_V1 response from the LLM, then validate it. The helper prompt opens separately and never replaces this draft."
         )
-        self.profileTextPrimaryButton:SetText("Create Profile")
+        self.profileTextPrimaryButton:SetText("Validate Profile")
         self:SetButtonEnabled(self.profileTextPrimaryButton, true)
         self.profileTextInput:Enable()
     elseif mode == "replace" then
@@ -2256,9 +2426,9 @@ function UI:RefreshProfileManagerChrome()
         self.profileTextInput:Enable()
     else
         self.profileManagerHeading:SetText(
-            mode == "confirm-replace"
+                mode == "confirm-replace"
                     and "Confirm Replacement"
-                or "Confirm New Profile"
+                or "Confirm Creation"
         )
         self.profileTextInstructions:SetText(
             "Review the exact profile changes below before saving. Your character is still unchanged."
@@ -2374,13 +2544,13 @@ function UI:SetCopyableProfileText(text)
 end
 
 function UI:ShowLLMPrompt()
-    self.profileTextFrame:Show()
+    self.promptFrame:Show()
     local captured, context = pcall(
         AutoMod.API.CaptureCharacterContext,
         AutoMod.API
     )
     if not captured then
-        self:SetProfileTextStatus(
+        self:SetPromptStatus(
             "Could not read this character: " .. tostring(context),
             COLORS.red
         )
@@ -2392,7 +2562,7 @@ function UI:ShowLLMPrompt()
         AutoMod.Preset
     )
     if not exported then
-        self:SetProfileTextStatus(
+        self:SetPromptStatus(
             "Could not export the selected profile: "
                 .. tostring(profileText),
             COLORS.red
@@ -2408,16 +2578,16 @@ function UI:ShowLLMPrompt()
         self.profileManagerMode == "replace" and "replace" or "create"
     )
     if not built then
-        self:SetProfileTextStatus(
+        self:SetPromptStatus(
             "Could not build the LLM prompt: " .. tostring(prompt),
             COLORS.red
         )
         return
     end
 
-    self:SetCopyableProfileText(prompt)
-    self:SetProfileTextStatus(
-        "Helper prompt highlighted. Copy it into an LLM, then paste the returned profile here. AutoMod sends nothing.",
+    self:SetPromptText(prompt, true)
+    self:SetPromptStatus(
+        "Prompt selected. Copy with Cmd/Ctrl+C, then close this window. AutoMod sends nothing.",
         COLORS.normal
     )
 end
@@ -2431,7 +2601,7 @@ function UI:BeginProfileCreate()
     self.profileTextInput:SetFocus()
     self:RefreshProfileManagerChrome()
     self:SetProfileTextStatus(
-        "Paste a complete profile, then click Create Profile.",
+        "Paste a complete profile, then click Validate Profile.",
         COLORS.normal
     )
 end
@@ -2460,7 +2630,7 @@ function UI:PreviewProfileManagerSave()
     local mode = self.profileManagerMode
     if mode ~= "create" and mode ~= "replace" then
         self:SetProfileTextStatus(
-            "Choose New Profile or Replace Selected first.",
+            "Choose Create Profile or Replace Selected first.",
             COLORS.red
         )
         return
@@ -2531,7 +2701,7 @@ function UI:CancelProfileManagerEdit()
         )
         self:RefreshProfileManagerChrome()
         self:SetProfileTextStatus(
-            "Edit the pasted profile, then click Create Profile again.",
+            "Edit the pasted profile, then click Validate Profile again.",
             COLORS.normal
         )
     elseif self.profileManagerMode == "confirm-replace" then
@@ -2871,7 +3041,7 @@ function UI:ConfigureSetupFooter()
     self.applyButton:ClearAllPoints()
     self.applyButton:SetSize(140, 30)
     self.applyButton:SetPoint("BOTTOMRIGHT", -18, 42)
-    self.applyButton:SetText("New Profile")
+    self.applyButton:SetText("Create Profile")
     self.applyButton:Show()
 
     self.profileTextButton:ClearAllPoints()
@@ -2881,7 +3051,7 @@ function UI:ConfigureSetupFooter()
     self.profileTextButton:Show()
 
     self.hint:SetText(
-        "Select a profile to open details and apply it. Creation and management are separate."
+        "Select a profile to open details and apply it. Create Profile opens a separate paste window."
     )
 end
 
@@ -3428,7 +3598,7 @@ function UI:Refresh()
         )
     else
         self:SetStatus(
-            "Select a profile to open its details. Use Manage Profile or New Profile for changes.",
+            "Select a profile to open its details. Use Manage Profile or Create Profile for changes.",
             COLORS.normal
         )
     end

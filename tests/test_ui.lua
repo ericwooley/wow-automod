@@ -886,7 +886,7 @@ Test.run("opening the profile manager does not request text focus", function()
     Test.equal(requestedSelection, false)
 end)
 
-Test.run("builds a copyable LLM prompt from live character context", function()
+Test.run("opens the LLM prompt separately without replacing the profile draft", function()
     local selected = {
         id = "gnome-mage-leveling-v1",
         title = "Gnome Mage Leveling",
@@ -919,7 +919,10 @@ Test.run("builds a copyable LLM prompt from live character context", function()
         end,
     }
 
-    local input = {
+    local draftInput = {
+        text = "draft profile stays here",
+    }
+    local promptInput = {
         SetText = function(self, text)
             self.text = text
         end,
@@ -930,24 +933,31 @@ Test.run("builds a copyable LLM prompt from live character context", function()
         HighlightText = function(self)
             self.highlighted = true
         end,
+        ClearFocus = function(self)
+            self.focused = false
+        end,
     }
-    local frame = {
+    local promptFrame = {
         Show = function(self)
             self.shown = true
         end,
+        Hide = function(self)
+            self.shown = false
+        end,
     }
-    local status = {
+    local promptStatus = {
         SetText = function(self, text)
             self.text = text
         end,
         SetTextColor = function() end,
     }
     local controller = setmetatable({
-        profileTextInput = input,
-        profileTextFrame = frame,
-        profileTextStatus = status,
+        profileTextInput = draftInput,
+        promptTextInput = promptInput,
+        promptFrame = promptFrame,
+        promptStatus = promptStatus,
         profileManagerMode = "create",
-        profileTextScroll = {
+        promptTextScroll = {
             UpdateScrollChildRect = function() end,
         },
     }, {
@@ -956,16 +966,24 @@ Test.run("builds a copyable LLM prompt from live character context", function()
 
     controller:ShowLLMPrompt()
 
-    Test.equal(input.text, "copyable LLM prompt")
-    Test.truthy(input.focused)
-    Test.truthy(input.highlighted)
-    Test.truthy(frame.shown)
+    Test.equal(draftInput.text, "draft profile stays here")
+    Test.equal(controller.profileManagerMode, "create")
+    Test.equal(promptInput.text, "copyable LLM prompt")
+    Test.truthy(promptInput.focused)
+    Test.truthy(promptInput.highlighted)
+    Test.truthy(promptFrame.shown)
     Test.truthy(string.find(
-        status.text,
+        promptStatus.text,
         "AutoMod sends nothing",
         1,
         true
     ))
+
+    controller:CloseLLMPrompt()
+
+    Test.falsy(promptInput.focused)
+    Test.falsy(promptFrame.shown)
+    Test.equal(draftInput.text, "draft profile stays here")
 end)
 
 Test.run("create shows a prominent inline parse error without leaving the editor", function()
@@ -1076,6 +1094,22 @@ Test.run("create shows a prominent inline parse error without leaving the editor
         true
     ))
     Test.equal(status.color[1], 1.0)
+end)
+
+Test.run("create primary action validates the pasted profile", function()
+    local previewed = false
+    local controller = setmetatable({
+        profileManagerMode = "create",
+    }, {
+        __index = namespace.UI,
+    })
+    controller.PreviewProfileManagerSave = function()
+        previewed = true
+    end
+
+    controller:ProfileManagerPrimaryAction()
+
+    Test.truthy(previewed)
 end)
 
 Test.run("create parses pasted text and shows a concrete confirmation preview", function()
@@ -2259,6 +2293,13 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.profileTextButton)
     Test.truthy(namespace.UI.profileTextFrame)
     Test.truthy(namespace.UI.profileTextInput)
+    Test.truthy(namespace.UI.promptFrame)
+    Test.truthy(namespace.UI.promptTextInput)
+    Test.equal(
+        namespace.UI.promptSelectButton.text,
+        "Select Prompt to Copy"
+    )
+    Test.equal(namespace.UI.promptCloseButton.text, "Close")
     Test.truthy(namespace.UI.profileTextImportButton)
     Test.equal(
         namespace.UI.profileTextImportButton.text,
@@ -2267,12 +2308,12 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.profileTextReplaceButton)
     Test.equal(
         namespace.UI.profileTextReplaceButton.text,
-        "Create Profile"
+        "Validate Profile"
     )
     Test.truthy(namespace.UI.profileTextPromptButton)
     Test.equal(
         namespace.UI.profileTextPromptButton.text,
-        "Copy Helper Prompt"
+        "Open Helper Prompt"
     )
     Test.truthy(namespace.UI.profileManagerCopyButton)
     Test.equal(namespace.UI.profileManagerCopyButton.text, "Copy Profile")
@@ -2301,13 +2342,33 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.falsy(namespace.UI.profileTextProgress)
     Test.equal(namespace.UI.profileTextButton.text, "Manage Profile")
     namespace.UI:SetMode("setup")
-    Test.equal(namespace.UI.applyButton.text, "New Profile")
-    namespace.UI:OpenNewProfile()
+    Test.equal(namespace.UI.applyButton.text, "Create Profile")
+    Test.truthy(namespace.UI.applyButton.scripts.OnClick)
+    namespace.UI.applyButton.scripts.OnClick(namespace.UI.applyButton)
     Test.equal(namespace.UI.profileManagerMode, "create")
+    Test.truthy(namespace.UI.profileTextFrame:IsShown())
     Test.equal(
         namespace.UI.profileTextFrame.TitleText.text,
-        "New Profile"
+        "Create Profile"
     )
+    Test.equal(
+        namespace.UI.profileTextPrimaryButton.text,
+        "Validate Profile"
+    )
+    namespace.UI.profileTextInput:SetText(
+        "AUTOMOD_PROFILE_V1\nprofile-without-separators\nend"
+    )
+    Test.truthy(namespace.UI.profileTextPrimaryButton.scripts.OnClick)
+    namespace.UI.profileTextPrimaryButton.scripts.OnClick(
+        namespace.UI.profileTextPrimaryButton
+    )
+    Test.equal(namespace.UI.profileManagerMode, "create")
+    Test.truthy(string.find(
+        namespace.UI.profileTextStatus.text,
+        "Line 2",
+        1,
+        true
+    ))
     Test.equal(#namespace.UI.profileRows, 2)
     Test.equal(namespace.UI.selectedSnapshotID, 1)
     namespace.UI:SelectSnapshot(1)

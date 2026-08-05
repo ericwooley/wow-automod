@@ -81,6 +81,31 @@ local function appendGrouped(lines, values, groupField, formatValue)
 end
 
 local function appendCharacterContext(lines, context)
+    local client = context.client or {}
+    lines[#lines + 1] = "DETECTED GAME CLIENT"
+    lines[#lines + 1] = "Game client: "
+        .. singleLine(client.name, "World of Warcraft")
+    local buildDetails = {}
+    if client.build and tostring(client.build) ~= "" then
+        buildDetails[#buildDetails + 1] =
+            "build " .. singleLine(client.build)
+    end
+    if client.interfaceVersion
+        and tostring(client.interfaceVersion) ~= ""
+    then
+        buildDetails[#buildDetails + 1] =
+            "interface " .. singleLine(client.interfaceVersion)
+    end
+    local version = singleLine(client.version, "Unknown version")
+    if #buildDetails > 0 then
+        version = version
+            .. " ("
+            .. table.concat(buildDetails, "; ")
+            .. ")"
+    end
+    lines[#lines + 1] = "Client build: " .. version
+    lines[#lines + 1] = ""
+
     lines[#lines + 1] = "CHARACTER CONTEXT"
     lines[#lines + 1] = "Character: "
         .. singleLine(context.name)
@@ -299,23 +324,48 @@ function LLMPrompt.Build(
             "- Use the same id to replace the selected profile, or a new stable id to create another profile."
     end
 
+    local clientName = singleLine(
+        context.client and context.client.name,
+        "World of Warcraft"
+    )
+    local clientModeRule
+    if string.find(
+        string.lower(clientName),
+        "classic era",
+        1,
+        true
+    ) then
+        clientModeRule =
+            "This is World of Warcraft Classic Era, which has no Arena mode. Do not suggest Arena."
+    else
+        clientModeRule =
+            "Do not assume modes, abilities, or systems from a different World of Warcraft client."
+    end
+
     local lines = {
-        "You are my interactive designer for a safe World of Warcraft Classic Era AutoMod profile.",
+        "You are my interactive designer for a safe AutoMod profile for "
+            .. clientName
+            .. ".",
         "",
         "YOUR JOB",
-        "Begin by asking one plain-language question: What do you want this profile to help you do?",
+        "FIRST RESPONSE: RECOMMEND, THEN ASK",
+        "Start with a concrete preliminary recommendation based on the detected game client, this character's known abilities, current controls, and selected profile. Keep it to two to four sentences and label it Recommendation.",
+        "Then ask one plain-language question: What do you want this profile to help you do?",
         "Do not begin with a questionnaire, a list of configuration fields, or a summary of the character data below.",
         profileScopeInstruction,
         "",
         "GUIDED CONVERSATION",
         "Guide the conversation one decision at a time. Ask a short follow-up only when the answer would materially change the recommended profile.",
+        "After each answer, briefly update the recommendation when needed, then ask the next single question.",
         "Use your judgment. Translate my goal into sensible macros, action placements, bindings, and practical usage notes using the character facts below.",
         "Do not ask me for a change budget.",
         "Do not ask me to design macros, action slots, or bindings for you. Those are your recommendations to make.",
         "If I say \"whatever is best\" or give a vague preference, recommend a complete setup and explain the important tradeoff in plain language.",
         "Ask about a specific key or control only when my preference matters. Prefer the familiar controls in the selected profile unless a different choice clearly serves the goal, and explain any proposed change.",
         "Use only abilities the character actually knows. Do not make me confirm facts already present in CHARACTER CONTEXT.",
-        "Keep the questions grounded in the activity I describe. Classic Era has no Arena mode, so do not suggest Arena.",
+        "Treat the detected game client as authoritative. "
+            .. clientModeRule,
+        "Keep the questions grounded in the activity I describe.",
         "Do not output profile text while you are still gathering meaningful preferences.",
         "",
         "FINAL PLAN AND APPROVAL",

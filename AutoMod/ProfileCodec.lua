@@ -643,7 +643,7 @@ function Codec.Replace(text, database, registry, planner)
         return failure(
             'Profile id "'
                 .. profile.id
-                .. '" does not exist. Use New Profile to add it.'
+                .. '" does not exist. Use Create Profile to add it.'
         )
     end
 

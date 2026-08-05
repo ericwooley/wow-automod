@@ -39,6 +39,12 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
         name = "Omamagadin",
         realm = "Whitemane",
         level = 10,
+        client = {
+            name = "World of Warcraft Classic Era",
+            version = "1.15.9",
+            build = "68940",
+            interfaceVersion = 11509,
+        },
         className = "Mage",
         classToken = "MAGE",
         raceName = "Gnome",
@@ -87,7 +93,48 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
 
     Test.truthy(string.find(
         prompt,
-        "What do you want this profile to help you do?",
+        "Start with a concrete preliminary recommendation",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Then ask one plain-language question",
+        1,
+        true
+    ))
+    local recommendation = string.find(
+        prompt,
+        "Start with a concrete preliminary recommendation",
+        1,
+        true
+    )
+    local firstQuestion = string.find(
+        prompt,
+        "Then ask one plain-language question",
+        1,
+        true
+    )
+    Test.truthy(
+        recommendation
+            and firstQuestion
+            and recommendation < firstQuestion
+    )
+    Test.truthy(string.find(
+        prompt,
+        "Game client: World of Warcraft Classic Era",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Client build: 1.15.9 (build 68940; interface 11509)",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Treat the detected game client as authoritative",
         1,
         true
     ))
@@ -262,6 +309,9 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
     local replacementPrompt = namespace.LLMPrompt.Build({
         name = "Omamagadin",
         level = 10,
+        client = {
+            name = "World of Warcraft Classic Era",
+        },
         className = "Mage",
         classToken = "MAGE",
         raceName = "Gnome",
