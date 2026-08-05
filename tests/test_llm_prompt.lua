@@ -369,6 +369,13 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
         1,
         true
     ))
+    local selectedProfileTemplate =
+        selectedProfileText:gsub("\t", "<TAB>")
+    Test.equal(
+        string.sub(prompt, -#selectedProfileTemplate),
+        selectedProfileTemplate
+    )
+    Test.falsy(string.match(prompt, "\n%d+$"))
     Test.falsy(string.find(prompt, "\t", 1, true))
 
     local arcane = string.find(prompt, "[Arcane]", 1, true)

@@ -461,7 +461,7 @@ function LLMPrompt.Build(
         "",
         "SELECTED PROFILE TEMPLATE",
         "This is valid profile text for the currently selected profile, rendered with visible <TAB> separators for reliable copying. Use it as the structural starting point and preserve it unless I approve specific changes.",
-        selectedProfileText:gsub("\t", "<TAB>"),
+        (selectedProfileText:gsub("\t", "<TAB>")),
     }
 
     for _, line in ipairs(contract) do
