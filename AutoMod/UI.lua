@@ -1662,7 +1662,7 @@ function UI:InitializeProfileTextFrame()
     primaryButton:SetPoint("BOTTOMRIGHT", -18, 48)
     primaryButton:SetText("Validate Profile")
     primaryButton:SetScript("OnClick", function()
-        self:ProfileManagerPrimaryAction()
+        self:RunProfileManagerPrimaryAction()
     end)
 
     local status = frame:CreateFontString(
@@ -2673,7 +2673,17 @@ function UI:ShowProfileValidationError(mode, message)
     local verb = mode == "replace" and "replace" or "create"
     local detail = tostring(message or "Profile validation failed.")
     self.profileManagerValidationError = detail
-    self:RefreshProfileManagerChrome()
+    self.profileManagerHeading:SetText("Profile Needs Fixing")
+    self.profileTextInstructions:SetText(detail)
+    self.profileTextInstructions:SetTextColor(
+        COLORS.red[1],
+        COLORS.red[2],
+        COLORS.red[3]
+    )
+    self.profileTextPrimaryButton:SetText(
+        mode == "replace" and "Replace Profile" or "Validate Profile"
+    )
+    self:SetButtonEnabled(self.profileTextPrimaryButton, true)
     self:SetProfileTextStatus(
         "Couldn't " .. verb .. " profile: " .. detail,
         COLORS.red
@@ -2785,6 +2795,32 @@ function UI:ProfileManagerPrimaryAction()
     elseif self.profileManagerMode == "confirm-replace" then
         self:ConfirmProfileManagerReplacement()
     end
+end
+
+function UI:RunProfileManagerPrimaryAction()
+    local mode = self.profileManagerMode
+    local succeeded, actionError = pcall(
+        self.ProfileManagerPrimaryAction,
+        self
+    )
+    if succeeded then
+        return
+    end
+
+    if mode == "create" or mode == "replace" then
+        self:ShowProfileValidationError(
+            mode,
+            "Validation stopped safely before any profile was saved. "
+                .. tostring(actionError)
+        )
+        return
+    end
+
+    self:SetProfileTextStatus(
+        "The profile action stopped safely before anything was saved. "
+            .. tostring(actionError),
+        COLORS.red
+    )
 end
 
 function UI:ConfirmProfileManagerSave()

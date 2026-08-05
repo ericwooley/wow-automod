@@ -1142,6 +1142,118 @@ Test.run("create shows a prominent inline parse error without leaving the editor
     Test.equal(status.color[1], 1.0)
 end)
 
+Test.run("validation errors render even when the full profile chrome cannot refresh", function()
+    local function control(text)
+        return {
+            text = text or "",
+            enabled = true,
+            SetText = function(self, value)
+                self.text = value
+            end,
+            SetTextColor = function(self, ...)
+                self.color = { ... }
+            end,
+            Enable = function(self)
+                self.enabled = true
+            end,
+            Disable = function(self)
+                self.enabled = false
+            end,
+        }
+    end
+
+    local controller = setmetatable({
+        profileManagerMode = "create",
+        profileManagerHeading = control("Paste Profile"),
+        profileTextInstructions = control("Paste a profile."),
+        profileTextStatus = control("Validate Profile."),
+        profileTextPrimaryButton = control("Validate Profile"),
+    }, {
+        __index = namespace.UI,
+    })
+    controller.RefreshProfileManagerChrome = function()
+        error("simulated native profile chrome failure")
+    end
+
+    local rendered, renderError = pcall(
+        controller.ShowProfileValidationError,
+        controller,
+        "create",
+        "Line 2: copied profile fields have no field separators."
+    )
+
+    Test.truthy(rendered, tostring(renderError))
+    Test.equal(controller.profileManagerMode, "create")
+    Test.equal(controller.profileManagerHeading.text, "Profile Needs Fixing")
+    Test.truthy(string.find(
+        controller.profileTextInstructions.text,
+        "Line 2",
+        1,
+        true
+    ))
+    Test.equal(controller.profileTextInstructions.color[1], 1.0)
+    Test.equal(controller.profileTextPrimaryButton.text, "Validate Profile")
+    Test.truthy(controller.profileTextPrimaryButton.enabled)
+    Test.truthy(string.find(
+        controller.profileTextStatus.text,
+        "Couldn't create profile:",
+        1,
+        true
+    ))
+    Test.equal(controller.profileTextStatus.color[1], 1.0)
+end)
+
+Test.run("primary profile action surfaces unexpected runtime failures", function()
+    local function control(text)
+        return {
+            text = text or "",
+            enabled = true,
+            SetText = function(self, value)
+                self.text = value
+            end,
+            SetTextColor = function(self, ...)
+                self.color = { ... }
+            end,
+            Enable = function(self)
+                self.enabled = true
+            end,
+            Disable = function(self)
+                self.enabled = false
+            end,
+        }
+    end
+
+    local controller = setmetatable({
+        profileManagerMode = "create",
+        profileManagerHeading = control("Paste Profile"),
+        profileTextInstructions = control("Paste a profile."),
+        profileTextStatus = control("Validate Profile."),
+        profileTextPrimaryButton = control("Validate Profile"),
+    }, {
+        __index = namespace.UI,
+    })
+    controller.ProfileManagerPrimaryAction = function()
+        error("simulated native validation failure")
+    end
+
+    controller:RunProfileManagerPrimaryAction()
+
+    Test.equal(controller.profileManagerMode, "create")
+    Test.equal(controller.profileManagerHeading.text, "Profile Needs Fixing")
+    Test.truthy(string.find(
+        controller.profileTextInstructions.text,
+        "Validation stopped safely",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        controller.profileTextInstructions.text,
+        "simulated native validation failure",
+        1,
+        true
+    ))
+end)
+
 Test.run("create primary action validates the pasted profile", function()
     local previewed = false
     local controller = setmetatable({
