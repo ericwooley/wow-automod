@@ -57,11 +57,20 @@ The Profiles footer has separate top-level actions:
 - **Copy Profile** shows and highlights its raw text for backup or sharing.
 - **Replace Selected** accepts a replacement whose ID matches the selected
   profile.
-- **Delete Profile** removes an inactive per-character custom profile after
-  confirmation. Active custom profiles cannot be deleted.
+- **Delete Profile** removes the selected custom, built-in, or replaced
+  built-in profile from this character after confirmation. Deleting the active
+  profile leaves the current controls in place and selects a remaining profile
+  for review without automatically applying it. The final remaining profile
+  cannot be deleted.
 - **Reset Built-in** appears when a built-in profile has a per-character
   replacement. It removes that replacement and restores the bundled profile
   without changing the character's controls.
+
+Deleted built-in profiles stay removed for that character after login or
+`/reload`. Creating a new profile with the same ID makes that profile available
+again. Deletion does not remove macros, action-bar buttons, bindings, restore
+points, or settings from the character; only **Apply Profile** or a restore
+operation changes those controls.
 
 New Profile and Replace both parse the pasted `AUTOMOD_PROFILE_V1` text when
 their action button is clicked. Invalid text stays in the editor and shows the

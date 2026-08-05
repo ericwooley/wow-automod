@@ -59,6 +59,8 @@ function Registry:Register(profile, options)
     if options.builtIn then
         self.builtInByID[profile.id] = true
         self.builtInProfilesByID[profile.id] = profile
+    elseif self.builtInByID[profile.id] then
+        self.overriddenByID[profile.id] = true
     end
 
     if options.default or not self.defaultID then
@@ -151,6 +153,17 @@ function Registry:Remove(profileID)
         )
     end
 
+    return self:RemoveAny(profileID)
+end
+
+function Registry:RemoveAny(profileID)
+    local profile = self.byID[profileID]
+    if not profile then
+        return invalidRegistration(
+            string.format('Unknown profile "%s".', tostring(profileID))
+        )
+    end
+    local builtIn = self:IsBuiltIn(profileID)
     for index, registered in ipairs(self.ordered) do
         if registered.id == profileID then
             table.remove(self.ordered, index)
@@ -158,9 +171,11 @@ function Registry:Remove(profileID)
         end
     end
     self.byID[profileID] = nil
-    self.builtInByID[profileID] = nil
-    self.builtInProfilesByID[profileID] = nil
     self.overriddenByID[profileID] = nil
+    if not builtIn then
+        self.builtInByID[profileID] = nil
+        self.builtInProfilesByID[profileID] = nil
+    end
 
     if self.defaultID == profileID then
         self.defaultID = self.ordered[1]
@@ -171,6 +186,7 @@ function Registry:Remove(profileID)
     return {
         ok = true,
         profile = profile,
+        builtIn = builtIn,
     }
 end
 

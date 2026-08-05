@@ -124,7 +124,7 @@ Test.run("names proposed profiles and rollback history by user goal", function()
     Test.equal(labels.history, "Restore Points · 5")
 end)
 
-Test.run("profile deletion distinguishes bundled overrides from profiles", function()
+Test.run("profile deletion supports built-in active and custom profiles", function()
     local builtIn = {
         id = "gnome-mage-leveling-v1",
     }
@@ -137,6 +137,12 @@ Test.run("profile deletion distinguishes bundled overrides from profiles", funct
         end,
         IsOverride = function(_, profileID)
             return profileID == builtIn.id and builtIn.overridden
+        end,
+        All = function()
+            return {
+                builtIn,
+                custom,
+            }
         end,
     }
     local database = {
@@ -151,22 +157,16 @@ Test.run("profile deletion distinguishes bundled overrides from profiles", funct
         database,
         registry
     )
-    Test.falsy(builtInState.enabled)
-    Test.truthy(string.find(
-        builtInState.reason,
-        "Built-in",
-        1,
-        true
-    ))
+    Test.truthy(builtInState.enabled)
+    Test.equal(builtInState.label, "Delete Profile")
 
     builtIn.overridden = true
-    local overrideState = namespace.UI.ProfileDeleteAvailability(
+    local overrideState = namespace.UI.ProfileResetAvailability(
         builtIn,
-        database,
         registry
     )
     Test.truthy(overrideState.enabled)
-    Test.truthy(overrideState.reset)
+    Test.truthy(overrideState.visible)
     Test.equal(overrideState.label, "Reset Built-in")
 
     database.activeProfileID = custom.id
@@ -175,13 +175,7 @@ Test.run("profile deletion distinguishes bundled overrides from profiles", funct
         database,
         registry
     )
-    Test.falsy(activeState.enabled)
-    Test.truthy(string.find(
-        activeState.reason,
-        "active",
-        1,
-        true
-    ))
+    Test.truthy(activeState.enabled)
 
     database.activeProfileID = builtIn.id
     local customState = namespace.UI.ProfileDeleteAvailability(
@@ -191,9 +185,27 @@ Test.run("profile deletion distinguishes bundled overrides from profiles", funct
     )
     Test.truthy(customState.enabled)
     Test.equal(customState.reason, "")
+
+    registry.All = function()
+        return {
+            builtIn,
+        }
+    end
+    local lastState = namespace.UI.ProfileDeleteAvailability(
+        builtIn,
+        database,
+        registry
+    )
+    Test.falsy(lastState.enabled)
+    Test.truthy(string.find(
+        lastState.reason,
+        "last profile",
+        1,
+        true
+    ))
 end)
 
-Test.run("a bundled override uses the reset confirmation", function()
+Test.run("a bundled override offers separate reset and delete confirmations", function()
     local previousRegistry = namespace.Profiles
     local bundled = {
         id = "gnome-mage-leveling-v1",
@@ -208,6 +220,13 @@ Test.run("a bundled override uses the reset confirmation", function()
     local registry = namespace.Profiles.New()
     registry:Register(bundled, {
         default = true,
+        builtIn = true,
+    })
+    registry:Register({
+        id = "gnome-mage-dungeons-v1",
+        title = "Gnome Mage Dungeons",
+        version = 1,
+    }, {
         builtIn = true,
     })
     registry:Replace(replacement)
@@ -236,13 +255,140 @@ Test.run("a bundled override uses the reset confirmation", function()
         }
     end
 
-    controller:RequestDeleteProfile()
+    controller:RequestResetBuiltIn()
 
     Test.equal(popup.key, "AUTOMOD_RESET_BUILTIN_PROFILE")
     Test.equal(popup.title, replacement.title)
+    Test.equal(controller.pendingProfileResetID, bundled.id)
+
+    controller:RequestDeleteProfile()
+
+    Test.equal(popup.key, "AUTOMOD_DELETE_PROFILE")
+    Test.equal(popup.title, replacement.title)
     Test.equal(controller.pendingProfileDeletionID, bundled.id)
-    Test.truthy(controller.pendingProfileDeletionIsReset)
     namespace.Profiles = previousRegistry
+end)
+
+Test.run("delete confirmation selects the fallback without applying controls", function()
+    local previousCodec = namespace.ProfileCodec
+    local deleted = {
+        id = "gnome-mage-leveling-v1",
+        title = "Gnome Mage Leveling",
+    }
+    local fallback = {
+        id = "gnome-mage-dungeons-v1",
+        title = "Gnome Mage Dungeons",
+    }
+    namespace.ProfileCodec = {
+        Delete = function(profileID, database, registry)
+            Test.equal(profileID, deleted.id)
+            Test.equal(database.marker, "database")
+            Test.equal(registry, namespace.Profiles)
+            return {
+                ok = true,
+                profile = deleted,
+                selected = fallback,
+                builtIn = true,
+            }
+        end,
+    }
+    local refreshed = false
+    local managerShown = false
+    local statusText
+    local controller = setmetatable({
+        database = {
+            marker = "database",
+        },
+        pendingProfileDeletionID = deleted.id,
+        profileTextStatus = {
+            SetText = function(_, text)
+                statusText = text
+            end,
+            SetTextColor = function() end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function()
+        refreshed = true
+    end
+    controller.ShowProfileText = function()
+        managerShown = true
+    end
+
+    controller:ConfirmDeleteProfile()
+
+    Test.falsy(controller.pendingProfileDeletionID)
+    Test.equal(namespace.Preset, fallback)
+    Test.truthy(refreshed)
+    Test.truthy(managerShown)
+    Test.truthy(string.find(
+        controller.notice.text,
+        "selected for review",
+        1,
+        true
+    ))
+    Test.equal(statusText, controller.notice.text)
+    namespace.ProfileCodec = previousCodec
+end)
+
+Test.run("reset confirmation restores the bundled profile definition", function()
+    local previousCodec = namespace.ProfileCodec
+    local replacement = {
+        id = "gnome-mage-leveling-v1",
+        title = "My Gnome Mage Leveling",
+    }
+    local bundled = {
+        id = replacement.id,
+        title = "Gnome Mage Leveling",
+    }
+    namespace.ProfileCodec = {
+        ResetBuiltIn = function(profileID, database, registry)
+            Test.equal(profileID, replacement.id)
+            Test.equal(database.marker, "database")
+            Test.equal(registry, namespace.Profiles)
+            return {
+                ok = true,
+                profile = replacement,
+                selected = bundled,
+                reset = true,
+            }
+        end,
+    }
+    local refreshed = false
+    local managerShown = false
+    local controller = setmetatable({
+        database = {
+            marker = "database",
+        },
+        pendingProfileResetID = replacement.id,
+        profileTextStatus = {
+            SetText = function() end,
+            SetTextColor = function() end,
+        },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function()
+        refreshed = true
+    end
+    controller.ShowProfileText = function()
+        managerShown = true
+    end
+
+    controller:ConfirmResetBuiltIn()
+
+    Test.falsy(controller.pendingProfileResetID)
+    Test.equal(namespace.Preset, bundled)
+    Test.truthy(refreshed)
+    Test.truthy(managerShown)
+    Test.truthy(string.find(
+        controller.notice.text,
+        "built-in version",
+        1,
+        true
+    ))
+    namespace.ProfileCodec = previousCodec
 end)
 
 Test.run("create and replace drafts must target the requested profile operation", function()
@@ -2141,6 +2287,12 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
         namespace.UI.profileManagerReplaceButton.text,
         "Replace Selected"
     )
+    Test.truthy(namespace.UI.profileManagerResetButton)
+    Test.equal(
+        namespace.UI.profileManagerResetButton.text,
+        "Reset Built-in"
+    )
+    Test.falsy(namespace.UI.profileManagerResetButton:IsShown())
     Test.truthy(namespace.UI.profileManagerDeleteButton)
     Test.equal(
         namespace.UI.profileManagerDeleteButton.text,

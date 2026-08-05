@@ -66,6 +66,29 @@ Test.run("removes custom profiles but preserves built-in profiles", function()
     Test.equal(#registry:All(), 1)
 end)
 
+Test.run("hides a built-in profile while retaining its bundled identity", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")
+    local dungeons = profile("gnome-mage-dungeons-v1", "Gnome Mage Dungeons")
+    registry:Register(leveling, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Register(dungeons, {
+        builtIn = true,
+    })
+
+    local removed = registry:RemoveAny(leveling.id)
+
+    Test.truthy(removed.ok, removed.error)
+    Test.truthy(removed.builtIn)
+    Test.equal(removed.profile, leveling)
+    Test.falsy(registry:Get(leveling.id))
+    Test.truthy(registry:IsBuiltIn(leveling.id))
+    Test.equal(registry:Default(), dungeons)
+    Test.equal(#registry:All(), 1)
+end)
+
 Test.run("restores a replaced built-in profile to its bundled definition", function()
     local registry = namespace.Profiles.New()
     local bundled = profile(

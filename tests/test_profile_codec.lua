@@ -313,7 +313,7 @@ Test.run("deletes only an inactive custom profile for one character", function()
     Test.equal(database.selectedProfileID, leveling.id)
 end)
 
-Test.run("refuses to delete the active or a built-in profile", function()
+Test.run("deletes an active custom profile and selects a fallback", function()
     local registry = namespace.Profiles.New()
     local leveling = decodedCopy(
         namespace.Profiles:Get("gnome-mage-leveling-v1")
@@ -329,31 +329,200 @@ Test.run("refuses to delete the active or a built-in profile", function()
     local database = {
         activeProfileID = custom.id,
         selectedProfileID = custom.id,
+        activeProfileTitle = custom.title,
+        lastAppliedPresetID = custom.id,
+        lastAppliedPresetVersion = custom.version,
+        autoApplySuppressedPresetID = custom.id,
+        autoApplySuppressedPresetVersion = custom.version,
+        currentControlNotes = "Existing controls remain in game.",
         importedProfiles = {
             custom,
         },
     }
 
-    local activeResult = Codec.Delete(custom.id, database, registry)
-    local builtInResult = Codec.Delete(leveling.id, database, registry)
+    local result = Codec.Delete(custom.id, database, registry)
 
-    Test.falsy(activeResult.ok)
-    Test.truthy(string.find(
-        activeResult.error,
-        "active profile",
-        1,
-        true
-    ))
-    Test.falsy(builtInResult.ok)
-    Test.truthy(string.find(
-        builtInResult.error,
-        "Built-in profiles",
-        1,
-        true
-    ))
-    Test.equal(registry:Get(custom.id), custom)
+    Test.truthy(result.ok, result.error)
+    Test.equal(result.profile, custom)
+    Test.equal(result.selected, leveling)
+    Test.falsy(registry:Get(custom.id))
     Test.equal(registry:Get(leveling.id), leveling)
+    Test.equal(#database.importedProfiles, 0)
+    Test.equal(database.activeProfileID, leveling.id)
+    Test.equal(database.activeProfileTitle, leveling.title)
+    Test.equal(database.selectedProfileID, leveling.id)
+    Test.falsy(database.lastAppliedPresetID)
+    Test.falsy(database.lastAppliedPresetVersion)
+    Test.equal(
+        database.autoApplySuppressedPresetID,
+        leveling.id
+    )
+    Test.equal(
+        database.autoApplySuppressedPresetVersion,
+        leveling.version
+    )
+    Test.falsy(database.currentControlNotes)
+    Test.equal(
+        namespace.Reconciler.Reconcile(
+            leveling,
+            database,
+            {
+                planner = namespace.Planner,
+            }
+        ).status,
+        "suppressed"
+    )
+end)
+
+Test.run("deletes a built-in profile for one character across reloads", function()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local dungeons = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-dungeons-v1")
+    )
+    local registry = namespace.Profiles.New()
+    registry:Register(leveling, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Register(dungeons, {
+        builtIn = true,
+    })
+    local database = {
+        activeProfileID = leveling.id,
+        selectedProfileID = leveling.id,
+    }
+
+    local result = Codec.Delete(leveling.id, database, registry)
+
+    Test.truthy(result.ok, result.error)
+    Test.truthy(result.builtIn)
+    Test.falsy(registry:Get(leveling.id))
+    Test.equal(result.selected, dungeons)
+    Test.truthy(database.deletedProfileIDs[leveling.id])
+
+    local reloadedRegistry = namespace.Profiles.New()
+    reloadedRegistry:Register(decodedCopy(leveling), {
+        default = true,
+        builtIn = true,
+    })
+    reloadedRegistry:Register(decodedCopy(dungeons), {
+        builtIn = true,
+    })
+    local loaded = Codec.LoadImported(
+        database,
+        reloadedRegistry,
+        namespace.Planner
+    )
+
+    Test.truthy(loaded.ok)
+    Test.falsy(reloadedRegistry:Get(leveling.id))
+    Test.equal(
+        reloadedRegistry:Default().id,
+        dungeons.id
+    )
+end)
+
+Test.run("deletes a replaced built-in instead of resetting it", function()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local dungeons = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-dungeons-v1")
+    )
+    local replacement = decodedCopy(leveling)
+    replacement.title = "My Gnome Mage Leveling"
+    local registry = namespace.Profiles.New()
+    registry:Register(leveling, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Register(dungeons, {
+        builtIn = true,
+    })
+    registry:Replace(replacement)
+    local database = {
+        activeProfileID = dungeons.id,
+        selectedProfileID = leveling.id,
+        importedProfiles = {
+            replacement,
+        },
+    }
+
+    local result = Codec.Delete(leveling.id, database, registry)
+
+    Test.truthy(result.ok, result.error)
+    Test.equal(result.profile, replacement)
+    Test.truthy(result.builtIn)
+    Test.falsy(result.reset)
+    Test.falsy(registry:Get(leveling.id))
+    Test.equal(#database.importedProfiles, 0)
+    Test.truthy(database.deletedProfileIDs[leveling.id])
+end)
+
+Test.run("creating a deleted built-in id makes it available again", function()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    local dungeons = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-dungeons-v1")
+    )
+    local registry = namespace.Profiles.New()
+    registry:Register(leveling, {
+        default = true,
+        builtIn = true,
+    })
+    registry:Register(dungeons, {
+        builtIn = true,
+    })
+    local database = {
+        activeProfileID = dungeons.id,
+        selectedProfileID = leveling.id,
+    }
+    local deleted = Codec.Delete(leveling.id, database, registry)
+    Test.truthy(deleted.ok, deleted.error)
+
+    local recreated = decodedCopy(leveling)
+    recreated.title = "Recreated Mage Leveling"
+    local imported = Codec.Import(
+        Codec.Export(recreated),
+        database,
+        registry,
+        namespace.Planner
+    )
+
+    Test.truthy(imported.ok, imported.error)
+    Test.equal(registry:Get(leveling.id).title, recreated.title)
+    Test.truthy(registry:IsOverride(leveling.id))
+    Test.falsy(database.deletedProfileIDs[leveling.id])
     Test.equal(#database.importedProfiles, 1)
+end)
+
+Test.run("refuses to delete the last remaining profile", function()
+    local registry = namespace.Profiles.New()
+    local leveling = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    registry:Register(leveling, {
+        default = true,
+        builtIn = true,
+    })
+    local database = {
+        activeProfileID = leveling.id,
+        selectedProfileID = leveling.id,
+    }
+
+    local result = Codec.Delete(leveling.id, database, registry)
+
+    Test.falsy(result.ok)
+    Test.truthy(string.find(
+        result.error,
+        "last profile",
+        1,
+        true
+    ))
+    Test.equal(registry:Get(leveling.id), leveling)
 end)
 
 Test.run("replacing and resetting a built-in profile survives reloads", function()
@@ -403,7 +572,7 @@ Test.run("replacing and resetting a built-in profile survives reloads", function
         "My Gnome Mage Leveling"
     )
 
-    local reset = Codec.Delete(
+    local reset = Codec.ResetBuiltIn(
         bundled.id,
         database,
         reloadedRegistry
@@ -474,7 +643,7 @@ Test.run("reset preserves revision markers for another profile", function()
         },
     }
 
-    local reset = Codec.Delete(bundled.id, database, registry)
+    local reset = Codec.ResetBuiltIn(bundled.id, database, registry)
 
     Test.truthy(reset.ok, reset.error)
     Test.equal(database.lastAppliedPresetID, "another-profile")

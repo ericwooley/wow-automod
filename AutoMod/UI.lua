@@ -85,48 +85,21 @@ function UI.ProfileDeleteAvailability(profile, database, registry)
             reason = "Select a profile first.",
         }
     end
-    if type(registry) == "table"
-        and type(registry.IsBuiltIn) == "function"
-        and registry:IsBuiltIn(profile.id)
+    if type(registry) ~= "table"
+        or type(registry.All) ~= "function"
     then
-        if type(registry.IsOverride) == "function"
-            and registry:IsOverride(profile.id)
-        then
-            return {
-                enabled = true,
-                label = "Reset Built-in",
-                reason = "",
-                reset = true,
-            }
-        end
         return {
             enabled = false,
             label = "Delete Profile",
-            reason = "Built-in profiles cannot be deleted.",
+            reason = "Profile list is unavailable.",
         }
     end
 
-    database = database or {}
-    if database.activeProfileID == profile.id then
+    if #registry:All() <= 1 then
         return {
             enabled = false,
             label = "Delete Profile",
-            reason = "The active profile cannot be deleted. Apply another profile first.",
-        }
-    end
-
-    local imported = false
-    for _, saved in ipairs(database.importedProfiles or {}) do
-        if saved.id == profile.id then
-            imported = true
-            break
-        end
-    end
-    if not imported then
-        return {
-            enabled = false,
-            label = "Delete Profile",
-            reason = "Only per-character custom profiles can be deleted.",
+            reason = "The last profile cannot be deleted. Create another profile first.",
         }
     end
 
@@ -134,6 +107,28 @@ function UI.ProfileDeleteAvailability(profile, database, registry)
         enabled = true,
         label = "Delete Profile",
         reason = "",
+    }
+end
+
+function UI.ProfileResetAvailability(profile, registry)
+    local visible = type(profile) == "table"
+        and type(registry) == "table"
+        and type(registry.IsBuiltIn) == "function"
+        and type(registry.IsOverride) == "function"
+        and registry:IsBuiltIn(profile.id)
+        and registry:IsOverride(profile.id)
+    if not visible then
+        return {
+            enabled = false,
+            visible = false,
+            label = "Reset Built-in",
+        }
+    end
+
+    return {
+        enabled = true,
+        visible = true,
+        label = "Reset Built-in",
     }
 end
 
@@ -1041,7 +1036,7 @@ function UI:Initialize(database)
             preferredIndex = 3,
         }
         StaticPopupDialogs.AUTOMOD_DELETE_PROFILE = {
-            text = "Delete \"%s\"?\n\nThis permanently removes the custom profile from this character.",
+            text = "Delete \"%s\"?\n\nThis removes the profile from this character. Your current controls stay in place, and another profile will be selected without applying it.",
             button1 = "Delete Profile",
             button2 = "Cancel",
             OnAccept = function()
@@ -1057,7 +1052,7 @@ function UI:Initialize(database)
             button1 = "Reset Built-in",
             button2 = "Cancel",
             OnAccept = function()
-                AutoMod.UI:ConfirmDeleteProfile()
+                AutoMod.UI:ConfirmResetBuiltIn()
             end,
             timeout = 0,
             whileDead = true,
@@ -1482,8 +1477,8 @@ function UI:InitializeProfileTextFrame()
     )
     self.profileManagerCopyButton = copyButton
     self.profileTextExportButton = copyButton
-    copyButton:SetSize(172, 26)
-    copyButton:SetPoint("TOPLEFT", 44, -88)
+    copyButton:SetSize(134, 26)
+    copyButton:SetPoint("TOPLEFT", 26, -88)
     copyButton:SetText("Copy Profile")
     copyButton:SetScript("OnClick", function()
         self:ShowProfileText(true)
@@ -1496,11 +1491,25 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileManagerReplaceButton = replaceButton
-    replaceButton:SetSize(172, 26)
+    replaceButton:SetSize(134, 26)
     replaceButton:SetPoint("LEFT", copyButton, "RIGHT", 8, 0)
     replaceButton:SetText("Replace Selected")
     replaceButton:SetScript("OnClick", function()
         self:BeginProfileReplace()
+    end)
+
+    local resetButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.profileManagerResetButton = resetButton
+    resetButton:SetSize(134, 26)
+    resetButton:SetPoint("LEFT", replaceButton, "RIGHT", 8, 0)
+    resetButton:SetText("Reset Built-in")
+    resetButton:SetScript("OnClick", function()
+        self:RequestResetBuiltIn()
     end)
 
     local deleteButton = CreateFrame(
@@ -1510,8 +1519,8 @@ function UI:InitializeProfileTextFrame()
         "UIPanelButtonTemplate"
     )
     self.profileManagerDeleteButton = deleteButton
-    deleteButton:SetSize(172, 26)
-    deleteButton:SetPoint("LEFT", replaceButton, "RIGHT", 8, 0)
+    deleteButton:SetSize(134, 26)
+    deleteButton:SetPoint("LEFT", resetButton, "RIGHT", 8, 0)
     deleteButton:SetText("Delete Profile")
     deleteButton:SetScript("OnClick", function()
         self:RequestDeleteProfile()
@@ -2175,6 +2184,7 @@ function UI:RefreshProfileManagerChrome()
     end
     showWidget(self.profileManagerCopyButton, viewing)
     showWidget(self.profileManagerReplaceButton, viewing)
+    showWidget(self.profileManagerResetButton, false)
     showWidget(self.profileManagerDeleteButton, viewing)
     showWidget(self.profileTextPromptButton, editing)
     showWidget(self.profileTextBackButton, editing or confirming)
@@ -2187,21 +2197,39 @@ function UI:RefreshProfileManagerChrome()
 
     if viewing then
         self.profileManagerHeading:SetText("Selected Profile")
+        local selected = AutoMod.Profiles:Selected(self.database)
         local deleteState = UI.ProfileDeleteAvailability(
-            AutoMod.Profiles:Selected(self.database),
+            selected,
             self.database,
             AutoMod.Profiles
+        )
+        local resetState = UI.ProfileResetAvailability(
+            selected,
+            AutoMod.Profiles
+        )
+        showWidget(
+            self.profileManagerResetButton,
+            resetState.visible
+        )
+        self:SetButtonEnabled(
+            self.profileManagerResetButton,
+            resetState.enabled
         )
         self:SetButtonEnabled(
             self.profileManagerDeleteButton,
             deleteState.enabled
         )
         self.profileManagerDeleteButton:SetText(deleteState.label)
+        self:LayoutProfileManagerActions(resetState.visible)
         self.profileTextInstructions:SetText(
-            deleteState.enabled
-                    and "Raw profile text for backup or sharing."
-                or "Raw profile text for backup or sharing. "
-                    .. deleteState.reason
+            resetState.visible
+                    and "Reset restores the bundled version. Delete removes this profile from the character."
+                or (
+                    deleteState.enabled
+                        and "Raw profile text for backup or sharing."
+                    or "Raw profile text for backup or sharing. "
+                        .. deleteState.reason
+                )
         )
         self.profileTextInput:Enable()
     elseif mode == "create" then
@@ -2245,6 +2273,42 @@ function UI:RefreshProfileManagerChrome()
             self.profileManagerDraftReview ~= nil
         )
         self.profileTextInput:Disable()
+    end
+end
+
+function UI:LayoutProfileManagerActions(showReset)
+    local buttons = {
+        self.profileManagerCopyButton,
+        self.profileManagerReplaceButton,
+        self.profileManagerDeleteButton,
+    }
+    local width = 172
+    local left = 44
+    if showReset then
+        buttons = {
+            self.profileManagerCopyButton,
+            self.profileManagerReplaceButton,
+            self.profileManagerResetButton,
+            self.profileManagerDeleteButton,
+        }
+        width = 134
+        left = 26
+    end
+
+    for index, button in ipairs(buttons) do
+        button:ClearAllPoints()
+        button:SetSize(width, 26)
+        if index == 1 then
+            button:SetPoint("TOPLEFT", left, -88)
+        else
+            button:SetPoint(
+                "LEFT",
+                buttons[index - 1],
+                "RIGHT",
+                8,
+                0
+            )
+        end
     end
 end
 
@@ -2654,11 +2718,36 @@ function UI:RequestDeleteProfile()
     end
 
     self.pendingProfileDeletionID = selected.id
-    self.pendingProfileDeletionIsReset = availability.reset == true
     StaticPopup_Show(
-        availability.reset
-                and "AUTOMOD_RESET_BUILTIN_PROFILE"
-            or "AUTOMOD_DELETE_PROFILE",
+        "AUTOMOD_DELETE_PROFILE",
+        selected.title
+    )
+end
+
+function UI:RequestResetBuiltIn()
+    local selected = AutoMod.Profiles:Selected(self.database)
+    local availability = UI.ProfileResetAvailability(
+        selected,
+        AutoMod.Profiles
+    )
+    if not availability.enabled then
+        self:SetProfileTextStatus(
+            "The selected profile does not have a built-in replacement to reset.",
+            COLORS.red
+        )
+        return
+    end
+    if not StaticPopup_Show then
+        self:SetProfileTextStatus(
+            "Reset confirmation is unavailable. Nothing changed.",
+            COLORS.red
+        )
+        return
+    end
+
+    self.pendingProfileResetID = selected.id
+    StaticPopup_Show(
+        "AUTOMOD_RESET_BUILTIN_PROFILE",
         selected.title
     )
 end
@@ -2666,7 +2755,6 @@ end
 function UI:ConfirmDeleteProfile()
     local profileID = self.pendingProfileDeletionID
     self.pendingProfileDeletionID = nil
-    self.pendingProfileDeletionIsReset = nil
     if not profileID then
         self:SetProfileTextStatus(
             "No profile deletion is waiting for confirmation.",
@@ -2694,11 +2782,56 @@ function UI:ConfirmDeleteProfile()
     end
 
     AutoMod.Preset = result.selected
-    local actionText = result.reset
-            and "Reset "
-                .. result.profile.title
-                .. " to its built-in version"
-        or "Deleted " .. result.profile.title
+    local actionText = "Deleted " .. result.profile.title
+    self.notice = {
+        text = actionText
+            .. ". "
+            .. result.selected.title
+            .. " is selected for review. Your controls were unchanged.",
+        color = COLORS.green,
+    }
+    self.mode = "setup"
+    self:Refresh()
+    self:ShowProfileText(false)
+    self:SetProfileTextStatus(
+        self.notice.text,
+        COLORS.green
+    )
+end
+
+function UI:ConfirmResetBuiltIn()
+    local profileID = self.pendingProfileResetID
+    self.pendingProfileResetID = nil
+    if not profileID then
+        self:SetProfileTextStatus(
+            "No built-in reset is waiting for confirmation.",
+            COLORS.red
+        )
+        return
+    end
+
+    local reset, result = pcall(
+        AutoMod.ProfileCodec.ResetBuiltIn,
+        profileID,
+        self.database,
+        AutoMod.Profiles
+    )
+    if not reset then
+        self:SetProfileTextStatus(
+            "Profile reset failed safely: " .. tostring(result),
+            COLORS.red
+        )
+        return
+    end
+    if not result.ok then
+        self:SetProfileTextStatus(result.error, COLORS.red)
+        return
+    end
+
+    AutoMod.Preset = result.selected
+    local actionText = "Reset "
+        .. result.profile.title
+        .. " to its built-in version"
     self.notice = {
         text = actionText .. ". Your character was unchanged.",
         color = COLORS.green,
@@ -2707,7 +2840,7 @@ function UI:ConfirmDeleteProfile()
     self:Refresh()
     self:ShowProfileText(false)
     self:SetProfileTextStatus(
-        actionText .. ". Your character was unchanged.",
+        self.notice.text,
         COLORS.green
     )
 end

@@ -584,6 +584,9 @@ local function storeImported(database, profile)
         compacted[#compacted + 1] = profile
     end
     database.importedProfiles = compacted
+    if type(database.deletedProfileIDs) == "table" then
+        database.deletedProfileIDs[profile.id] = nil
+    end
 end
 
 function Codec.Import(text, database, registry, planner)
@@ -662,11 +665,94 @@ function Codec.Replace(text, database, registry, planner)
     }
 end
 
+local function removeImportedProfile(database, profileID)
+    local importedProfiles =
+        type(database.importedProfiles) == "table"
+            and database.importedProfiles
+        or {}
+    for index = #importedProfiles, 1, -1 do
+        if importedProfiles[index].id == profileID then
+            table.remove(importedProfiles, index)
+        end
+    end
+    database.importedProfiles = importedProfiles
+end
+
+local function clearRevisionForProfile(database, profileID)
+    local revisionFields = {
+        {
+            id = "lastAppliedPresetID",
+            version = "lastAppliedPresetVersion",
+        },
+        {
+            id = "autoApplySuppressedPresetID",
+            version = "autoApplySuppressedPresetVersion",
+        },
+    }
+    for _, fields in ipairs(revisionFields) do
+        if database[fields.id] == profileID then
+            database[fields.id] = nil
+            database[fields.version] = nil
+        end
+    end
+end
+
+local function clearTransitionForProfile(database, profileID)
+    if database.profileTransitionSource
+        and database.profileTransitionSource.id == profileID
+    then
+        database.profileTransitionSource = nil
+    end
+end
+
+function Codec.ResetBuiltIn(profileID, database, registry)
+    database = database or {}
+    if type(registry) ~= "table"
+        or type(registry.Get) ~= "function"
+        or type(registry.RestoreBuiltIn) ~= "function"
+        or type(registry.IsOverride) ~= "function"
+    then
+        return failure("Profile registry is unavailable.")
+    end
+
+    local profile = registry:Get(profileID)
+    if not profile then
+        return failure(
+            'Profile id "' .. tostring(profileID) .. '" does not exist.'
+        )
+    end
+    if not registry:IsOverride(profileID) then
+        return failure(
+            "Only a replaced built-in profile can be reset."
+        )
+    end
+
+    local restored = registry:RestoreBuiltIn(profileID)
+    if not restored.ok then
+        return restored
+    end
+    removeImportedProfile(database, profileID)
+    if type(database.deletedProfileIDs) == "table" then
+        database.deletedProfileIDs[profileID] = nil
+    end
+    clearRevisionForProfile(database, profileID)
+    clearTransitionForProfile(database, profileID)
+    database.selectedProfileID = profileID
+
+    return {
+        ok = true,
+        profile = profile,
+        selected = restored.profile,
+        reset = true,
+    }
+end
+
 function Codec.Delete(profileID, database, registry)
     database = database or {}
     if type(registry) ~= "table"
         or type(registry.Get) ~= "function"
-        or type(registry.Remove) ~= "function"
+        or type(registry.RemoveAny) ~= "function"
+        or type(registry.All) ~= "function"
     then
         return failure("Profile registry is unavailable.")
     end
@@ -678,90 +764,55 @@ function Codec.Delete(profileID, database, registry)
         )
     end
 
-    local importedProfiles =
-        type(database.importedProfiles) == "table"
-            and database.importedProfiles
-        or {}
-    local imported = false
-    for _, saved in ipairs(importedProfiles) do
-        if saved.id == profileID then
-            imported = true
-            break
-        end
-    end
-    if not imported then
-        if type(registry.IsBuiltIn) == "function"
-            and registry:IsBuiltIn(profileID)
-        then
-            return failure("Built-in profiles cannot be deleted.")
-        end
+    if #registry:All() <= 1 then
         return failure(
-            "Only per-character custom profiles can be deleted."
+            "The last profile cannot be deleted. Create another profile first."
         )
     end
 
-    local isOverride = type(registry.IsOverride) == "function"
-        and registry:IsOverride(profileID)
-    if database.activeProfileID == profileID and not isOverride then
-        return failure(
-            "The active profile cannot be deleted. Apply another profile first."
-        )
-    end
-
-    local removed
-    if isOverride
-        and type(registry.RestoreBuiltIn) == "function"
-    then
-        removed = registry:RestoreBuiltIn(profileID)
-    else
-        removed = registry:Remove(profileID)
-    end
+    local wasActive = database.activeProfileID == profileID
+    local wasSelected = database.selectedProfileID == profileID
+    local removed = registry:RemoveAny(profileID)
     if not removed.ok then
         return removed
     end
 
-    for index = #importedProfiles, 1, -1 do
-        if importedProfiles[index].id == profileID then
-            table.remove(importedProfiles, index)
-        end
+    removeImportedProfile(database, profileID)
+    database.deletedProfileIDs =
+        type(database.deletedProfileIDs) == "table"
+            and database.deletedProfileIDs
+        or {}
+    if removed.builtIn then
+        database.deletedProfileIDs[profileID] = true
+    else
+        database.deletedProfileIDs[profileID] = nil
     end
-    database.importedProfiles = importedProfiles
+    clearRevisionForProfile(database, profileID)
+    clearTransitionForProfile(database, profileID)
 
-    if removed.reset then
-        local revisionFields = {
-            {
-                id = "lastAppliedPresetID",
-                version = "lastAppliedPresetVersion",
-            },
-            {
-                id = "autoApplySuppressedPresetID",
-                version = "autoApplySuppressedPresetVersion",
-            },
-        }
-        for _, fields in ipairs(revisionFields) do
-            if database[fields.id] == profileID then
-                database[fields.id] = nil
-                database[fields.version] = nil
-            end
-        end
+    local active = registry:Get(database.activeProfileID)
+    if wasActive or not active then
+        active = registry:Default()
+        database.activeProfileID = active and active.id or nil
+        database.activeProfileTitle = active and active.title or nil
+        database.currentControlNotes = nil
+        database.autoApplySuppressedPresetID =
+            active and active.id or nil
+        database.autoApplySuppressedPresetVersion =
+            active and active.version or nil
     end
 
-    local selected = registry:Selected(database)
-    if database.selectedProfileID == profileID or not selected then
-        selected = registry:Active(database) or registry:Default()
+    local selected = registry:Get(database.selectedProfileID)
+    if wasSelected or not selected then
+        selected = active or registry:Default()
         database.selectedProfileID = selected and selected.id or nil
-    end
-    if database.profileTransitionSource
-        and database.profileTransitionSource.id == profileID
-    then
-        database.profileTransitionSource = nil
     end
 
     return {
         ok = true,
         profile = profile,
         selected = selected,
-        reset = removed.reset == true,
+        builtIn = removed.builtIn == true,
     }
 end
 
@@ -786,6 +837,29 @@ function Codec.LoadImported(database, registry, planner)
                     .. index
                     .. ": "
                     .. registered.error
+            end
+        end
+    end
+
+    database.deletedProfileIDs =
+        type(database.deletedProfileIDs) == "table"
+            and database.deletedProfileIDs
+        or {}
+    for profileID, deleted in pairs(database.deletedProfileIDs) do
+        local profile = deleted and registry:Get(profileID) or nil
+        if profile then
+            if type(registry.IsBuiltIn) ~= "function"
+                or not registry:IsBuiltIn(profileID)
+            then
+                database.deletedProfileIDs[profileID] = nil
+            elseif #registry:All() <= 1 then
+                database.deletedProfileIDs[profileID] = nil
+            elseif type(registry.RemoveAny) == "function" then
+                removeImportedProfile(database, profileID)
+                local removed = registry:RemoveAny(profileID)
+                if not removed.ok then
+                    errors[#errors + 1] = removed.error
+                end
             end
         end
     end
