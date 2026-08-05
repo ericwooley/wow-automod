@@ -2316,10 +2316,44 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(StaticPopupDialogs.AUTOMOD_DELETE_SNAPSHOT)
     Test.truthy(StaticPopupDialogs.AUTOMOD_DELETE_PROFILE)
     Test.truthy(StaticPopupDialogs.AUTOMOD_RESET_BUILTIN_PROFILE)
+    Test.truthy(string.find(
+        StaticPopupDialogs.AUTOMOD_DELETE_PROFILE.text,
+        "after login or /reload",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        StaticPopupDialogs.AUTOMOD_DELETE_PROFILE.text,
+        "built-in version",
+        1,
+        true
+    ))
     Test.equal(
         StaticPopupDialogs.AUTOMOD_RESET_BUILTIN_PROFILE.button1,
         "Reset Built-in"
     )
+
+    local deleteAccepted = 0
+    local resetAccepted = 0
+    local originalConfirmDelete = namespace.UI.ConfirmDeleteProfile
+    local originalConfirmReset = namespace.UI.ConfirmResetBuiltIn
+    namespace.UI.ConfirmDeleteProfile = function()
+        deleteAccepted = deleteAccepted + 1
+    end
+    namespace.UI.ConfirmResetBuiltIn = function()
+        resetAccepted = resetAccepted + 1
+    end
+
+    StaticPopupDialogs.AUTOMOD_DELETE_PROFILE.OnAccept()
+    Test.equal(deleteAccepted, 1)
+    Test.equal(resetAccepted, 0)
+
+    StaticPopupDialogs.AUTOMOD_RESET_BUILTIN_PROFILE.OnAccept()
+    Test.equal(deleteAccepted, 1)
+    Test.equal(resetAccepted, 1)
+
+    namespace.UI.ConfirmDeleteProfile = originalConfirmDelete
+    namespace.UI.ConfirmResetBuiltIn = originalConfirmReset
 end)
 
 Test.finish()

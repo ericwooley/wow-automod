@@ -1036,7 +1036,7 @@ function UI:Initialize(database)
             preferredIndex = 3,
         }
         StaticPopupDialogs.AUTOMOD_DELETE_PROFILE = {
-            text = "Delete \"%s\"?\n\nThis removes the profile from this character. Your current controls stay in place, and another profile will be selected without applying it.",
+            text = "Delete \"%s\"?\n\nThis profile stays removed from this character after login or /reload. If it has a built-in version, that version is removed too. Your current controls stay in place, and another profile is selected without applying it.",
             button1 = "Delete Profile",
             button2 = "Cancel",
             OnAccept = function()
@@ -2223,10 +2223,10 @@ function UI:RefreshProfileManagerChrome()
         self:LayoutProfileManagerActions(resetState.visible)
         self.profileTextInstructions:SetText(
             resetState.visible
-                    and "Reset restores the bundled version. Delete removes this profile from the character."
+                    and "Reset restores the bundled version. Delete keeps this profile and its built-in version removed from this character after login or /reload."
                 or (
                     deleteState.enabled
-                        and "Raw profile text for backup or sharing."
+                        and "Raw profile text for backup or sharing. Delete keeps this profile removed from this character after login or /reload; any built-in version is removed too."
                     or "Raw profile text for backup or sharing. "
                         .. deleteState.reason
                 )
