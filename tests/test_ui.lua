@@ -2184,6 +2184,18 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
                     return function(self, text)
                         self.text = text
                     end
+                elseif method == "SetFocus" then
+                    return function(self)
+                        self.focused = true
+                    end
+                elseif method == "ClearFocus" then
+                    return function(self)
+                        self.focused = false
+                    end
+                elseif method == "HighlightText" then
+                    return function(self)
+                        self.highlighted = true
+                    end
                 elseif method == "Show" then
                     return function(self)
                         self.shown = true
@@ -2241,8 +2253,24 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
         CaptureState = function()
             return {}
         end,
+        CaptureCharacterContext = function()
+            return {
+                name = "Omamagadin",
+                realm = "Whitemane",
+                level = 12,
+                client = {
+                    name = "World of Warcraft Classic Era",
+                },
+            }
+        end,
         IsInCombat = function()
             return false
+        end,
+    }
+    namespace.LLMPrompt = {
+        MAX_TEXT_LENGTH = 65535,
+        Build = function()
+            return "separate helper prompt"
         end,
     }
     namespace.Planner = {
@@ -2400,6 +2428,31 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.equal(
         namespace.UI.profileTextPrimaryButton.text,
         "Validate Profile"
+    )
+    namespace.UI.profileTextInput:SetText("draft profile stays here")
+    Test.truthy(namespace.UI.profileTextPromptButton.scripts.OnClick)
+    namespace.UI.profileTextPromptButton.scripts.OnClick(
+        namespace.UI.profileTextPromptButton
+    )
+    Test.truthy(namespace.UI.promptFrame:IsShown())
+    Test.equal(
+        namespace.UI.promptTextInput.text,
+        "separate helper prompt"
+    )
+    Test.equal(
+        namespace.UI.profileTextInput.text,
+        "draft profile stays here"
+    )
+    Test.truthy(namespace.UI.promptTextInput.focused)
+    Test.truthy(namespace.UI.promptCloseButton.scripts.OnClick)
+    namespace.UI.promptCloseButton.scripts.OnClick(
+        namespace.UI.promptCloseButton
+    )
+    Test.falsy(namespace.UI.promptFrame:IsShown())
+    Test.falsy(namespace.UI.promptTextInput.focused)
+    Test.equal(
+        namespace.UI.profileTextInput.text,
+        "draft profile stays here"
     )
     namespace.UI.profileTextInput:SetText(
         "AUTOMOD_PROFILE_V1\nprofile-without-separators\nend"
