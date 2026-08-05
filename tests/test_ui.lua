@@ -1254,6 +1254,81 @@ Test.run("primary profile action surfaces unexpected runtime failures", function
     ))
 end)
 
+Test.run("validation runtime failures restore the pasted draft and edit mode", function()
+    local function control(text)
+        return {
+            text = text or "",
+            enabled = true,
+            SetText = function(self, value)
+                self.text = value
+            end,
+            GetText = function(self)
+                return self.text
+            end,
+            SetTextColor = function(self, ...)
+                self.color = { ... }
+            end,
+            SetHeight = function() end,
+            ClearFocus = function() end,
+            HighlightText = function() end,
+            Enable = function(self)
+                self.enabled = true
+            end,
+            Disable = function(self)
+                self.enabled = false
+            end,
+        }
+    end
+
+    local originalDraft =
+        "AUTOMOD_PROFILE_V1\nprofile<TAB>new-profile\nend"
+    local controller = setmetatable({
+        profileManagerMode = "create",
+        profileTextInput = control(originalDraft),
+        profileTextScroll = {
+            UpdateScrollChildRect = function() end,
+        },
+        profileManagerHeading = control("Paste Profile"),
+        profileTextInstructions = control("Paste a profile."),
+        profileTextStatus = control("Validate Profile."),
+        profileTextPrimaryButton = control("Validate Profile"),
+    }, {
+        __index = namespace.UI,
+    })
+    controller.ProfileManagerPrimaryAction = function(self)
+        self.profileManagerDraftText = originalDraft
+        self.profileManagerDraftProfile = { id = "new-profile" }
+        self.profileManagerDraftReview = { text = "review" }
+        self.profileManagerMode = "confirm-create"
+        self:SetProfileManagerText("confirmation preview", false)
+        error("simulated confirmation refresh failure")
+    end
+
+    controller:RunProfileManagerPrimaryAction()
+
+    Test.equal(controller.profileManagerMode, "create")
+    Test.equal(controller.profileTextInput.text, originalDraft)
+    Test.falsy(controller.profileManagerDraftText)
+    Test.falsy(controller.profileManagerDraftProfile)
+    Test.falsy(controller.profileManagerDraftReview)
+    Test.equal(controller.profileManagerHeading.text, "Profile Needs Fixing")
+
+    local previewed = 0
+    local saved = 0
+    controller.ProfileManagerPrimaryAction =
+        namespace.UI.ProfileManagerPrimaryAction
+    controller.PreviewProfileManagerSave = function()
+        previewed = previewed + 1
+    end
+    controller.ConfirmProfileManagerSave = function()
+        saved = saved + 1
+    end
+    controller:RunProfileManagerPrimaryAction()
+
+    Test.equal(previewed, 1)
+    Test.equal(saved, 0)
+end)
+
 Test.run("confirm action failures do not claim the profile was not saved", function()
     local status = {
         SetText = function(self, value)

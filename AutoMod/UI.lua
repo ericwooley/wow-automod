@@ -2799,6 +2799,20 @@ end
 
 function UI:RunProfileManagerPrimaryAction()
     local mode = self.profileManagerMode
+    local editText
+    if (mode == "create" or mode == "replace")
+        and self.profileTextInput
+        and type(self.profileTextInput.GetText) == "function"
+    then
+        local captured, text = pcall(
+            self.profileTextInput.GetText,
+            self.profileTextInput
+        )
+        if captured then
+            editText = text
+        end
+    end
+
     local succeeded, actionError = pcall(
         self.ProfileManagerPrimaryAction,
         self
@@ -2808,6 +2822,23 @@ function UI:RunProfileManagerPrimaryAction()
     end
 
     if mode == "create" or mode == "replace" then
+        self.profileManagerMode = mode
+        self.profileManagerDraftText = nil
+        self.profileManagerDraftProfile = nil
+        self.profileManagerDraftReview = nil
+        if editText ~= nil then
+            local restored, restoreError = pcall(
+                self.SetProfileManagerText,
+                self,
+                editText,
+                false
+            )
+            if not restored then
+                actionError = tostring(actionError)
+                    .. " The pasted draft could not be restored: "
+                    .. tostring(restoreError)
+            end
+        end
         self:ShowProfileValidationError(
             mode,
             "Validation stopped safely before any profile was saved. "
