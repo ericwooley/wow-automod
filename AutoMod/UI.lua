@@ -2817,7 +2817,7 @@ function UI:RunProfileManagerPrimaryAction()
     end
 
     self:SetProfileTextStatus(
-        "The profile action stopped safely before anything was saved. "
+        "The profile action stopped unexpectedly; check the profile list before retrying. "
             .. tostring(actionError),
         COLORS.red
     )

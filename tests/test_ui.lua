@@ -1254,6 +1254,44 @@ Test.run("primary profile action surfaces unexpected runtime failures", function
     ))
 end)
 
+Test.run("confirm action failures do not claim the profile was not saved", function()
+    local status = {
+        SetText = function(self, value)
+            self.text = value
+        end,
+        SetTextColor = function(self, ...)
+            self.color = { ... }
+        end,
+    }
+    local saved = false
+    local controller = setmetatable({
+        profileManagerMode = "confirm-create",
+        profileTextStatus = status,
+    }, {
+        __index = namespace.UI,
+    })
+    controller.ProfileManagerPrimaryAction = function()
+        saved = true
+        error("simulated post-save UI failure")
+    end
+
+    controller:RunProfileManagerPrimaryAction()
+
+    Test.truthy(saved)
+    Test.truthy(string.find(
+        status.text,
+        "check the profile list before retrying",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        status.text,
+        "before anything was saved",
+        1,
+        true
+    ))
+end)
+
 Test.run("create primary action validates the pasted profile", function()
     local previewed = false
     local controller = setmetatable({
