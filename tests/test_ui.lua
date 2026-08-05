@@ -542,13 +542,17 @@ Test.run("selecting a profile changes only the per-character preview", function(
     ))
 end)
 
-Test.run("new profile is a top-level action outside manage profile", function()
+Test.run("create profile raises its paste window above the main UI", function()
     local shown = false
+    local raised = false
     local beganCreate = false
     local controller = setmetatable({
         profileTextFrame = {
             Show = function()
                 shown = true
+            end,
+            Raise = function()
+                raised = true
             end,
         },
     }, {
@@ -561,6 +565,7 @@ Test.run("new profile is a top-level action outside manage profile", function()
     controller:OpenNewProfile()
 
     Test.truthy(shown)
+    Test.truthy(raised)
     Test.truthy(beganCreate)
 end)
 
@@ -951,11 +956,20 @@ Test.run("opens the LLM prompt separately without replacing the profile draft", 
         end,
         SetTextColor = function() end,
     }
+    local promptSelectButton = {
+        Enable = function(self)
+            self.enabled = true
+        end,
+        Disable = function(self)
+            self.enabled = false
+        end,
+    }
     local controller = setmetatable({
         profileTextInput = draftInput,
         promptTextInput = promptInput,
         promptFrame = promptFrame,
         promptStatus = promptStatus,
+        promptSelectButton = promptSelectButton,
         profileManagerMode = "create",
         promptTextScroll = {
             UpdateScrollChildRect = function() end,
@@ -972,6 +986,7 @@ Test.run("opens the LLM prompt separately without replacing the profile draft", 
     Test.truthy(promptInput.focused)
     Test.truthy(promptInput.highlighted)
     Test.truthy(promptFrame.shown)
+    Test.truthy(promptSelectButton.enabled)
     Test.truthy(string.find(
         promptStatus.text,
         "AutoMod sends nothing",
@@ -983,6 +998,21 @@ Test.run("opens the LLM prompt separately without replacing the profile draft", 
 
     Test.falsy(promptInput.focused)
     Test.falsy(promptFrame.shown)
+    Test.equal(draftInput.text, "draft profile stays here")
+
+    namespace.API.CaptureCharacterContext = function()
+        error("character context unavailable")
+    end
+    controller:ShowLLMPrompt()
+
+    Test.equal(promptInput.text, "")
+    Test.falsy(promptSelectButton.enabled)
+    Test.truthy(string.find(
+        promptStatus.text,
+        "Could not read this character",
+        1,
+        true
+    ))
     Test.equal(draftInput.text, "draft profile stays here")
 end)
 
@@ -1003,11 +1033,14 @@ Test.run("create shows a prominent inline parse error without leaving the editor
     namespace.Profiles = registry
     namespace.ProfileCodec = {
         Decode = function(text, planner)
-            Test.equal(text, "broken pasted profile")
+            Test.equal(
+                text,
+                "AUTOMOD_PROFILE_V1\nprofilegnome-mage-dungeon-v1\nend"
+            )
             Test.equal(planner, namespace.Planner)
             return {
                 ok = false,
-                error = "Line 2: the profile record must come first.",
+                error = "Line 2: copied profile fields have no field separators. Use the exact <TAB> token between fields.",
             }
         end,
     }
@@ -1052,9 +1085,11 @@ Test.run("create shows a prominent inline parse error without leaving the editor
         }
     end
 
-    local input = control("broken pasted profile")
+    local input = control(
+        "AUTOMOD_PROFILE_V1\nprofilegnome-mage-dungeon-v1\nend"
+    )
     local primary = control()
-    primary:SetText("Create Profile")
+    primary:SetText("Validate Profile")
     local status = control()
     local controller = setmetatable({
         profileManagerMode = "create",
@@ -1079,8 +1114,19 @@ Test.run("create shows a prominent inline parse error without leaving the editor
     controller:PreviewProfileManagerSave()
 
     Test.equal(controller.profileManagerMode, "create")
-    Test.equal(input.text, "broken pasted profile")
-    Test.equal(primary.text, "Create Profile")
+    Test.equal(
+        input.text,
+        "AUTOMOD_PROFILE_V1\nprofilegnome-mage-dungeon-v1\nend"
+    )
+    Test.equal(primary.text, "Validate Profile")
+    Test.equal(controller.profileManagerHeading.text, "Profile Needs Fixing")
+    Test.truthy(string.find(
+        controller.profileTextInstructions.text,
+        "<TAB>",
+        1,
+        true
+    ))
+    Test.equal(controller.profileTextInstructions.color[1], 1.0)
     Test.truthy(string.find(
         status.text,
         "Couldn't create profile:",

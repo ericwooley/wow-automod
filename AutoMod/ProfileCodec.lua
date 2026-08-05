@@ -359,6 +359,28 @@ function Codec.Decode(text, planner)
                         .. ": separate fields with the exact <TAB> token, not spaces."
                 )
             end
+            if #row == 1 then
+                local collapsedRecord
+                for expectedRecord in pairs(FIELD_RECORDS) do
+                    if line ~= expectedRecord
+                        and string.sub(
+                            line,
+                            1,
+                            #expectedRecord
+                        ) == expectedRecord
+                    then
+                        collapsedRecord = expectedRecord
+                        break
+                    end
+                end
+                if collapsedRecord then
+                    return failure(
+                        "Line "
+                            .. lineNumber
+                            .. ": copied profile fields have no field separators. Use the exact <TAB> token between fields."
+                    )
+                end
+            end
 
             if recordType == "profile" then
                 countError = expectFields(row, 8, lineNumber)

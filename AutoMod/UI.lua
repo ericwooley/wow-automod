@@ -1598,9 +1598,13 @@ function UI:InitializeProfileTextFrame()
             self.profileManagerDraftText = nil
             self.profileManagerDraftProfile = nil
             self.profileManagerDraftReview = nil
+            self.profileManagerValidationError = nil
             local verb = self.profileManagerMode == "replace"
                     and "replace"
                 or "create"
+            if self.profileManagerHeading then
+                self:RefreshProfileManagerChrome()
+            end
             self:SetProfileTextStatus(
                 "Paste a complete AUTOMOD_PROFILE_V1 profile, then click "
                     .. (
@@ -2343,6 +2347,11 @@ function UI:RefreshProfileManagerChrome()
     local viewing = not editing and not confirming
 
     self:RefreshProfileManagerHeader()
+    self.profileTextInstructions:SetTextColor(
+        COLORS.normal[1],
+        COLORS.normal[2],
+        COLORS.normal[3]
+    )
     if self.profileTextFrame.TitleText then
         self.profileTextFrame.TitleText:SetText(
             (
@@ -2403,24 +2412,48 @@ function UI:RefreshProfileManagerChrome()
         )
         self.profileTextInput:Enable()
     elseif mode == "create" then
-        self.profileManagerHeading:SetText("Paste Profile")
-        self.profileTextInstructions:SetText(
-            "Paste the complete AUTOMOD_PROFILE_V1 response from the LLM, then validate it. The helper prompt opens separately and never replaces this draft."
-        )
+        if self.profileManagerValidationError then
+            self.profileManagerHeading:SetText("Profile Needs Fixing")
+            self.profileTextInstructions:SetText(
+                self.profileManagerValidationError
+            )
+            self.profileTextInstructions:SetTextColor(
+                COLORS.red[1],
+                COLORS.red[2],
+                COLORS.red[3]
+            )
+        else
+            self.profileManagerHeading:SetText("Paste Profile")
+            self.profileTextInstructions:SetText(
+                "Paste the complete AUTOMOD_PROFILE_V1 response from the LLM, then validate it. The helper prompt opens separately and never replaces this draft."
+            )
+        end
         self.profileTextPrimaryButton:SetText("Validate Profile")
         self:SetButtonEnabled(self.profileTextPrimaryButton, true)
         self.profileTextInput:Enable()
     elseif mode == "replace" then
-        self.profileManagerHeading:SetText(
-            "Replace "
-                .. tostring(
-                    AutoMod.Preset and AutoMod.Preset.title
-                        or "Selected Profile"
-                )
-        )
-        self.profileTextInstructions:SetText(
-            "Paste the replacement profile. Its profile id must match the selected profile."
-        )
+        if self.profileManagerValidationError then
+            self.profileManagerHeading:SetText("Profile Needs Fixing")
+            self.profileTextInstructions:SetText(
+                self.profileManagerValidationError
+            )
+            self.profileTextInstructions:SetTextColor(
+                COLORS.red[1],
+                COLORS.red[2],
+                COLORS.red[3]
+            )
+        else
+            self.profileManagerHeading:SetText(
+                "Replace "
+                    .. tostring(
+                        AutoMod.Preset and AutoMod.Preset.title
+                            or "Selected Profile"
+                    )
+            )
+            self.profileTextInstructions:SetText(
+                "Paste the replacement profile. Its profile id must match the selected profile."
+            )
+        end
         self.profileTextPrimaryButton:SetText("Replace Profile")
         self:SetButtonEnabled(self.profileTextPrimaryButton, true)
         self.profileTextInput:Enable()
@@ -2490,6 +2523,7 @@ function UI:OpenProfileManager()
     self.profileManagerDraftText = nil
     self.profileManagerDraftProfile = nil
     self.profileManagerDraftReview = nil
+    self.profileManagerValidationError = nil
     self.profileTextFrame:Show()
     self:ShowProfileText(false)
 end
@@ -2499,6 +2533,9 @@ function UI:OpenNewProfile()
         self.profileDetailsFrame:Hide()
     end
     self.profileTextFrame:Show()
+    if type(self.profileTextFrame.Raise) == "function" then
+        self.profileTextFrame:Raise()
+    end
     self:BeginProfileCreate()
 end
 
@@ -2521,6 +2558,7 @@ function UI:ShowProfileText(selectAll)
     end
 
     self.profileManagerMode = "view"
+    self.profileManagerValidationError = nil
     self:SetProfileManagerText(text, selectAll == true)
     if self.profileManagerHeading then
         self:RefreshProfileManagerChrome()
@@ -2545,6 +2583,8 @@ end
 
 function UI:ShowLLMPrompt()
     self.promptFrame:Show()
+    self:SetPromptText("", false)
+    self:SetButtonEnabled(self.promptSelectButton, false)
     local captured, context = pcall(
         AutoMod.API.CaptureCharacterContext,
         AutoMod.API
@@ -2586,6 +2626,7 @@ function UI:ShowLLMPrompt()
     end
 
     self:SetPromptText(prompt, true)
+    self:SetButtonEnabled(self.promptSelectButton, true)
     self:SetPromptStatus(
         "Prompt selected. Copy with Cmd/Ctrl+C, then close this window. AutoMod sends nothing.",
         COLORS.normal
@@ -2597,6 +2638,7 @@ function UI:BeginProfileCreate()
     self.profileManagerDraftText = nil
     self.profileManagerDraftProfile = nil
     self.profileManagerDraftReview = nil
+    self.profileManagerValidationError = nil
     self:SetProfileManagerText("", false)
     self.profileTextInput:SetFocus()
     self:RefreshProfileManagerChrome()
@@ -2611,6 +2653,7 @@ function UI:BeginProfileReplace()
     self.profileManagerDraftText = nil
     self.profileManagerDraftProfile = nil
     self.profileManagerDraftReview = nil
+    self.profileManagerValidationError = nil
     local exported, text = pcall(
         AutoMod.ProfileCodec.Export,
         AutoMod.Preset
@@ -2623,6 +2666,17 @@ function UI:BeginProfileReplace()
                 and "Edit or replace the raw profile, then click Replace Profile."
             or "Could not load the selected profile: " .. tostring(text),
         exported and COLORS.normal or COLORS.red
+    )
+end
+
+function UI:ShowProfileValidationError(mode, message)
+    local verb = mode == "replace" and "replace" or "create"
+    local detail = tostring(message or "Profile validation failed.")
+    self.profileManagerValidationError = detail
+    self:RefreshProfileManagerChrome()
+    self:SetProfileTextStatus(
+        "Couldn't " .. verb .. " profile: " .. detail,
+        COLORS.red
     )
 end
 
@@ -2643,20 +2697,14 @@ function UI:PreviewProfileManagerSave()
         AutoMod.Planner
     )
     if not decoded then
-        self:SetProfileTextStatus(
-            "Couldn't "
-                .. mode
-                .. " profile: validation failed safely: "
-                .. tostring(result),
-            COLORS.red
+        self:ShowProfileValidationError(
+            mode,
+            "Validation failed safely: " .. tostring(result)
         )
         return
     end
     if not result.ok then
-        self:SetProfileTextStatus(
-            "Couldn't " .. mode .. " profile: " .. result.error,
-            COLORS.red
-        )
+        self:ShowProfileValidationError(mode, result.error)
         return
     end
 
@@ -2670,14 +2718,12 @@ function UI:PreviewProfileManagerSave()
         AutoMod.Profiles
     )
     if targetError then
-        self:SetProfileTextStatus(
-            "Couldn't " .. mode .. " profile: " .. targetError,
-            COLORS.red
-        )
+        self:ShowProfileValidationError(mode, targetError)
         return
     end
 
     local review = UI.ProfileDraftReview(result.profile, existing)
+    self.profileManagerValidationError = nil
     self.profileManagerDraftText = text
     self.profileManagerDraftProfile = result.profile
     self.profileManagerDraftReview = review

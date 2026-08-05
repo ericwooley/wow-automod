@@ -155,6 +155,24 @@ Test.run("explains that spaces cannot separate profile fields", function()
     Test.truthy(string.find(decoded.error, "not spaces", 1, true))
 end)
 
+Test.run("explains when copied profile fields have no separators", function()
+    local collapsed = table.concat({
+        "AUTOMOD_PROFILE_V1",
+        "profilegnome-mage-dungeon-v1Gnome Mage Dungeon Utility",
+        "end",
+    }, "\n")
+    local decoded = Codec.Decode(collapsed, namespace.Planner)
+
+    Test.falsy(decoded.ok)
+    Test.truthy(string.find(decoded.error, "<TAB>", 1, true))
+    Test.truthy(string.find(
+        decoded.error,
+        "no field separators",
+        1,
+        true
+    ))
+end)
+
 Test.run("imports only a new profile for one character", function()
     local registry = namespace.Profiles.New()
     local leveling = decodedCopy(
