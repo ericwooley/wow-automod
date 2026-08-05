@@ -1,6 +1,8 @@
 local Test = dofile("tests/testlib.lua")
 local namespace = {}
 
+assert(loadfile("AutoMod/Planner.lua"))("AutoMod", namespace)
+assert(loadfile("AutoMod/ProfileCodec.lua"))("AutoMod", namespace)
 assert(loadfile("AutoMod/LLMPrompt.lua"))("AutoMod", namespace)
 
 Test.run("builds an adaptive LLM-guided profile prompt", function()
@@ -210,6 +212,67 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
         1,
         true
     ))
+    Test.truthy(string.find(
+        prompt,
+        "Return exactly one Markdown fenced code block",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Do not write any text before or after the fenced code block",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Every record line must start with its record name followed immediately by <TAB>",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "profile<TAB> is correct; profilegnome is invalid",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Count fields including the record name: profile 8, note 2, macro 6, action 6, binding 3, cvar 3",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        table.concat({
+            "MINIMAL VALID FINAL RESPONSE EXAMPLE",
+            "This example shows the exact outer code block and record separators. Replace its profile details with the approved plan.",
+            "```text",
+            "AUTOMOD_PROFILE_V1",
+            "profile<TAB>example-profile-v1<TAB>Example Profile<TAB>1<TAB>0<TAB>Example purpose.<TAB>MAGE<TAB>Gnome",
+            "note<TAB>Press 1 for your main action.",
+            "end",
+            "```",
+        }, "\n"),
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        prompt,
+        "Do not use a Markdown code fence",
+        1,
+        true
+    ))
+    local exampleProfile = string.match(
+        prompt,
+        "MINIMAL VALID FINAL RESPONSE EXAMPLE.-```text\n(.-)\n```\n\nRequired first line:"
+    )
+    Test.truthy(exampleProfile)
+    local decodedExample = namespace.ProfileCodec.Decode(
+        exampleProfile,
+        namespace.Planner
+    )
+    Test.truthy(decodedExample.ok, decodedExample.error)
     Test.falsy(string.find(
         prompt,
         "ask exactly three numbered questions",

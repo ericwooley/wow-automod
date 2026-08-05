@@ -128,13 +128,17 @@ profile's purpose, main controls, meaningful changes from the selected
 baseline, and practical use. It waits for approval before returning the raw
 profile.
 
-After you answer, the LLM is instructed to return only raw
-`AUTOMOD_PROFILE_V1` text in AutoMod's percent-encoded format. For reliable
-copying, the LLM writes the visible token `<TAB>` between fields instead of a
-literal tab; AutoMod converts those tokens while parsing. Paste the final
-response into the same Create or Replace editor and click its action button.
-Review the complete preview, then confirm. Applying remains a separate action
-on the Profiles screen.
+After you approve the plan, the LLM returns one `text` code block with no
+surrounding prose. The block contains raw `AUTOMOD_PROFILE_V1` text in
+AutoMod's percent-encoded format. Its prompt includes a complete valid example,
+the field count for every record type, and a warning against collapsed records
+such as `profilegnome`. For reliable copying, the LLM writes the visible token
+`<TAB>` between every field instead of a literal tab; AutoMod converts those
+tokens while parsing.
+
+Use the code block's copy button, paste its contents into the same Create or
+Replace editor, and click its action button. Review the complete preview, then
+confirm. Applying remains a separate action on the Profiles screen.
 
 The exported `AUTOMOD_PROFILE_V1` format is percent-encoded data, not Lua.
 The parser accepts only its fixed record types and validates the complete
