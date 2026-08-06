@@ -27,6 +27,57 @@ Test.run("registers profiles in display order and resolves the default", functio
     Test.equal(registry:Default(), leveling)
 end)
 
+Test.run("hides profiles that do not support the current character", function()
+    local registry = namespace.Profiles.New()
+    local mage = profile(
+        "gnome-mage-leveling-v1",
+        "Gnome Mage Leveling"
+    )
+    mage.requirements = {
+        class = "MAGE",
+        race = "Gnome",
+    }
+    registry:Register(mage, {
+        default = true,
+        builtIn = true,
+    })
+
+    local database = {
+        activeProfileID = mage.id,
+        activeProfileTitle = mage.title,
+        selectedProfileID = mage.id,
+    }
+    local state = registry:Initialize(database, {
+        class = "PALADIN",
+        race = "Human",
+    })
+
+    Test.equal(#registry:All(), 0)
+    Test.falsy(registry:Default())
+    Test.falsy(registry:Active(database))
+    Test.falsy(registry:Selected(database))
+    Test.falsy(state.active)
+    Test.falsy(state.selected)
+    Test.falsy(database.activeProfileID)
+    Test.falsy(database.activeProfileTitle)
+    Test.falsy(database.selectedProfileID)
+    Test.equal(registry:Get(mage.id), mage)
+
+    local selected = registry:Select(database, mage.id)
+    Test.falsy(selected.ok)
+
+    local visited = 0
+    local matched = registry:FindMatching(database, function()
+        visited = visited + 1
+        return {
+            errors = {},
+            totalChanges = 0,
+        }
+    end)
+    Test.falsy(matched)
+    Test.equal(visited, 0)
+end)
+
 Test.run("rejects invalid and duplicate profile registrations", function()
     local registry = namespace.Profiles.New()
     local leveling = profile("gnome-mage-leveling-v1", "Gnome Mage Leveling")

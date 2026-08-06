@@ -407,4 +407,50 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
     ))
 end)
 
+Test.run("builds a first-profile prompt without an existing profile", function()
+    local prompt = namespace.LLMPrompt.Build({
+        name = "Omapaladin",
+        realm = "Old Blanchy",
+        level = 12,
+        client = {
+            name = "World of Warcraft Classic Era",
+            version = "1.15.9",
+            interfaceVersion = 11509,
+        },
+        className = "Paladin",
+        classToken = "PALADIN",
+        raceName = "Human",
+        raceToken = "Human",
+        abilities = {},
+        skills = {},
+        talents = {},
+        actions = {},
+    }, nil, nil, "create")
+
+    Test.truthy(string.find(
+        prompt,
+        "Create the first profile for this character.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "There is no existing AutoMod profile for this character.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "STARTER PROFILE TEMPLATE",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "profile<TAB>new-paladin-profile-v1<TAB>New Paladin Profile<TAB>1<TAB>0<TAB>New profile for Omapaladin.<TAB>PALADIN<TAB>Human",
+        1,
+        true
+    ))
+end)
+
 Test.finish()

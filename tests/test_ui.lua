@@ -437,6 +437,35 @@ Test.run("create and replace drafts must target the requested profile operation"
     ))
 end)
 
+Test.run("rejects a draft for a different character", function()
+    local registry = namespace.Profiles.New()
+    registry:SetCharacter({
+        class = "PALADIN",
+        race = "Human",
+    })
+    local errorMessage = namespace.UI.ProfileDraftTargetError(
+        "create",
+        {
+            id = "gnome-mage-leveling-v1",
+            title = "Gnome Mage Leveling",
+            version = 1,
+            requirements = {
+                class = "MAGE",
+                race = "Gnome",
+            },
+        },
+        nil,
+        registry
+    )
+
+    Test.truthy(string.find(
+        errorMessage,
+        "does not match this character",
+        1,
+        true
+    ))
+end)
+
 Test.run("labels only the applied profile revision as active", function()
     local profile = {
         id = "gnome-mage-leveling-v1",
@@ -1014,6 +1043,31 @@ Test.run("opens the LLM prompt separately without replacing the profile draft", 
         true
     ))
     Test.equal(draftInput.text, "draft profile stays here")
+
+    namespace.Preset = nil
+    namespace.API.CaptureCharacterContext = function()
+        return context
+    end
+    namespace.ProfileCodec.Export = function()
+        error("no profile should be exported")
+    end
+    namespace.LLMPrompt.Build = function(
+        actualContext,
+        profileText,
+        profile,
+        operation
+    )
+        Test.equal(actualContext, context)
+        Test.falsy(profileText)
+        Test.falsy(profile)
+        Test.equal(operation, "create")
+        return "first-profile LLM prompt"
+    end
+
+    controller:ShowLLMPrompt()
+
+    Test.equal(promptInput.text, "first-profile LLM prompt")
+    Test.truthy(promptSelectButton.enabled)
 end)
 
 Test.run("create shows a prominent inline parse error without leaving the editor", function()

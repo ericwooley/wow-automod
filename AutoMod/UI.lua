@@ -136,6 +136,12 @@ function UI.ProfileDraftTargetError(mode, draftProfile, selected, registry)
     if type(draftProfile) ~= "table" then
         return "profile data is missing."
     end
+    if registry
+        and type(registry.IsAvailable) == "function"
+        and not registry:IsAvailable(draftProfile)
+    then
+        return "the profile class or race does not match this character."
+    end
     if mode == "create" then
         if registry and registry:Get(draftProfile.id) then
             return 'id "'
@@ -2612,17 +2618,21 @@ function UI:ShowLLMPrompt()
         return
     end
 
-    local exported, profileText = pcall(
-        AutoMod.ProfileCodec.Export,
-        AutoMod.Preset
-    )
-    if not exported then
-        self:SetPromptStatus(
-            "Could not export the selected profile: "
-                .. tostring(profileText),
-            COLORS.red
+    local profileText
+    if AutoMod.Preset then
+        local exported
+        exported, profileText = pcall(
+            AutoMod.ProfileCodec.Export,
+            AutoMod.Preset
         )
-        return
+        if not exported then
+            self:SetPromptStatus(
+                "Could not export the selected profile: "
+                    .. tostring(profileText),
+                COLORS.red
+            )
+            return
+        end
     end
 
     local built, prompt = pcall(
@@ -3652,8 +3662,11 @@ function UI:Refresh()
     local profiles = AutoMod.Profiles:All()
     local preset = AutoMod.Profiles:Selected(self.database)
     AutoMod.Preset = preset
-    local state = AutoMod.API:CaptureState(preset)
-    local plan = AutoMod.Planner.BuildPlan(preset, state)
+    local plan
+    if preset then
+        local state = AutoMod.API:CaptureState(preset)
+        plan = AutoMod.Planner.BuildPlan(preset, state)
+    end
     self.plan = plan
 
     local function planCandidate(candidate)
@@ -3665,8 +3678,13 @@ function UI:Refresh()
         return AutoMod.Planner.BuildPlan(candidate, candidateState)
     end
 
-    local transitionSource = self.database.profileTransitionSource
-    if transitionSource
+    local transitionSource = preset
+        and self.database.profileTransitionSource
+        or nil
+    if not preset then
+        self.database.profileTransitionSource = nil
+        self.currentProfileMatch = nil
+    elseif transitionSource
         and AutoMod.Profiles:ProfileMatches(
             transitionSource,
             planCandidate
@@ -3715,13 +3733,26 @@ function UI:Refresh()
         5,
         "GameFontNormal"
     )
-    self:AddRow(
-        "Select a profile to open its details, practical notes, and Apply Profile action.",
-        COLORS.muted,
-        8
-    )
-    for index, profile in ipairs(profiles) do
-        self:AddProfileRow(profile, index, preset)
+    if #profiles == 0 then
+        self:AddRow(
+            "No profiles are available for this character yet.",
+            COLORS.normal,
+            5
+        )
+        self:AddRow(
+            "Choose Create Profile to make the first one from this character's class, race, abilities, and controls.",
+            COLORS.muted,
+            8
+        )
+    else
+        self:AddRow(
+            "Select a profile to open its details, practical notes, and Apply Profile action.",
+            COLORS.muted,
+            8
+        )
+        for index, profile in ipairs(profiles) do
+            self:AddProfileRow(profile, index, preset)
+        end
     end
 
     if self.notice then
@@ -3730,6 +3761,11 @@ function UI:Refresh()
         self:SetStatus(
             "Recovery is still needed. Click Undo Latest to retry.",
             COLORS.red
+        )
+    elseif #profiles == 0 then
+        self:SetStatus(
+            "Create this character's first profile when you're ready.",
+            COLORS.normal
         )
     else
         self:SetStatus(
@@ -3749,7 +3785,9 @@ function UI:Refresh()
                 or AutoMod.History.Latest(self.database) ~= nil
             )
     )
-    if self.profileDetailsFrame:IsShown() then
+    if not preset then
+        self.profileDetailsFrame:Hide()
+    elseif self.profileDetailsFrame:IsShown() then
         self:RefreshProfileDetails()
     end
 end
@@ -3779,6 +3817,14 @@ function UI:Apply()
 
     local profile = AutoMod.Preset
     local previousProfile = self.currentProfileMatch
+    if not profile or not self.plan then
+        self.notice = {
+            text = "Create or select a profile before applying.",
+            color = COLORS.orange,
+        }
+        self:Refresh()
+        return
+    end
     if AutoMod.API:IsInCombat() then
         self.notice = {
             text = "Finish combat before applying a profile.",

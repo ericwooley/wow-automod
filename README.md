@@ -15,6 +15,12 @@ The included **Gnome Mage Leveling** and **Gnome Mage Dungeons** profiles can:
 AutoMod never executes combat abilities or plays the game. It refuses to apply
 or undo changes during combat.
 
+Profiles appear only when their class and race requirements match the current
+character. A different character starts with an empty profile list instead of
+seeing the bundled Gnome Mage profiles. **Create Profile** remains available
+and its helper prompt uses that character's own client, abilities, action bar,
+class, and race to create the first profile.
+
 ## Profiles
 
 Open `/automod` to see the character's profile list. Selecting a profile only

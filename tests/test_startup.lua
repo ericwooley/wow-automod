@@ -28,6 +28,7 @@ end
 
 local profilesInitialized = 0
 local importedProfilesLoaded = 0
+local profilesAvailable = true
 namespace.ProfileCodec = {
     LoadImported = function(database, registry, planner)
         importedProfilesLoaded = importedProfilesLoaded + 1
@@ -42,18 +43,27 @@ namespace.ProfileCodec = {
     end,
 }
 namespace.Profiles = {
-    Initialize = function(_, database)
-        Test.equal(importedProfilesLoaded, 1)
+    Initialize = function(_, database, character)
+        Test.equal(
+            importedProfilesLoaded,
+            profilesInitialized + 1
+        )
+        Test.equal(character.class, "MAGE")
+        Test.equal(character.race, "Gnome")
         profilesInitialized = profilesInitialized + 1
-        database.activeProfileID = levelingProfile.id
-        database.selectedProfileID = dungeonProfile.id
+        database.activeProfileID = profilesAvailable
+                and levelingProfile.id
+            or nil
+        database.selectedProfileID = profilesAvailable
+                and dungeonProfile.id
+            or nil
         return {
-            active = levelingProfile,
-            selected = dungeonProfile,
+            active = profilesAvailable and levelingProfile or nil,
+            selected = profilesAvailable and dungeonProfile or nil,
         }
     end,
     Active = function()
-        return levelingProfile
+        return profilesAvailable and levelingProfile or nil
     end,
     Selected = function()
         return dungeonProfile
@@ -154,6 +164,13 @@ CreateFrame = function()
     }
 end
 
+UnitClass = function()
+    return "Mage", "MAGE"
+end
+UnitRace = function()
+    return "Gnome", "Gnome"
+end
+
 assert(loadfile("AutoMod/AutoMod.lua"))("AutoMod", namespace)
 
 Test.run("retries a combat-deferred startup profile after combat", function()
@@ -199,6 +216,23 @@ Test.run("opens per-character snapshot history from the slash command", function
     SlashCmdList.AUTOMOD("history")
 
     Test.equal(historyShown, 1)
+end)
+
+Test.run("does not reconcile when this character has no profiles", function()
+    profilesAvailable = false
+    AutoModDB = nil
+    local previousReconcileCalls = reconcileCalls
+    local previousTimerCount = #timers
+
+    eventHandler(nil, "PLAYER_LOGIN")
+
+    Test.falsy(namespace.Preset)
+    Test.falsy(AutoModDB.activeProfileID)
+    Test.falsy(AutoModDB.selectedProfileID)
+    Test.equal(#timers, previousTimerCount + 1)
+
+    timers[#timers].callback()
+    Test.equal(reconcileCalls, previousReconcileCalls)
 end)
 
 Test.finish()

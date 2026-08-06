@@ -15,6 +15,11 @@ end
 
 local function reconcileProfile()
     local profile = AutoMod.Profiles:Active(AutoModDB)
+    if not profile then
+        startupPending = false
+        return
+    end
+
     local result = AutoMod.Reconciler.Reconcile(
         profile,
         AutoModDB,
@@ -91,7 +96,12 @@ local function initialize()
         AutoMod.Profiles,
         AutoMod.Planner
     )
-    local profileState = AutoMod.Profiles:Initialize(AutoModDB)
+    local _, classToken = UnitClass("player")
+    local _, raceToken = UnitRace("player")
+    local profileState = AutoMod.Profiles:Initialize(AutoModDB, {
+        class = classToken,
+        race = raceToken,
+    })
     AutoMod.Preset = profileState.selected
     AutoMod.Database = AutoModDB
     AutoMod.UI:Initialize(AutoModDB)

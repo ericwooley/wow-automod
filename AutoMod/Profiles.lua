@@ -30,6 +30,18 @@ local function registrationError(profile)
     end
 end
 
+local function sameRequirement(expected, actual)
+    if expected == nil then
+        return true
+    end
+    if type(actual) ~= "string" or actual == "" then
+        return false
+    end
+
+    return string.lower(tostring(expected))
+        == string.lower(actual)
+end
+
 function Registry.New()
     return setmetatable({
         ordered = {},
@@ -38,7 +50,38 @@ function Registry.New()
         builtInProfilesByID = {},
         overriddenByID = {},
         defaultID = nil,
+        character = nil,
     }, Registry)
+end
+
+function Registry:SetCharacter(character)
+    if type(character) ~= "table" then
+        self.character = nil
+        return
+    end
+
+    self.character = {
+        class = character.class,
+        race = character.race,
+    }
+end
+
+function Registry:IsAvailable(profile)
+    if type(profile) ~= "table" then
+        return false
+    end
+    if not self.character then
+        return true
+    end
+
+    local requirements = profile.requirements or {}
+    return sameRequirement(
+        requirements.class,
+        self.character.class
+    ) and sameRequirement(
+        requirements.race,
+        self.character.race
+    )
 end
 
 function Registry:Register(profile, options)
@@ -194,26 +237,45 @@ function Registry:Get(profileID)
     return self.byID[profileID]
 end
 
+function Registry:GetAvailable(profileID)
+    local profile = self:Get(profileID)
+    if self:IsAvailable(profile) then
+        return profile
+    end
+end
+
 function Registry:All()
     local profiles = {}
-    for index, profile in ipairs(self.ordered) do
-        profiles[index] = profile
+    for _, profile in ipairs(self.ordered) do
+        if self:IsAvailable(profile) then
+            profiles[#profiles + 1] = profile
+        end
     end
     return profiles
 end
 
 function Registry:Default()
-    return self:Get(self.defaultID)
+    local preferred = self:GetAvailable(self.defaultID)
+    if preferred then
+        return preferred
+    end
+
+    for _, profile in ipairs(self.ordered) do
+        if self:IsAvailable(profile) then
+            return profile
+        end
+    end
 end
 
 function Registry:Active(database)
     database = database or {}
-    return self:Get(database.activeProfileID) or self:Default()
+    return self:GetAvailable(database.activeProfileID)
+        or self:Default()
 end
 
 function Registry:Selected(database)
     database = database or {}
-    return self:Get(database.selectedProfileID)
+    return self:GetAvailable(database.selectedProfileID)
         or self:Active(database)
         or self:Default()
 end
@@ -222,7 +284,7 @@ function Registry:MatchingOrder(database)
     database = database or {}
     local ordered = {}
     local included = {}
-    local active = self:Get(database.activeProfileID)
+    local active = self:GetAvailable(database.activeProfileID)
 
     if active then
         ordered[#ordered + 1] = active
@@ -230,7 +292,9 @@ function Registry:MatchingOrder(database)
     end
 
     for _, profile in ipairs(self.ordered) do
-        if not included[profile.id] then
+        if self:IsAvailable(profile)
+            and not included[profile.id]
+        then
             ordered[#ordered + 1] = profile
             included[profile.id] = true
         end
@@ -265,20 +329,27 @@ function Registry:ProfileMatches(profile, planProfile)
         and plan.totalChanges == 0
 end
 
-function Registry:Initialize(database)
+function Registry:Initialize(database, character)
     database = database or {}
+    self:SetCharacter(character)
 
-    local active = self:Get(database.activeProfileID)
-        or self:Get(database.lastAppliedPresetID)
+    local active = self:GetAvailable(database.activeProfileID)
+        or self:GetAvailable(database.lastAppliedPresetID)
         or self:Default()
-    local selected = self:Get(database.selectedProfileID) or active
+    local selected = self:GetAvailable(database.selectedProfileID)
+        or active
 
     if active then
         database.activeProfileID = active.id
         database.activeProfileTitle = active.title
+    else
+        database.activeProfileID = nil
+        database.activeProfileTitle = nil
     end
     if selected then
         database.selectedProfileID = selected.id
+    else
+        database.selectedProfileID = nil
     end
 
     return {
@@ -288,11 +359,20 @@ function Registry:Initialize(database)
 end
 
 function Registry:Select(database, profileID)
-    local profile = self:Get(profileID)
+    local profile = self:GetAvailable(profileID)
     if not profile then
+        local registered = self:Get(profileID)
         return {
             ok = false,
-            error = string.format('Unknown profile "%s".', tostring(profileID)),
+            error = registered
+                    and string.format(
+                        'Profile "%s" is not available for this character.',
+                        tostring(profileID)
+                    )
+                or string.format(
+                    'Unknown profile "%s".',
+                    tostring(profileID)
+                ),
         }
     end
 

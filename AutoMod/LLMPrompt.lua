@@ -272,6 +272,59 @@ local function appendSelectedProfileSummary(lines, profile)
     end
 end
 
+local function starterProfile(context)
+    local className = singleLine(
+        context.className,
+        "Character"
+    )
+    local slug = string.lower(className)
+    slug = string.gsub(slug, "[^a-z0-9]+", "-")
+    slug = string.gsub(slug, "^-+", "")
+    slug = string.gsub(slug, "-+$", "")
+    if slug == "" then
+        slug = "character"
+    end
+
+    return {
+        id = "new-" .. slug .. "-profile-v1",
+        title = "New " .. className .. " Profile",
+        version = 1,
+        autoApply = false,
+        description = "New profile for "
+            .. singleLine(context.name, "this character")
+            .. ".",
+        requirements = {
+            class = singleLine(context.classToken, "CLASS"),
+            race = singleLine(
+                context.raceToken or context.raceName,
+                "Race"
+            ),
+        },
+        usageNotes = {},
+        macros = {},
+        actions = {},
+        bindings = {},
+        cvars = {},
+    }
+end
+
+local function starterProfileText(profile)
+    return table.concat({
+        "AUTOMOD_PROFILE_V1",
+        table.concat({
+            "profile",
+            profile.id,
+            profile.title,
+            tostring(profile.version),
+            profile.autoApply and "1" or "0",
+            profile.description,
+            profile.requirements.class,
+            profile.requirements.race,
+        }, "\t"),
+        "end",
+    }, "\n")
+end
+
 function LLMPrompt.Build(
     context,
     selectedProfileText,
@@ -281,25 +334,38 @@ function LLMPrompt.Build(
     if type(context) ~= "table" then
         error("Character context is required.")
     end
-    if type(selectedProfileText) ~= "string"
-        or selectedProfileText == ""
-    then
-        error("Selected profile text is required.")
-    end
-    if type(selectedProfile) ~= "table" then
-        error("Selected profile is required.")
-    end
     if operation ~= nil
         and operation ~= "create"
         and operation ~= "replace"
     then
         error("Prompt operation must be create or replace.")
     end
+    local hasSelectedProfile = type(selectedProfile) == "table"
+    if hasSelectedProfile
+        and (
+            type(selectedProfileText) ~= "string"
+            or selectedProfileText == ""
+        )
+    then
+        error("Selected profile text is required.")
+    end
+    if not hasSelectedProfile and operation ~= "create" then
+        error("Selected profile is required.")
+    end
+    if not hasSelectedProfile then
+        selectedProfile = starterProfile(context)
+        selectedProfileText = starterProfileText(selectedProfile)
+    end
 
     local profileScopeInstruction
     if operation == "create" then
-        profileScopeInstruction =
-            "Create a new profile with a new stable id. Keep the selected profile available as a familiar reference."
+        if hasSelectedProfile then
+            profileScopeInstruction =
+                "Create a new profile with a new stable id. Keep the selected profile available as a familiar reference."
+        else
+            profileScopeInstruction =
+                "Create the first profile for this character. There is no existing AutoMod profile to preserve or replace."
+        end
     elseif operation == "replace" then
         profileScopeInstruction =
             'Replace the selected profile and keep its id "'
@@ -312,8 +378,9 @@ function LLMPrompt.Build(
 
     local profileIDRule
     if operation == "create" then
-        profileIDRule =
-            "- Use a new stable id that does not match the selected profile."
+        profileIDRule = hasSelectedProfile
+                and "- Use a new stable id that does not match the selected profile."
+            or "- Use a new stable id for this character's first profile."
     elseif operation == "replace" then
         profileIDRule =
             '- Use the selected profile id exactly: "'
@@ -342,6 +409,19 @@ function LLMPrompt.Build(
             "Do not assume modes, abilities, or systems from a different World of Warcraft client."
     end
 
+    local recommendationContext = hasSelectedProfile
+            and "current controls, and selected profile"
+        or "current controls"
+    local controlGuidance = hasSelectedProfile
+            and "Prefer the familiar controls in the selected profile unless a different choice clearly serves the goal, and explain any proposed change."
+        or "Recommend a coherent first control layout based on the current action bar and the goal I describe."
+    local finalPlanDifferences = hasSelectedProfile
+            and "meaningful changes from the selected profile"
+        or "the main differences from the current action bar"
+    local baselineGuidance = hasSelectedProfile
+            and "Treat SELECTED AUTOMOD PROFILE BASELINE as the familiar starting point, not as a questionnaire the user must manually audit."
+        or "There is no existing AutoMod profile for this character. Treat STARTER PROFILE TEMPLATE as format scaffolding, not as an existing setup to preserve."
+
     local lines = {
         "You are my interactive designer for a safe AutoMod profile for "
             .. clientName
@@ -349,7 +429,9 @@ function LLMPrompt.Build(
         "",
         "YOUR JOB",
         "FIRST RESPONSE: RECOMMEND, THEN ASK",
-        "Start with a concrete preliminary recommendation based on the detected game client, this character's known abilities, current controls, and selected profile. Keep it to two to four sentences and label it Recommendation.",
+        "Start with a concrete preliminary recommendation based on the detected game client, this character's known abilities, "
+            .. recommendationContext
+            .. ". Keep it to two to four sentences and label it Recommendation.",
         "Then ask one plain-language question: What do you want this profile to help you do?",
         "Do not begin with a questionnaire, a list of configuration fields, or a summary of the character data below.",
         profileScopeInstruction,
@@ -361,7 +443,8 @@ function LLMPrompt.Build(
         "Do not ask me for a change budget.",
         "Do not ask me to design macros, action slots, or bindings for you. Those are your recommendations to make.",
         "If I say \"whatever is best\" or give a vague preference, recommend a complete setup and explain the important tradeoff in plain language.",
-        "Ask about a specific key or control only when my preference matters. Prefer the familiar controls in the selected profile unless a different choice clearly serves the goal, and explain any proposed change.",
+        "Ask about a specific key or control only when my preference matters. "
+            .. controlGuidance,
         "Use only abilities the character actually knows. Do not make me confirm facts already present in CHARACTER CONTEXT.",
         "Treat the detected game client as authoritative. "
             .. clientModeRule,
@@ -369,13 +452,15 @@ function LLMPrompt.Build(
         "Do not output profile text while you are still gathering meaningful preferences.",
         "",
         "FINAL PLAN AND APPROVAL",
-        "When you understand the goal, show me a concise final plan: profile name and purpose, the main controls, meaningful changes from the selected profile, and how I would use the setup in practice.",
+        "When you understand the goal, show me a concise final plan: profile name and purpose, the main controls, "
+            .. finalPlanDifferences
+            .. ", and how I would use the setup in practice.",
         "Recommend one complete plan rather than making me assemble one from options.",
         "Then wait for my approval or requested revision. Do not output profile text in the same response as the plan.",
         "After I approve, return the complete raw profile using FINAL RESPONSE RULES.",
         "",
         "PROFILE DESIGN RULES",
-        "Treat SELECTED AUTOMOD PROFILE BASELINE as the familiar starting point, not as a questionnaire the user must manually audit.",
+        baselineGuidance,
         "CURRENT MAIN ACTION BAR AND KEYS is observational context. Do not claim an unmanaged key is part of the profile unless you intentionally add it.",
         "Avoid surprising punctuation bindings such as -, =, [, ], or ; unless the user asks for them or they are clearly explained in the approved plan.",
         "Every meaningful difference in the final profile must be represented in the approved plan.",
@@ -402,7 +487,13 @@ function LLMPrompt.Build(
 
     appendCharacterContext(lines, context)
     lines[#lines + 1] = ""
-    appendSelectedProfileSummary(lines, selectedProfile)
+    if hasSelectedProfile then
+        appendSelectedProfileSummary(lines, selectedProfile)
+    else
+        lines[#lines + 1] = "EXISTING AUTOMOD PROFILE BASELINE"
+        lines[#lines + 1] =
+            "- None. This character does not have a compatible profile yet."
+    end
 
     local contract = {
         "",
@@ -459,8 +550,12 @@ function LLMPrompt.Build(
         "Required final line:",
         "end",
         "",
-        "SELECTED PROFILE TEMPLATE",
-        "This is valid profile text for the currently selected profile, rendered with visible <TAB> separators for reliable copying. Use it as the structural starting point and preserve it unless I approve specific changes.",
+        hasSelectedProfile
+                and "SELECTED PROFILE TEMPLATE"
+            or "STARTER PROFILE TEMPLATE",
+        hasSelectedProfile
+                and "This is valid profile text for the currently selected profile, rendered with visible <TAB> separators for reliable copying. Use it as the structural starting point and preserve it unless I approve specific changes."
+            or "This is valid starter profile text rendered with visible <TAB> separators for reliable copying. Use it only as structural scaffolding for this character's first profile.",
         (selectedProfileText:gsub("\t", "<TAB>")),
     }
 
