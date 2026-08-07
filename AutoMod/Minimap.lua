@@ -177,7 +177,7 @@ function MinimapControl:CreateButton()
     local border = button:CreateTexture(nil, "OVERLAY")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetSize(54, 54)
-    border:SetPoint("TOPLEFT", -11, 11)
+    border:SetPoint("TOPLEFT", 0, 0)
 
     button:SetScript("OnEnter", function()
         GameTooltip:SetOwner(button, "ANCHOR_LEFT")
