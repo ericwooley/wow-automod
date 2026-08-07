@@ -19,6 +19,19 @@ local function reconcileProfile()
         startupPending = false
         return
     end
+    if #(profile.variables or {}) > 0
+        and type(AutoMod.Planner.ResolveVariables) == "function"
+    then
+        local stored = type(AutoModDB.profileVariables) == "table"
+                and AutoModDB.profileVariables[profile.id]
+            or nil
+        local resolved = AutoMod.Planner.ResolveVariables(profile, stored)
+        if not resolved.ok then
+            startupPending = false
+            return
+        end
+        profile = resolved.profile
+    end
 
     local result = AutoMod.Reconciler.Reconcile(
         profile,

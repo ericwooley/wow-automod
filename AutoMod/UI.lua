@@ -563,6 +563,14 @@ function UI.ProfileDraftReview(profile, existingProfile)
         .. displayRequirement(requirements.class)
     lines[#lines + 1] = "• Race requirement: "
         .. displayRequirement(requirements.race)
+    if #(profile.variables or {}) > 0 then
+        local labels = {}
+        for _, definition in ipairs(profile.variables) do
+            labels[#labels + 1] = tostring(definition.label)
+        end
+        lines[#lines + 1] = "• Requested at Apply: "
+            .. table.concat(labels, ", ")
+    end
     lines[#lines + 1] = ""
 
     local differences = {}
@@ -1078,12 +1086,178 @@ function UI:Initialize(database)
     self:InitializeProfileDetailsFrame()
     self:InitializeProfileTextFrame()
     self:InitializeLLMPromptFrame()
+    self:InitializeProfileVariablesFrame()
     frame:SetScript("OnHide", function()
         self.detailsFrame:Hide()
         self.profileDetailsFrame:Hide()
         self.profileTextFrame:Hide()
         self.promptFrame:Hide()
+        self.profileVariablesFrame:Hide()
     end)
+end
+
+function UI:InitializeProfileVariablesFrame()
+    local frame = CreateFrame(
+        "Frame",
+        "AutoModProfileVariablesFrame",
+        UIParent,
+        "BasicFrameTemplateWithInset"
+    )
+    self.profileVariablesFrame = frame
+    frame:SetSize(520, 500)
+    frame:SetPoint("CENTER")
+    frame:SetClampedToScreen(true)
+    frame:SetFrameStrata("DIALOG")
+    frame:Hide()
+    if frame.TitleText then
+        frame.TitleText:SetText("Profile Values")
+    end
+
+    local instructions = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontHighlightSmall"
+    )
+    self.profileVariablesInstructions = instructions
+    instructions:SetPoint("TOPLEFT", 20, -40)
+    instructions:SetPoint("TOPRIGHT", -20, -40)
+    instructions:SetJustifyH("LEFT")
+    instructions:SetWordWrap(true)
+    instructions:SetText(
+        "Enter the group values for this apply. Saved values appear as defaults."
+    )
+
+    self.profileVariableRows = {}
+    local status = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontNormalSmall"
+    )
+    self.profileVariablesStatus = status
+    status:SetPoint("BOTTOMLEFT", 20, 72)
+    status:SetPoint("BOTTOMRIGHT", -20, 72)
+    status:SetJustifyH("LEFT")
+
+    local cancel = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    cancel:SetSize(140, 30)
+    cancel:SetPoint("BOTTOMLEFT", 20, 28)
+    cancel:SetText("Cancel")
+    cancel:SetScript("OnClick", function()
+        frame:Hide()
+    end)
+
+    local apply = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    apply:SetSize(180, 30)
+    apply:SetPoint("BOTTOMRIGHT", -20, 28)
+    apply:SetText("Apply Profile")
+    apply:SetScript("OnClick", function()
+        self:ConfirmProfileVariables()
+    end)
+
+    if UISpecialFrames then
+        table.insert(UISpecialFrames, "AutoModProfileVariablesFrame")
+    end
+end
+
+function UI:OpenProfileVariables(profile)
+    self.pendingVariableProfile = profile
+    self.database.profileVariables =
+        type(self.database.profileVariables) == "table"
+            and self.database.profileVariables
+        or {}
+    local saved = self.database.profileVariables[profile.id] or {}
+
+    for _, row in ipairs(self.profileVariableRows) do
+        row.label:Hide()
+        row.input:Hide()
+    end
+    for index, definition in ipairs(profile.variables or {}) do
+        local row = self.profileVariableRows[index]
+        if not row then
+            local label = self.profileVariablesFrame:CreateFontString(
+                nil,
+                "OVERLAY",
+                "GameFontNormal"
+            )
+            local input = CreateFrame(
+                "EditBox",
+                nil,
+                self.profileVariablesFrame,
+                "InputBoxTemplate"
+            )
+            input:SetSize(280, 28)
+            input:SetAutoFocus(false)
+            input:SetMaxLetters(64)
+            input:SetScript("OnEnterPressed", function(edit)
+                edit:ClearFocus()
+                self:ConfirmProfileVariables()
+            end)
+            row = { label = label, input = input }
+            self.profileVariableRows[index] = row
+        end
+        row.definition = definition
+        row.label:ClearAllPoints()
+        row.label:SetPoint("TOPLEFT", 28, -88 - ((index - 1) * 44))
+        row.label:SetText(definition.label)
+        row.label:Show()
+        row.input:ClearAllPoints()
+        row.input:SetPoint("TOPRIGHT", -28, -80 - ((index - 1) * 44))
+        row.input:SetText(saved[definition.name] or "")
+        row.input:Show()
+    end
+    self.profileVariablesStatus:SetText("")
+    self.profileVariablesFrame:Show()
+    if self.profileVariableRows[1] then
+        self.profileVariableRows[1].input:SetFocus()
+    end
+end
+
+function UI:ConfirmProfileVariables()
+    local profile = self.pendingVariableProfile
+    if not profile then
+        return
+    end
+    local values = {}
+    for index, definition in ipairs(profile.variables or {}) do
+        values[definition.name] =
+            self.profileVariableRows[index].input:GetText()
+    end
+    local result = AutoMod.Planner.ResolveVariables(profile, values)
+    if not result.ok then
+        self.profileVariablesStatus:SetText(result.error)
+        self.profileVariablesStatus:SetTextColor(
+            COLORS.red[1],
+            COLORS.red[2],
+            COLORS.red[3]
+        )
+        return
+    end
+
+    local state = AutoMod.API:CaptureState(result.profile)
+    local plan = AutoMod.Planner.BuildPlan(result.profile, state)
+    if #plan.errors > 0 then
+        self.profileVariablesStatus:SetText(plan.errors[1])
+        self.profileVariablesStatus:SetTextColor(
+            COLORS.red[1],
+            COLORS.red[2],
+            COLORS.red[3]
+        )
+        return
+    end
+    self.database.profileVariables[profile.id] = values
+    self.profileVariablesFrame:Hide()
+    self.pendingVariableProfile = nil
+    self:ApplyResolvedProfile(result.profile, plan)
 end
 
 function UI.NotesEditorHeight(text)
@@ -3656,20 +3830,38 @@ function UI:Refresh()
     local profiles = AutoMod.Profiles:All()
     local preset = AutoMod.Profiles:Selected(self.database)
     AutoMod.Preset = preset
+    local function resolvedForPlan(profile)
+        if not profile
+            or #(profile.variables or {}) == 0
+            or type(AutoMod.Planner.ResolveVariables) ~= "function"
+        then
+            return profile
+        end
+        local stored = type(self.database.profileVariables) == "table"
+                and self.database.profileVariables[profile.id]
+            or nil
+        local resolved = AutoMod.Planner.ResolveVariables(profile, stored)
+        return resolved.ok and resolved.profile or profile
+    end
     local plan
     if preset then
-        local state = AutoMod.API:CaptureState(preset)
-        plan = AutoMod.Planner.BuildPlan(preset, state)
+        local plannedPreset = resolvedForPlan(preset)
+        local state = AutoMod.API:CaptureState(plannedPreset)
+        plan = AutoMod.Planner.BuildPlan(plannedPreset, state)
     end
     self.plan = plan
 
     local function planCandidate(candidate)
+        local plannedCandidate = resolvedForPlan(candidate)
         if candidate == preset then
             return plan
         end
 
-        local candidateState = AutoMod.API:CaptureState(candidate)
-        return AutoMod.Planner.BuildPlan(candidate, candidateState)
+        local candidateState = AutoMod.API:CaptureState(plannedCandidate)
+        return AutoMod.Planner.BuildPlan(
+            plannedCandidate,
+            candidateState
+        )
     end
 
     local transitionSource = preset
@@ -3810,7 +4002,6 @@ function UI:Apply()
     self:Refresh()
 
     local profile = AutoMod.Preset
-    local previousProfile = self.currentProfileMatch
     if not profile or not self.plan then
         self.notice = {
             text = "Create or select a profile before applying.",
@@ -3819,6 +4010,17 @@ function UI:Apply()
         self:Refresh()
         return
     end
+    if #(profile.variables or {}) > 0 then
+        self:OpenProfileVariables(profile)
+        return
+    end
+
+    self:ApplyResolvedProfile(profile, self.plan)
+end
+
+function UI:ApplyResolvedProfile(profile, plan)
+    self.notice = nil
+    local previousProfile = self.currentProfileMatch
     if AutoMod.API:IsInCombat() then
         self.notice = {
             text = "Finish combat before applying a profile.",
@@ -3835,7 +4037,7 @@ function UI:Apply()
         self:Refresh()
         return
     end
-    if #self.plan.errors > 0 then
+    if #plan.errors > 0 then
         self.notice = {
             text = "This profile needs attention before it can be applied.",
             color = COLORS.red,
@@ -3844,7 +4046,7 @@ function UI:Apply()
         return
     end
 
-    if self.plan.totalChanges == 0 then
+    if plan.totalChanges == 0 then
         AutoMod.Profiles:Activate(self.database, profile.id)
         AutoMod.Reconciler.MarkAppliedRevision(profile, self.database)
         self.database.profileTransitionSource = nil
@@ -3859,7 +4061,7 @@ function UI:Apply()
 
     local result = AutoMod.Engine.Apply(
         profile.id,
-        self.plan,
+        plan,
         AutoMod.API,
         self.database,
         profile.version,

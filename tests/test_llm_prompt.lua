@@ -244,7 +244,13 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
     ))
     Test.truthy(string.find(
         prompt,
-        "Count fields including the record name: profile 8, note 2, macro 6, action 6, binding 3, cvar 3, end 1",
+        "Count fields including the record name: profile 8, note 2, variable 4, macro 6, action 6, binding 3, cvar 3, end 1",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "variable<TAB>name<TAB>label<TAB>player",
         1,
         true
     ))

@@ -465,6 +465,42 @@ Test.run("profile rows show one stable identity without a version label", functi
     )
 end)
 
+Test.run("apply requests all profile values before changing controls", function()
+    local profile = {
+        id = "hunter-group",
+        title = "Hunter Group",
+        version = 1,
+        variables = {
+            { name = "tank", label = "Tank name", kind = "player" },
+            { name = "healer", label = "Healer name", kind = "player" },
+        },
+    }
+    namespace.Preset = profile
+    namespace.API = {
+        IsInCombat = function()
+            return false
+        end,
+    }
+    namespace.History.GetRecovery = function()
+        return nil
+    end
+    local opened
+    local controller = setmetatable({
+        database = {},
+        plan = { errors = {}, totalChanges = 1 },
+    }, {
+        __index = namespace.UI,
+    })
+    controller.Refresh = function() end
+    controller.OpenProfileVariables = function(_, actualProfile)
+        opened = actualProfile
+    end
+
+    controller:Apply()
+
+    Test.equal(opened, profile)
+end)
+
 Test.run("rejects a draft for a different character", function()
     local registry = namespace.Profiles.New()
     registry:SetCharacter({

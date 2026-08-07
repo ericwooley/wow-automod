@@ -46,6 +46,24 @@ Test.run("round trips a complete profile with multiline macros", function()
     )
 end)
 
+Test.run("round trips multiple profile value definitions", function()
+    local source = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    source.variables = {
+        { name = "tank", label = "Tank name", kind = "player" },
+        { name = "healer", label = "Healer name", kind = "player" },
+    }
+    source.macros[1].body = "/assist {{tank}}\n/target {{healer}}"
+
+    local decoded = Codec.Decode(Codec.Export(source), namespace.Planner)
+
+    Test.truthy(decoded.ok, decoded.error)
+    Test.equal(#decoded.profile.variables, 2)
+    Test.equal(decoded.profile.variables[1].name, "tank")
+    Test.equal(decoded.profile.variables[2].label, "Healer name")
+end)
+
 Test.run("rejects executable script commands in imported macros", function()
     local profile = decodedCopy(
         namespace.Profiles:Get("gnome-mage-leveling-v1")
@@ -280,6 +298,11 @@ Test.run("replacement keeps only the latest profile family entry", function()
         importedProfiles = {
             original,
         },
+        profileVariables = {
+            [original.id] = {
+                tank = "Bigbear",
+            },
+        },
     }
 
     local result = Codec.Replace(
@@ -297,6 +320,8 @@ Test.run("replacement keeps only the latest profile family entry", function()
     Test.equal(database.activeProfileID, replacement.id)
     Test.equal(database.selectedProfileID, replacement.id)
     Test.falsy(database.lastAppliedPresetID)
+    Test.falsy(database.profileVariables[original.id])
+    Test.equal(database.profileVariables[replacement.id].tank, "Bigbear")
 end)
 
 Test.run("calculates the effective replacement version before saving", function()

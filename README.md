@@ -101,6 +101,11 @@ next login or `/reload`. When replacement text changes an existing profile
 without advancing its version, AutoMod advances the replacement's version
 automatically.
 
+Profiles can request up to eight player values before Apply. Declare each
+value with `variable<TAB>name<TAB>label<TAB>player`, then use `{{name}}` in one
+or more macro bodies. AutoMod requests all values in one form, saves them per
+character and profile, and renders the final macro text before planning changes.
+
 ### Creating a profile with an LLM
 
 For a new profile, click the top-level **Create Profile** action to open the

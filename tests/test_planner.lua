@@ -235,4 +235,58 @@ Test.run("returns an empty plan when state already matches", function()
     Test.equal(plan.totalChanges, 0)
 end)
 
+Test.run("resolves multiple profile values in every macro", function()
+    local preset = validPreset()
+    preset.variables = {
+        { name = "tank", label = "Tank name", kind = "player" },
+        { name = "healer", label = "Healer name", kind = "player" },
+    }
+    preset.macros = {
+        {
+            name = "GroupHelp",
+            icon = 134400,
+            body = "/assist {{tank}}\n/cast [@{{healer}}] Mend Pet",
+            perCharacter = true,
+        },
+    }
+    preset.actions = {}
+    preset.bindings = {}
+
+    local result = Planner.ResolveVariables(preset, {
+        tank = "Bigbear",
+        healer = "Kindheart-Realm",
+    })
+
+    Test.truthy(result.ok, result.error)
+    Test.equal(
+        result.profile.macros[1].body,
+        "/assist Bigbear\n/cast [@Kindheart-Realm] Mend Pet"
+    )
+    Test.equal(preset.macros[1].body, "/assist {{tank}}\n/cast [@{{healer}}] Mend Pet")
+end)
+
+Test.run("rejects missing unsafe and undeclared profile values", function()
+    local preset = validPreset()
+    preset.variables = {
+        { name = "tank", label = "Tank name", kind = "player" },
+    }
+    preset.macros[1].body = "/assist {{tank}}\n/target {{unknown}}"
+
+    local validationErrors = Planner.ValidatePreset(preset)
+    Test.contains(
+        validationErrors,
+        'Macro "FireBlast" references unknown value "unknown".'
+    )
+
+    local missing = Planner.ResolveVariables(preset, {})
+    Test.falsy(missing.ok)
+    Test.contains(missing.errors, 'Tank name is required.')
+
+    local unsafe = Planner.ResolveVariables(preset, {
+        tank = "Tank\n/run bad",
+    })
+    Test.falsy(unsafe.ok)
+    Test.contains(unsafe.errors, 'Tank name has invalid characters.')
+end)
+
 Test.finish()

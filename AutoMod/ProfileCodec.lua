@@ -157,6 +157,7 @@ local FIELD_RECORDS = {
     macro = true,
     note = true,
     profile = true,
+    variable = true,
 }
 
 local function validateImportLimits(profile)
@@ -191,6 +192,9 @@ local function validateImportLimits(profile)
         or #(profile.cvars or {}) > 20
     then
         return failure("Imported profile contains too many managed entries.")
+    end
+    if #(profile.variables or {}) > 8 then
+        return failure("Imported profile contains too many requested values.")
     end
 
     return {
@@ -280,6 +284,15 @@ function Codec.Export(profile)
         lines[#lines + 1] = table.concat({
             "note",
             encode(note),
+        }, "\t")
+    end
+
+    for _, variable in ipairs(profile.variables or {}) do
+        lines[#lines + 1] = table.concat({
+            "variable",
+            encode(variable.name),
+            encode(variable.label),
+            encode(variable.kind),
         }, "\t")
     end
 
@@ -438,6 +451,7 @@ function Codec.Decode(text, planner)
                     autoApply = autoApply,
                     description = description,
                     usageNotes = {},
+                    variables = {},
                     requirements = {
                         class = class ~= "" and class or nil,
                         race = race ~= "" and race or nil,
@@ -472,6 +486,28 @@ function Codec.Decode(text, planner)
                         return failure(err)
                     end
                     profile.usageNotes[#profile.usageNotes + 1] = note
+                elseif recordType == "variable" then
+                    countError = expectFields(row, 4, lineNumber)
+                    if countError then
+                        return failure(countError)
+                    end
+                    local name, nameError =
+                        decodedField(row, 2, lineNumber)
+                    local label, labelError =
+                        decodedField(row, 3, lineNumber)
+                    local kind, kindError =
+                        decodedField(row, 4, lineNumber)
+                    local variableError = nameError
+                        or labelError
+                        or kindError
+                    if variableError then
+                        return failure(variableError)
+                    end
+                    profile.variables[#profile.variables + 1] = {
+                        name = name,
+                        label = label,
+                        kind = kind,
+                    }
                 elseif recordType == "macro" then
                     countError = expectFields(row, 6, lineNumber)
                     if countError then
@@ -674,6 +710,18 @@ local function replaceProfileReferences(database, previousID, profileID)
     then
         database.profileTransitionSource = nil
     end
+    if type(database.profileVariables) == "table" then
+        local retained
+        for storedID, values in pairs(database.profileVariables) do
+            if Codec.SameProfileFamily(storedID, profileID) then
+                retained = retained or values
+                database.profileVariables[storedID] = nil
+            end
+        end
+        if retained then
+            database.profileVariables[profileID] = retained
+        end
+    end
 end
 
 local function familyProfiles(registry, profileID)
@@ -837,6 +885,12 @@ local function clearTransitionForProfile(database, profileID)
     end
 end
 
+local function clearVariablesForProfile(database, profileID)
+    if type(database.profileVariables) == "table" then
+        database.profileVariables[profileID] = nil
+    end
+end
+
 function Codec.ResetBuiltIn(profileID, database, registry)
     database = database or {}
     if type(registry) ~= "table"
@@ -869,6 +923,7 @@ function Codec.ResetBuiltIn(profileID, database, registry)
     end
     clearRevisionForProfile(database, profileID)
     clearTransitionForProfile(database, profileID)
+    clearVariablesForProfile(database, profileID)
     database.selectedProfileID = profileID
 
     return {
@@ -921,6 +976,7 @@ function Codec.Delete(profileID, database, registry)
     end
     clearRevisionForProfile(database, profileID)
     clearTransitionForProfile(database, profileID)
+    clearVariablesForProfile(database, profileID)
 
     local active = registry:Get(database.activeProfileID)
     if wasActive or not active then

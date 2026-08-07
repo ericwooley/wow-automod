@@ -50,6 +50,69 @@ local function sameAction(current, desired)
     return false
 end
 
+local function variableDefinitions(preset)
+    return type(preset.variables) == "table" and preset.variables or {}
+end
+
+local function validVariableValue(value)
+    return type(value) == "string"
+        and value ~= ""
+        and #value <= 64
+        and not string.find(value, "[%c%s%[%]{};/]")
+end
+
+function Planner.ResolveVariables(preset, values)
+    values = type(values) == "table" and values or {}
+    local errors = {}
+    for _, definition in ipairs(variableDefinitions(preset)) do
+        local value = values[definition.name]
+        if value == nil or value == "" then
+            append(errors, tostring(definition.label) .. " is required.")
+        elseif not validVariableValue(value) then
+            append(
+                errors,
+                tostring(definition.label) .. " has invalid characters."
+            )
+        end
+    end
+    if #errors > 0 then
+        return { ok = false, errors = errors, error = errors[1] }
+    end
+
+    local resolved = {}
+    for key, value in pairs(preset) do
+        resolved[key] = value
+    end
+    resolved.macros = {}
+    for _, macro in ipairs(preset.macros or {}) do
+        local copy = {}
+        for key, value in pairs(macro) do
+            copy[key] = value
+        end
+        for _, definition in ipairs(variableDefinitions(preset)) do
+            local token = "{{" .. definition.name .. "}}"
+            copy.body = string.gsub(
+                copy.body,
+                token,
+                function()
+                    return values[definition.name]
+                end
+            )
+        end
+        resolved.macros[#resolved.macros + 1] = copy
+    end
+
+    local validationErrors = Planner.ValidatePreset(resolved)
+    if #validationErrors > 0 then
+        return {
+            ok = false,
+            errors = validationErrors,
+            error = validationErrors[1],
+        }
+    end
+    return { ok = true, profile = resolved }
+end
+
 function Planner.ValidatePreset(preset)
     local errors = {}
 
@@ -73,6 +136,33 @@ function Planner.ValidatePreset(preset)
         and type(preset.autoApply) ~= "boolean"
     then
         append(errors, "Preset autoApply must be true or false.")
+    end
+
+    local variableNames = {}
+    local variables = variableDefinitions(preset)
+    if #variables > 8 then
+        append(errors, "Profiles can request at most eight values.")
+    end
+    for _, definition in ipairs(variables) do
+        local name = definition.name
+        if type(name) ~= "string"
+            or not string.match(name, "^[a-z][a-z0-9_]*$")
+            or #name > 32
+        then
+            append(errors, "Profile value names must use lowercase letters, numbers, or underscores.")
+        elseif variableNames[name] then
+            append(errors, 'Duplicate profile value "' .. name .. '".')
+        else
+            variableNames[name] = true
+        end
+        if not isNonEmptyString(definition.label)
+            or #definition.label > 80
+        then
+            append(errors, 'Profile value "' .. tostring(name) .. '" needs a short label.')
+        end
+        if definition.kind ~= "player" then
+            append(errors, 'Profile value "' .. tostring(name) .. '" must use the player kind.')
+        end
     end
 
     local requirements = preset.requirements or {}
@@ -120,6 +210,24 @@ function Planner.ValidatePreset(preset)
                 errors,
                 'Macro "' .. tostring(name) .. '" exceeds 255 characters.'
             )
+        end
+
+        if type(macro.body) == "string" then
+            for variableName in string.gmatch(
+                macro.body,
+                "{{([^{}]+)}}"
+            ) do
+                if not variableNames[variableName] then
+                    append(
+                        errors,
+                        'Macro "'
+                            .. tostring(name)
+                            .. '" references unknown value "'
+                            .. variableName
+                            .. '".'
+                    )
+                end
+            end
         end
 
         if macro.icon ~= nil
