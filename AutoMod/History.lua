@@ -23,10 +23,6 @@ local function revisionLabel(snapshot)
         title = "AutoMod setup"
     end
 
-    if snapshot.presetVersion ~= nil then
-        title = title .. " v" .. tostring(snapshot.presetVersion)
-    end
-
     return title
 end
 

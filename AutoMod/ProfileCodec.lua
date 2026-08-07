@@ -21,6 +21,24 @@ local function failure(message)
     }
 end
 
+function Codec.ProfileFamilyID(profileID)
+    local id = tostring(profileID or "")
+    local family = string.match(id, "^(.-)%-v%d+$")
+    return family or id
+end
+
+local function profileFamilyVersion(profileID)
+    return tonumber(string.match(
+        tostring(profileID or ""),
+        "%-v(%d+)$"
+    )) or 0
+end
+
+function Codec.SameProfileFamily(firstID, secondID)
+    return Codec.ProfileFamilyID(firstID)
+        == Codec.ProfileFamilyID(secondID)
+end
+
 local function encode(value)
     return (
         tostring(value or ""):gsub(
@@ -592,7 +610,7 @@ local function storeImported(database, profile)
     local compacted = {}
     local stored = false
     for _, imported in ipairs(database.importedProfiles) do
-        if imported.id == profile.id then
+        if Codec.SameProfileFamily(imported.id, profile.id) then
             if not stored then
                 compacted[#compacted + 1] = profile
                 stored = true
@@ -609,6 +627,86 @@ local function storeImported(database, profile)
     if type(database.deletedProfileIDs) == "table" then
         database.deletedProfileIDs[profile.id] = nil
     end
+end
+
+local function replaceProfileReferences(database, previousID, profileID)
+    local function matchesFamily(value)
+        return value ~= nil
+            and Codec.SameProfileFamily(value, profileID)
+    end
+
+    if (previousID and database.activeProfileID == previousID)
+        or matchesFamily(database.activeProfileID)
+    then
+        database.activeProfileID = profileID
+    end
+    if (previousID and database.selectedProfileID == previousID)
+        or matchesFamily(database.selectedProfileID)
+    then
+        database.selectedProfileID = profileID
+    end
+    if database.lastAppliedPresetID ~= profileID
+        and (
+            (
+                previousID
+                and database.lastAppliedPresetID == previousID
+            )
+            or matchesFamily(database.lastAppliedPresetID)
+        )
+    then
+        database.lastAppliedPresetID = nil
+        database.lastAppliedPresetVersion = nil
+    end
+    if database.autoApplySuppressedPresetID ~= profileID
+        and (
+            (
+                previousID
+                and database.autoApplySuppressedPresetID == previousID
+            )
+            or matchesFamily(database.autoApplySuppressedPresetID)
+        )
+    then
+        database.autoApplySuppressedPresetID = nil
+        database.autoApplySuppressedPresetVersion = nil
+    end
+    if database.profileTransitionSource
+        and database.profileTransitionSource.id == previousID
+    then
+        database.profileTransitionSource = nil
+    end
+end
+
+local function familyProfiles(registry, profileID)
+    local matches = {}
+    for _, registered in ipairs(registry:All()) do
+        if Codec.SameProfileFamily(registered.id, profileID) then
+            matches[#matches + 1] = registered
+        end
+    end
+    return matches
+end
+
+local function replaceProfileFamily(registry, profile, preferredID)
+    local matches = familyProfiles(registry, profile.id)
+    local replacedID
+    for _, registered in ipairs(matches) do
+        if registered.id == preferredID then
+            replacedID = registered.id
+            break
+        end
+    end
+    replacedID = replacedID or (matches[1] and matches[1].id)
+
+    for _, registered in ipairs(matches) do
+        if registered.id ~= replacedID then
+            local removed = registry:RemoveAny(registered.id)
+            if not removed.ok then
+                return removed
+            end
+        end
+    end
+
+    return registry:Replace(profile, replacedID)
 end
 
 function Codec.Import(text, database, registry, planner)
@@ -660,7 +758,13 @@ function Codec.Replace(text, database, registry, planner)
     end
 
     local profile = decoded.profile
-    local previous = registry:Get(profile.id)
+    local previous = registry:Get(database.selectedProfileID)
+        or registry:Get(profile.id)
+    if previous
+        and not Codec.SameProfileFamily(previous.id, profile.id)
+    then
+        previous = registry:Get(profile.id)
+    end
     if not previous then
         return failure(
             'Profile id "'
@@ -673,11 +777,17 @@ function Codec.Replace(text, database, registry, planner)
         Codec.EffectiveReplacementVersion(profile, previous)
     profile.version = effectiveVersion
 
-    local registered = registry:Replace(profile)
+    local previousID = previous.id
+    local registered = replaceProfileFamily(
+        registry,
+        profile,
+        previousID
+    )
     if not registered.ok then
         return registered
     end
 
+    replaceProfileReferences(database, previousID, profile.id)
     storeImported(database, profile)
     return {
         ok = true,
@@ -845,6 +955,28 @@ function Codec.LoadImported(database, registry, planner)
         database.importedProfiles = {}
     end
 
+    local latestByFamily = {}
+    local familyOrder = {}
+    for _, profile in ipairs(database.importedProfiles) do
+        local familyID = Codec.ProfileFamilyID(profile.id)
+        local current = latestByFamily[familyID]
+        if not current then
+            familyOrder[#familyOrder + 1] = familyID
+        end
+        if not current
+            or profileFamilyVersion(profile.id)
+                >= profileFamilyVersion(current.id)
+        then
+            latestByFamily[familyID] = profile
+        end
+    end
+
+    local compacted = {}
+    for _, familyID in ipairs(familyOrder) do
+        compacted[#compacted + 1] = latestByFamily[familyID]
+    end
+    database.importedProfiles = compacted
+
     for index, profile in ipairs(database.importedProfiles) do
         local validated = validateProfile(profile, planner)
         if not validated.ok then
@@ -853,12 +985,24 @@ function Codec.LoadImported(database, registry, planner)
                 .. ": "
                 .. validated.error
         else
-            local registered = registry:Replace(profile)
+            local matches = familyProfiles(registry, profile.id)
+            local previousID = matches[1] and matches[1].id
+            local registered = replaceProfileFamily(
+                registry,
+                profile,
+                previousID
+            )
             if not registered.ok then
                 errors[#errors + 1] = "Saved profile "
                     .. index
                     .. ": "
                     .. registered.error
+            else
+                replaceProfileReferences(
+                    database,
+                    previousID,
+                    profile.id
+                )
             end
         end
     end

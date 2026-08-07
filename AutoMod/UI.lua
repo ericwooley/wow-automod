@@ -154,7 +154,19 @@ function UI.ProfileDraftTargetError(mode, draftProfile, selected, registry)
     if mode == "replace"
         and (
             not selected
-            or draftProfile.id ~= selected.id
+            or (
+                draftProfile.id ~= selected.id
+                and (
+                    not AutoMod.ProfileCodec
+                    or type(
+                        AutoMod.ProfileCodec.SameProfileFamily
+                    ) ~= "function"
+                    or not AutoMod.ProfileCodec.SameProfileFamily(
+                        draftProfile.id,
+                        selected.id
+                    )
+                )
+            )
         )
     then
         return "the profile id must remain "
@@ -163,26 +175,10 @@ function UI.ProfileDraftTargetError(mode, draftProfile, selected, registry)
     end
 end
 
-function UI.NormalizeReplacementProfileID(mode, draftProfile, selected)
-    if mode ~= "replace"
-        or type(draftProfile) ~= "table"
-        or type(selected) ~= "table"
-        or draftProfile.id == selected.id
-    then
-        return
-    end
-
-    local submittedID = draftProfile.id
-    draftProfile.id = selected.id
-    return submittedID
-end
-
 function UI.ProfileRowMetadata(profile, state, isSelected)
     local selected = isSelected and " · Selected preview" or ""
     return "ID: "
         .. tostring(profile and profile.id or "Unknown")
-        .. " · Revision "
-        .. tostring(profile and profile.version or "?")
         .. " · "
         .. tostring(state or "Available")
         .. selected
@@ -228,9 +224,6 @@ function UI.SnapshotMetadata(snapshot, timestampFormatter)
         metadata = metadata
             .. " · "
             .. snapshot.presetTitle
-        if snapshot.presetVersion ~= nil then
-            metadata = metadata .. " v" .. tostring(snapshot.presetVersion)
-        end
     end
 
     return metadata
@@ -536,49 +529,23 @@ local function usageNotesFingerprint(notes)
     return table.concat(notes or {}, "\031")
 end
 
-function UI.ProfileDraftReview(
-    profile,
-    existingProfile,
-    submittedProfileID
-)
+function UI.ProfileDraftReview(profile, existingProfile)
     profile = profile or {}
     local replacing = type(existingProfile) == "table"
     local operation = replacing and "replace" or "create"
-    local effectiveVersion = profile.version
-    if replacing
-        and AutoMod.ProfileCodec
-        and type(
-            AutoMod.ProfileCodec.EffectiveReplacementVersion
-        ) == "function"
-    then
-        effectiveVersion =
-            AutoMod.ProfileCodec.EffectiveReplacementVersion(
-                profile,
-                existingProfile
-            )
-    end
     local actionLabel = replacing
             and "Replace Profile"
         or "Create Profile"
     local lines = {
         replacing and "REPLACE EXISTING PROFILE" or "CREATE NEW PROFILE",
         "",
-        tostring(profile.title or "Untitled profile")
-            .. " v"
-            .. tostring(effectiveVersion or "?"),
+        tostring(profile.title or "Untitled profile"),
         "ID: " .. tostring(profile.id or "Unknown"),
     }
 
     if replacing then
         lines[#lines + 1] = "Replacing: "
             .. tostring(existingProfile.title or existingProfile.id)
-            .. " v"
-            .. tostring(existingProfile.version or "?")
-        if submittedProfileID then
-            lines[#lines + 1] = "Submitted ID "
-                .. tostring(submittedProfileID)
-                .. " will use the selected profile ID."
-        end
     end
 
     lines[#lines + 1] = ""
@@ -601,13 +568,6 @@ function UI.ProfileDraftReview(
     local differences = {}
     if replacing then
         local existingRequirements = existingProfile.requirements or {}
-        if effectiveVersion ~= existingProfile.version then
-            differences[#differences + 1] =
-                "Profile version changed: "
-                    .. tostring(existingProfile.version)
-                    .. " → "
-                    .. tostring(effectiveVersion)
-        end
         if profile.autoApply ~= existingProfile.autoApply then
             differences[#differences + 1] =
                 "Automatic apply changed: "
@@ -2381,8 +2341,6 @@ function UI:RefreshProfileManagerHeader()
         local state = UI.ProfileRevisionState(profile, self.database)
         self.profileManagerSelectedMetadata:SetText(
             profile.id
-                .. "  •  v"
-                .. tostring(profile.version)
                 .. "  •  "
                 .. source
                 .. "  •  "
@@ -2781,26 +2739,6 @@ function UI:PreviewProfileManagerSave()
     local existing = mode == "replace"
             and AutoMod.Profiles:Selected(self.database)
         or nil
-    local submittedProfileID = UI.NormalizeReplacementProfileID(
-        mode,
-        result.profile,
-        existing
-    )
-    if submittedProfileID then
-        local normalized, normalizedText = pcall(
-            AutoMod.ProfileCodec.Export,
-            result.profile
-        )
-        if not normalized then
-            self:ShowProfileValidationError(
-                mode,
-                "Could not prepare the replacement profile: "
-                    .. tostring(normalizedText)
-            )
-            return
-        end
-        text = normalizedText
-    end
     local targetError = UI.ProfileDraftTargetError(
         mode,
         result.profile,
@@ -2814,8 +2752,7 @@ function UI:PreviewProfileManagerSave()
 
     local review = UI.ProfileDraftReview(
         result.profile,
-        existing,
-        submittedProfileID
+        existing
     )
     self.profileManagerValidationError = nil
     self.profileManagerDraftText = text
@@ -3409,8 +3346,6 @@ function UI:RefreshProfileDetails()
     )
     self.profileDetailsMetadata:SetText(
         profile.title
-            .. "  •  v"
-            .. tostring(profile.version)
             .. "  •  "
             .. revisionState
     )

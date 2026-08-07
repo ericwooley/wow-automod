@@ -261,6 +261,44 @@ Test.run("replaces only an existing profile for one character", function()
     Test.equal(database.selectedProfileID, leveling.id)
 end)
 
+Test.run("replacement keeps only the latest profile family entry", function()
+    local registry = namespace.Profiles.New()
+    local original = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    original.id = "omapaladin-hardcore-duo-v1"
+    original.title = "Hardcore Duo"
+    registry:Register(original, { default = true })
+
+    local replacement = decodedCopy(original)
+    replacement.id = "omapaladin-hardcore-duo-v3"
+    replacement.description = "Latest Hardcore Duo controls."
+    local database = {
+        activeProfileID = original.id,
+        selectedProfileID = original.id,
+        lastAppliedPresetID = original.id,
+        importedProfiles = {
+            original,
+        },
+    }
+
+    local result = Codec.Replace(
+        Codec.Export(replacement),
+        database,
+        registry,
+        namespace.Planner
+    )
+
+    Test.truthy(result.ok, result.error)
+    Test.falsy(registry:Get(original.id))
+    Test.equal(registry:Get(replacement.id), result.profile)
+    Test.equal(#database.importedProfiles, 1)
+    Test.equal(database.importedProfiles[1].id, replacement.id)
+    Test.equal(database.activeProfileID, replacement.id)
+    Test.equal(database.selectedProfileID, replacement.id)
+    Test.falsy(database.lastAppliedPresetID)
+end)
+
 Test.run("calculates the effective replacement version before saving", function()
     local existing = decodedCopy(
         namespace.Profiles:Get("gnome-mage-leveling-v1")
@@ -807,6 +845,44 @@ Test.run("loads saved imports into a fresh registry in stored order", function()
     Test.equal(all[1].id, builtInLeveling.id)
     Test.equal(all[2].title, "My Dungeon Profile")
     Test.equal(all[3].id, extra.id)
+end)
+
+Test.run("load keeps only the latest saved profile family entry", function()
+    local original = decodedCopy(
+        namespace.Profiles:Get("gnome-mage-leveling-v1")
+    )
+    original.id = "omapaladin-hardcore-duo-v1"
+    original.title = "Hardcore Duo"
+    local replacement = decodedCopy(original)
+    replacement.id = "omapaladin-hardcore-duo-v3"
+    replacement.description = "Latest Hardcore Duo controls."
+
+    local registry = namespace.Profiles.New()
+    local database = {
+        activeProfileID = original.id,
+        selectedProfileID = original.id,
+        importedProfiles = {
+            original,
+            replacement,
+        },
+    }
+
+    local result = Codec.LoadImported(
+        database,
+        registry,
+        namespace.Planner
+    )
+
+    Test.truthy(result.ok)
+    Test.equal(#database.importedProfiles, 1)
+    Test.equal(database.importedProfiles[1].id, replacement.id)
+    Test.falsy(registry:Get(original.id))
+    Test.equal(
+        registry:Get(replacement.id).description,
+        "Latest Hardcore Duo controls."
+    )
+    Test.equal(database.activeProfileID, replacement.id)
+    Test.equal(database.selectedProfileID, replacement.id)
 end)
 
 Test.run("does not replace a profile when validation fails", function()

@@ -563,7 +563,7 @@ Test.run("restores a selected snapshot and saves the displaced setup", function(
     Test.equal(#database.snapshots, 2)
     Test.equal(
         database.snapshots[1].name,
-        "Before restoring Before Gnome Mage Leveling v3"
+        "Before restoring Before Gnome Mage Leveling"
     )
     Test.equal(
         database.snapshots[1].presetID,

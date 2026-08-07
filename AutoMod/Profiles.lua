@@ -116,21 +116,37 @@ function Registry:Register(profile, options)
     }
 end
 
-function Registry:Replace(profile)
+function Registry:Replace(profile, replacedProfileID)
     local invalid = registrationError(profile)
     if invalid then
         return invalidRegistration(invalid)
     end
 
-    local previous = self.byID[profile.id]
+    local previousID = replacedProfileID or profile.id
+    local previous = self.byID[previousID]
     if not previous then
         return self:Register(profile)
     end
+    if previousID ~= profile.id and self.byID[profile.id] then
+        return invalidRegistration(
+            string.format(
+                'Profile id "%s" is already registered.',
+                profile.id
+            )
+        )
+    end
 
     for index, registered in ipairs(self.ordered) do
-        if registered.id == profile.id then
+        if registered.id == previousID then
             self.ordered[index] = profile
             break
+        end
+    end
+    if previousID ~= profile.id then
+        self.byID[previousID] = nil
+        self.overriddenByID[previousID] = nil
+        if self.defaultID == previousID then
+            self.defaultID = profile.id
         end
     end
     self.byID[profile.id] = profile

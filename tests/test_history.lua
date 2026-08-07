@@ -42,7 +42,7 @@ Test.run("adds newest snapshots first with practical default metadata", function
     Test.equal(database.snapshots[2], first)
     Test.equal(first.id, 1)
     Test.equal(second.id, 2)
-    Test.equal(first.name, "Before Gnome Mage Leveling v3")
+    Test.equal(first.name, "Before Gnome Mage Leveling")
     Test.truthy(string.find(first.notes, "Gnome Mage Leveling", 1, true))
 end)
 
@@ -131,7 +131,7 @@ Test.run("migrates one legacy undo snapshot into named history", function()
 
     Test.equal(database.schemaVersion, 2)
     Test.equal(#database.snapshots, 1)
-    Test.equal(database.snapshots[1].name, "Before Gnome Mage Leveling v2")
+    Test.equal(database.snapshots[1].name, "Before Gnome Mage Leveling")
     Test.falsy(database.lastSnapshot)
 end)
 

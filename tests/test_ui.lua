@@ -437,31 +437,31 @@ Test.run("create and replace drafts must target the requested profile operation"
     ))
 end)
 
-Test.run("replacement drafts keep the selected profile identity", function()
+Test.run("replacement drafts can advance the profile family id", function()
     local selected = {
         id = "omapaladin-hardcore-duo-v1",
     }
-    local draft = {
-        id = "omapaladin-hardcore-duo-v3",
+    local registry = {
+        IsAvailable = function()
+            return true
+        end,
     }
 
-    local submittedID = namespace.UI.NormalizeReplacementProfileID(
+    Test.falsy(namespace.UI.ProfileDraftTargetError(
         "replace",
-        draft,
-        selected
-    )
-
-    Test.equal(submittedID, "omapaladin-hardcore-duo-v3")
-    Test.equal(draft.id, selected.id)
+        { id = "omapaladin-hardcore-duo-v3" },
+        selected,
+        registry
+    ))
 end)
 
-Test.run("profile rows separate identity from definition revision", function()
+Test.run("profile rows show one stable identity without a version label", function()
     Test.equal(
         namespace.UI.ProfileRowMetadata({
             id = "omapaladin-hardcore-duo-v3",
             version = 1,
         }, "Available", false),
-        "ID: omapaladin-hardcore-duo-v3 · Revision 1 · Available"
+        "ID: omapaladin-hardcore-duo-v3 · Available"
     )
 end)
 
@@ -539,7 +539,7 @@ Test.run("labels restore points with the profile that created them", function()
         }, function()
             return "Aug 03, 2:15 PM"
         end),
-        "Aug 03, 2:15 PM · 1 change · Gnome Mage Dungeons v1"
+        "Aug 03, 2:15 PM · 1 change · Gnome Mage Dungeons"
     )
 end)
 
@@ -2079,7 +2079,7 @@ Test.run("previews an LLM profile draft before saving it", function()
     ))
     Test.truthy(string.find(
         review.text,
-        "Gnome Mage Leveling v6",
+        "Gnome Mage Leveling",
         1,
         true
     ))
@@ -2159,16 +2159,11 @@ Test.run("previews automatic apply and requirement-only replacements", function(
     ))
     Test.truthy(string.find(
         review.text,
-        "Gnome Mage Leveling v7",
+        "Gnome Mage Leveling",
         1,
         true
     ))
-    Test.truthy(string.find(
-        review.text,
-        "Profile version changed: 6 → 7",
-        1,
-        true
-    ))
+    Test.falsy(string.find(review.text, "version", 1, true))
     Test.truthy(string.find(
         review.text,
         "Class requirement changed: MAGE → PRIEST",
