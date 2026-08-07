@@ -2376,6 +2376,12 @@ function UI:SelectProfile(profileID)
         self.detailsFrame:Hide()
     end
     self:Refresh()
+    if AutoMod.Minimap
+        and AutoMod.Minimap.notesFrame
+        and AutoMod.Minimap.notesFrame:IsShown()
+    then
+        AutoMod.Minimap:RefreshNotes()
+    end
     self:OpenSelectedProfileDetails()
 end
 

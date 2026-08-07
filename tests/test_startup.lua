@@ -84,6 +84,7 @@ namespace.History = {
 }
 
 local initializedDatabase
+local minimapInitializedDatabase
 local shown = 0
 local historyShown = 0
 namespace.UI = {
@@ -99,6 +100,11 @@ namespace.UI = {
     end,
     Apply = function() end,
     Undo = function() end,
+}
+namespace.Minimap = {
+    Initialize = function(_, database)
+        minimapInitializedDatabase = database
+    end,
 }
 
 local reconcileCalls = 0
@@ -178,6 +184,7 @@ Test.run("retries a combat-deferred startup profile after combat", function()
     eventHandler(nil, "PLAYER_LOGIN")
 
     Test.truthy(initializedDatabase)
+    Test.equal(minimapInitializedDatabase, initializedDatabase)
     Test.equal(importedProfilesLoaded, 1)
     Test.equal(profilesInitialized, 1)
     Test.equal(namespace.Preset, dungeonProfile)

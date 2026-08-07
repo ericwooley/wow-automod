@@ -20,5 +20,6 @@ fi
 "$lua_runtime" tests/test_llm_prompt.lua
 "$lua_runtime" tests/test_wow_api.lua
 "$lua_runtime" tests/test_ui.lua
+"$lua_runtime" tests/test_minimap.lua
 "$lua_runtime" tests/test_startup.lua
 ./tests/test_install_guard.sh

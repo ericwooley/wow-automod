@@ -118,6 +118,7 @@ local function initialize()
     AutoMod.Preset = profileState.selected
     AutoMod.Database = AutoModDB
     AutoMod.UI:Initialize(AutoModDB)
+    AutoMod.Minimap:Initialize(AutoModDB)
 
     SLASH_AUTOMOD1 = "/automod"
     SlashCmdList.AUTOMOD = function(input)

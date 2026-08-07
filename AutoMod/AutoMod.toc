@@ -15,4 +15,5 @@ ProfileCodec.lua
 LLMPrompt.lua
 Reconciler.lua
 UI.lua
+Minimap.lua
 AutoMod.lua
