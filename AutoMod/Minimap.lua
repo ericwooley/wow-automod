@@ -102,6 +102,11 @@ function MinimapControl:SaveNotesPosition()
     end
 end
 
+function MinimapControl:SaveNotesSize()
+    self.database.notesWindow.width = self.notesFrame:GetWidth()
+    self.database.notesWindow.height = self.notesFrame:GetHeight()
+end
+
 function MinimapControl:RestoreNotesPosition()
     self.notesFrame:ClearAllPoints()
     self.notesFrame:SetPoint(
@@ -117,6 +122,11 @@ function MinimapControl:RefreshLockButton()
     self.lockButton:SetText(
         self.database.notesWindow.locked and "Unlock" or "Lock"
     )
+    if self.resizeGrip then
+        self.resizeGrip:SetAlpha(
+            self.database.notesWindow.locked and 0.35 or 1
+        )
+    end
 end
 
 function MinimapControl:ToggleLocked()
@@ -130,6 +140,18 @@ function MinimapControl:RefreshNotes()
     local content = self.NotesContent(profile)
     self.notesTitle:SetText("AutoMod Notes · " .. content.title)
     self.notesText:SetText(content.text)
+    local textHeight = self.notesText:GetStringHeight() or 1
+    self.notesContent:SetHeight(math.max(1, textHeight + 12))
+    self.notesScroll:UpdateScrollChildRect()
+end
+
+function MinimapControl:RefreshNotesLayout()
+    if not self.notesText then
+        return
+    end
+    self.notesContent:SetWidth(
+        math.max(1, self.notesFrame:GetWidth() - 54)
+    )
     local textHeight = self.notesText:GetStringHeight() or 1
     self.notesContent:SetHeight(math.max(1, textHeight + 12))
     self.notesScroll:UpdateScrollChildRect()
@@ -240,10 +262,20 @@ function MinimapControl:CreateNotesWindow()
         UIParent
     )
     self.notesFrame = frame
-    frame:SetSize(380, 280)
+    frame:SetSize(
+        tonumber(self.database.notesWindow.width) or 380,
+        tonumber(self.database.notesWindow.height) or 280
+    )
     frame:SetClampedToScreen(true)
     frame:SetFrameStrata("DIALOG")
     frame:SetMovable(true)
+    frame:SetResizable(true)
+    if frame.SetResizeBounds then
+        frame:SetResizeBounds(280, 180, 720, 720)
+    else
+        frame:SetMinResize(280, 180)
+        frame:SetMaxResize(720, 720)
+    end
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", function(window)
@@ -260,7 +292,7 @@ function MinimapControl:CreateNotesWindow()
 
     local background = frame:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints()
-    background:SetColorTexture(0.025, 0.035, 0.05, 0.82)
+    background:SetColorTexture(0.025, 0.035, 0.05, 0.62)
     addBorder(frame)
 
     local title = frame:CreateFontString(
@@ -319,9 +351,40 @@ function MinimapControl:CreateNotesWindow()
     )
     self.lockButton = lock
     lock:SetSize(88, 24)
-    lock:SetPoint("BOTTOMRIGHT", -14, 13)
+    lock:SetPoint("BOTTOMRIGHT", -38, 13)
     lock:SetScript("OnClick", function()
         self:ToggleLocked()
+    end)
+
+    local resizeGrip = CreateFrame("Button", nil, frame)
+    self.resizeGrip = resizeGrip
+    resizeGrip:SetSize(24, 24)
+    resizeGrip:SetPoint("BOTTOMRIGHT", -5, 5)
+    resizeGrip:SetNormalTexture(
+        "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"
+    )
+    resizeGrip:SetHighlightTexture(
+        "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight"
+    )
+    resizeGrip:SetPushedTexture(
+        "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down"
+    )
+    resizeGrip:SetScript("OnMouseDown", function(_, mouseButton)
+        if mouseButton == "LeftButton"
+            and not self.database.notesWindow.locked
+        then
+            frame:StartSizing("BOTTOMRIGHT")
+        end
+    end)
+    resizeGrip:SetScript("OnMouseUp", function(_, mouseButton)
+        if mouseButton == "LeftButton" then
+            frame:StopMovingOrSizing()
+            self:SaveNotesSize()
+            self:RefreshNotesLayout()
+        end
+    end)
+    frame:SetScript("OnSizeChanged", function()
+        self:RefreshNotesLayout()
     end)
     self:RefreshLockButton()
 
@@ -331,7 +394,7 @@ function MinimapControl:CreateNotesWindow()
         "GameFontDisableSmall"
     )
     hint:SetPoint("BOTTOMLEFT", 14, 20)
-    hint:SetText("Drag the window by its background.")
+    hint:SetText("Drag the background. Drag the corner to resize.")
 
     if UISpecialFrames then
         table.insert(UISpecialFrames, "AutoModNotesFrame")

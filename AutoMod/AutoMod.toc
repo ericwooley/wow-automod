@@ -2,7 +2,7 @@
 ## Title: AutoMod
 ## Notes: Create, preview, apply, copy, replace, delete, and restore profiles for macros, action bars, bindings, and safe settings.
 ## Author: Eric Wooley
-## Version: 0.13.2
+## Version: 0.14.0
 ## SavedVariablesPerCharacter: AutoModDB
 
 Planner.lua
