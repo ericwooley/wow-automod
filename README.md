@@ -61,8 +61,9 @@ The Profiles footer has separate top-level actions:
 **Manage Profile** is a small CRUD screen centered on one selected profile:
 
 - **Copy Profile** shows and highlights its raw text for backup or sharing.
-- **Replace Selected** accepts a replacement whose ID matches the selected
-  profile.
+- **Replace Selected** keeps the selected profile ID. If pasted text contains
+  another ID, the confirmation preview shows the submitted ID and saves the
+  replacement under the selected profile ID.
 - **Delete Profile** removes the selected custom, built-in, or replaced
   built-in profile from this character after confirmation. Deleting the active
   profile leaves the current controls in place and selects a remaining profile

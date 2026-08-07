@@ -437,6 +437,34 @@ Test.run("create and replace drafts must target the requested profile operation"
     ))
 end)
 
+Test.run("replacement drafts keep the selected profile identity", function()
+    local selected = {
+        id = "omapaladin-hardcore-duo-v1",
+    }
+    local draft = {
+        id = "omapaladin-hardcore-duo-v3",
+    }
+
+    local submittedID = namespace.UI.NormalizeReplacementProfileID(
+        "replace",
+        draft,
+        selected
+    )
+
+    Test.equal(submittedID, "omapaladin-hardcore-duo-v3")
+    Test.equal(draft.id, selected.id)
+end)
+
+Test.run("profile rows separate identity from definition revision", function()
+    Test.equal(
+        namespace.UI.ProfileRowMetadata({
+            id = "omapaladin-hardcore-duo-v3",
+            version = 1,
+        }, "Available", false),
+        "ID: omapaladin-hardcore-duo-v3 · Revision 1 · Available"
+    )
+end)
+
 Test.run("rejects a draft for a different character", function()
     local registry = namespace.Profiles.New()
     registry:SetCharacter({

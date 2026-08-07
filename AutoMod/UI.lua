@@ -163,6 +163,31 @@ function UI.ProfileDraftTargetError(mode, draftProfile, selected, registry)
     end
 end
 
+function UI.NormalizeReplacementProfileID(mode, draftProfile, selected)
+    if mode ~= "replace"
+        or type(draftProfile) ~= "table"
+        or type(selected) ~= "table"
+        or draftProfile.id == selected.id
+    then
+        return
+    end
+
+    local submittedID = draftProfile.id
+    draftProfile.id = selected.id
+    return submittedID
+end
+
+function UI.ProfileRowMetadata(profile, state, isSelected)
+    local selected = isSelected and " · Selected preview" or ""
+    return "ID: "
+        .. tostring(profile and profile.id or "Unknown")
+        .. " · Revision "
+        .. tostring(profile and profile.version or "?")
+        .. " · "
+        .. tostring(state or "Available")
+        .. selected
+end
+
 function UI.ProfileRevisionState(profile, database)
     database = database or {}
     if type(profile) == "table"
@@ -511,7 +536,11 @@ local function usageNotesFingerprint(notes)
     return table.concat(notes or {}, "\031")
 end
 
-function UI.ProfileDraftReview(profile, existingProfile)
+function UI.ProfileDraftReview(
+    profile,
+    existingProfile,
+    submittedProfileID
+)
     profile = profile or {}
     local replacing = type(existingProfile) == "table"
     local operation = replacing and "replace" or "create"
@@ -545,6 +574,11 @@ function UI.ProfileDraftReview(profile, existingProfile)
             .. tostring(existingProfile.title or existingProfile.id)
             .. " v"
             .. tostring(existingProfile.version or "?")
+        if submittedProfileID then
+            lines[#lines + 1] = "Submitted ID "
+                .. tostring(submittedProfileID)
+                .. " will use the selected profile ID."
+        end
     end
 
     lines[#lines + 1] = ""
@@ -2030,7 +2064,6 @@ function UI:AddProfileRow(profile, index, selectedProfile)
 
     local state = isActive and "Active" or "Available"
     if isSelected then
-        state = state .. " · Selected preview"
         row.name:SetTextColor(
             COLORS.gold[1],
             COLORS.gold[2],
@@ -2045,7 +2078,9 @@ function UI:AddProfileRow(profile, index, selectedProfile)
         )
         row.background:SetColorTexture(0.08, 0.06, 0.03, 0.65)
     end
-    row.metadata:SetText("v" .. tostring(profile.version) .. " · " .. state)
+    row.metadata:SetText(
+        UI.ProfileRowMetadata(profile, state, isSelected)
+    )
 
     self.contentHeight = self.contentHeight + 66
 end
@@ -2746,6 +2781,26 @@ function UI:PreviewProfileManagerSave()
     local existing = mode == "replace"
             and AutoMod.Profiles:Selected(self.database)
         or nil
+    local submittedProfileID = UI.NormalizeReplacementProfileID(
+        mode,
+        result.profile,
+        existing
+    )
+    if submittedProfileID then
+        local normalized, normalizedText = pcall(
+            AutoMod.ProfileCodec.Export,
+            result.profile
+        )
+        if not normalized then
+            self:ShowProfileValidationError(
+                mode,
+                "Could not prepare the replacement profile: "
+                    .. tostring(normalizedText)
+            )
+            return
+        end
+        text = normalizedText
+    end
     local targetError = UI.ProfileDraftTargetError(
         mode,
         result.profile,
@@ -2757,7 +2812,11 @@ function UI:PreviewProfileManagerSave()
         return
     end
 
-    local review = UI.ProfileDraftReview(result.profile, existing)
+    local review = UI.ProfileDraftReview(
+        result.profile,
+        existing,
+        submittedProfileID
+    )
     self.profileManagerValidationError = nil
     self.profileManagerDraftText = text
     self.profileManagerDraftProfile = result.profile
