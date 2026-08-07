@@ -45,7 +45,7 @@ function MinimapControl.NotesContent(profile)
     end
 
     local lines = {}
-    for _, note in ipairs(profile.notes or {}) do
+    for _, note in ipairs(profile.usageNotes or profile.notes or {}) do
         lines[#lines + 1] = "• " .. tostring(note)
     end
 
