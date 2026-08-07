@@ -106,6 +106,17 @@ value with `variable<TAB>name<TAB>label<TAB>player`, then use `{{name}}` in one
 or more macro bodies. AutoMod requests all values in one form, saves them per
 character and profile, and renders the final macro text before planning changes.
 
+### Minimap button and profile notes
+
+AutoMod adds a movable button around the minimap. Right-click the button to
+open the main AutoMod menu. Left-click it to open the selected profile's usage
+notes in a semi-transparent window.
+
+Drag the minimap button to place it around the minimap. Drag the notes window
+to place it on the screen. Click **Lock** in the notes window to stop movement,
+and click **Unlock** to move it again. AutoMod saves both positions and the
+lock state for the current character.
+
 ### Creating a profile with an LLM
 
 For a new profile, click the top-level **Create Profile** action to open the
