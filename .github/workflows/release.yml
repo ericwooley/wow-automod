@@ -1,0 +1,41 @@
+name: Release AutoMod
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Package AutoMod
+        shell: bash
+        run: |
+          mkdir -p dist/package
+          cp -R AutoMod dist/package/AutoMod
+          cd dist/package
+          zip -r ../AutoMod.zip AutoMod -x '*/.DS_Store'
+
+      - name: Publish commit release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="automod-${GITHUB_SHA::12}"
+          title="AutoMod ${GITHUB_SHA::7}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/AutoMod.zip --clobber
+          else
+            gh release create "$tag" dist/AutoMod.zip \
+              --target "$GITHUB_SHA" \
+              --title "$title" \
+              --notes "Automated release for commit \`$GITHUB_SHA\`." \
+              --latest
+          fi
