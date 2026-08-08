@@ -15,6 +15,22 @@ The included **Gnome Mage Leveling** and **Gnome Mage Dungeons** profiles can:
 AutoMod never executes combat abilities or plays the game. It refuses to apply
 or undo changes during combat.
 
+## Installation
+
+1. Exit World of Warcraft Classic Era.
+2. Download [`AutoMod.zip`](https://github.com/ericwooley/wow-automod/releases/latest/download/AutoMod.zip) from the latest release.
+3. Extract the zip. It contains one `AutoMod` directory.
+4. Open `/Applications/World of Warcraft/_classic_era_/Interface/AddOns`.
+5. Move any existing `AutoMod` directory to a backup location.
+6. Copy the extracted `AutoMod` directory into `AddOns`.
+7. Start WoW and enable AutoMod in the AddOns list.
+
+For later updates, repeat these steps with the newest release. Moving the old
+directory first prevents removed files from remaining in the installation.
+
+The latest release page is
+[github.com/ericwooley/wow-automod/releases/latest](https://github.com/ericwooley/wow-automod/releases/latest).
+
 Profiles appear only when their class and race requirements match the current
 character. A different character starts with an empty profile list instead of
 seeing the bundled Gnome Mage profiles. **Create Profile** remains available

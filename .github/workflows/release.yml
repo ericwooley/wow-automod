@@ -23,6 +23,12 @@ jobs:
           cd dist/package
           zip -r ../AutoMod.zip AutoMod -x '*/.DS_Store'
 
+      - name: Verify package
+        shell: bash
+        run: |
+          unzip -t dist/AutoMod.zip
+          unzip -Z1 dist/AutoMod.zip | grep -Fx 'AutoMod/AutoMod.toc'
+
       - name: Publish commit release
         shell: bash
         env:
