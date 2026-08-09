@@ -30,6 +30,27 @@ local function normalizedString(value)
     return tostring(value)
 end
 
+function Planner.BindingCommand(slot)
+    if not isInteger(slot) then
+        return nil
+    end
+    if slot >= 1 and slot <= 12 then
+        return "ACTIONBUTTON" .. slot
+    end
+
+    local extraBars = {
+        { first = 61, last = 72, prefix = "MULTIACTIONBAR1BUTTON" },
+        { first = 73, last = 84, prefix = "MULTIACTIONBAR2BUTTON" },
+        { first = 85, last = 96, prefix = "MULTIACTIONBAR3BUTTON" },
+        { first = 97, last = 108, prefix = "MULTIACTIONBAR4BUTTON" },
+    }
+    for _, bar in ipairs(extraBars) do
+        if slot >= bar.first and slot <= bar.last then
+            return bar.prefix .. (slot - bar.first + 1)
+        end
+    end
+end
+
 local function sameIcon(left, right)
     return tostring(left or "") == tostring(right or "")
 end
@@ -313,6 +334,13 @@ function Planner.ValidatePreset(preset)
             or binding.slot > 120
         then
             append(errors, "Binding slots must be integers from 1 to 120.")
+        elseif not Planner.BindingCommand(binding.slot) then
+            append(
+                errors,
+                "Action slot "
+                    .. binding.slot
+                    .. " does not have a supported WoW binding command."
+            )
         elseif not actionSlots[binding.slot] then
             append(
                 errors,
@@ -518,7 +546,7 @@ function Planner.BuildPlan(preset, state)
     local bindings = state.bindings or {}
     for _, desired in ipairs(preset.bindings or {}) do
         if not skippedSlots[desired.slot] then
-            local command = "ACTIONBUTTON" .. desired.slot
+            local command = Planner.BindingCommand(desired.slot)
             local current = bindings[desired.key] or ""
             if current ~= command then
                 append(plan.bindings, {

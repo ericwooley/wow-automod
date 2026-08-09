@@ -622,7 +622,30 @@ function API:CaptureBinding(change)
 end
 
 function API:ApplyBinding(change)
-    return SetBinding(change.key, change.after) ~= false
+    if SetBinding(change.key, change.after) == false then
+        return false,
+            'WoW rejected key "'
+                .. tostring(change.key)
+                .. '" for action slot '
+                .. tostring(change.slot)
+                .. " using "
+                .. tostring(change.after)
+                .. "."
+    end
+
+    local actual = GetBindingAction(change.key) or ""
+    if actual ~= change.after then
+        return false,
+            'Key "'
+                .. tostring(change.key)
+                .. '" still uses "'
+                .. tostring(actual ~= "" and actual or "no command")
+                .. '" instead of action slot '
+                .. tostring(change.slot)
+                .. "."
+    end
+
+    return true
 end
 
 function API:RestoreBinding(before, change)

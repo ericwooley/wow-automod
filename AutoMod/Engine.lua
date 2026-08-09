@@ -285,7 +285,10 @@ function Engine.Apply(
         applied[#applied + 1] = entry
         local ok, err = callMethod(api, entry.applyMethod, entry.change)
         if not ok then
-            failure = err
+            failure = tostring(
+                entry.change.description
+                    or "Apply " .. entry.category
+            ) .. " failed: " .. tostring(err)
             break
         end
     end
