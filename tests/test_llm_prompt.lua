@@ -256,6 +256,24 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
     ))
     Test.truthy(string.find(
         prompt,
+        "The literal icon type empty is valid only with a blank icon-value field",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Every control named in the plan or usage notes must bind to a slot containing the stated spell or macro",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Every planned macro control must have a macro record, an action record, and a binding record",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
         table.concat({
             "MINIMAL VALID FINAL RESPONSE EXAMPLE",
             "This example shows the exact outer code block and record separators. Replace its profile details with the approved plan.",
@@ -263,6 +281,8 @@ Test.run("builds an adaptive LLM-guided profile prompt", function()
             "AUTOMOD_PROFILE_V1",
             "profile<TAB>example-profile-v1<TAB>Example Profile<TAB>1<TAB>0<TAB>Example purpose.<TAB>MAGE<TAB>Gnome",
             "note<TAB>Press 1 for your main action.",
+            "variable<TAB>partner<TAB>Party member name<TAB>player",
+            "macro<TAB>FollowMate<TAB>empty<TAB><TAB>#showtooltip%0A/follow {{partner}}<TAB>1",
             "end",
             "```",
         }, "\n"),
