@@ -1107,7 +1107,7 @@ function UI:InitializeProfileVariablesFrame()
     frame:SetSize(520, 500)
     frame:SetPoint("CENTER")
     frame:SetClampedToScreen(true)
-    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:Hide()
     if frame.TitleText then
         frame.TitleText:SetText("Profile Values")

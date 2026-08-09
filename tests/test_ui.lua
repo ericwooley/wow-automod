@@ -2546,6 +2546,10 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
                     return function(self, event, callback)
                         self.scripts[event] = callback
                     end
+                elseif method == "SetFrameStrata" then
+                    return function(self, strata)
+                        self.frameStrata = strata
+                    end
                 end
 
                 return function() end
@@ -2652,6 +2656,10 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.falsy(namespace.UI.selectedProfileTopBorder)
     Test.falsy(namespace.UI.selectedProfileBottomBorder)
     Test.truthy(namespace.UI.profileDetailsFrame)
+    Test.equal(
+        namespace.UI.profileVariablesFrame.frameStrata,
+        "FULLSCREEN_DIALOG"
+    )
     Test.truthy(namespace.UI.profileDetailsApplyButton)
     Test.equal(
         namespace.UI.profileDetailsApplyButton.text,
