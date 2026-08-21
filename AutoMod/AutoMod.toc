@@ -3,6 +3,7 @@
 ## Notes: Create, preview, apply, copy, replace, delete, and restore profiles for macros, action bars, bindings, and safe settings.
 ## Author: Eric Wooley
 ## Version: 0.14.5
+## SavedVariables: AutoModGlobalDB
 ## SavedVariablesPerCharacter: AutoModDB
 
 Planner.lua

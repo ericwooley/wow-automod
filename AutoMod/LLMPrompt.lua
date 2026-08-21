@@ -4,6 +4,7 @@ AutoMod = AutoMod or {}
 
 local LLMPrompt = {
     MAX_TEXT_LENGTH = 65535,
+    MAX_GLOBAL_INSTRUCTIONS_LENGTH = 8000,
 }
 AutoMod.LLMPrompt = LLMPrompt
 
@@ -329,7 +330,8 @@ function LLMPrompt.Build(
     context,
     selectedProfileText,
     selectedProfile,
-    operation
+    operation,
+    globalInstructions
 )
     if type(context) ~= "table" then
         error("Character context is required.")
@@ -339,6 +341,13 @@ function LLMPrompt.Build(
         and operation ~= "replace"
     then
         error("Prompt operation must be create or replace.")
+    end
+    if globalInstructions == nil then
+        globalInstructions = ""
+    elseif type(globalInstructions) ~= "string" then
+        error("Global instructions must be text.")
+    elseif #globalInstructions > LLMPrompt.MAX_GLOBAL_INSTRUCTIONS_LENGTH then
+        error("Global instructions are too long.")
     end
     local hasSelectedProfile = type(selectedProfile) == "table"
     if hasSelectedProfile
@@ -428,6 +437,13 @@ function LLMPrompt.Build(
             .. ".",
         "",
         "YOUR JOB",
+        "MY GLOBAL INSTRUCTIONS",
+        "These saved instructions apply to every character.",
+        "Do not ask a question that these instructions already answer.",
+        globalInstructions ~= ""
+                and globalInstructions
+            or "- None saved.",
+        "",
         "FIRST RESPONSE: RECOMMEND, THEN ASK",
         "Start with a concrete preliminary recommendation based on the detected game client, this character's known abilities, "
             .. recommendationContext

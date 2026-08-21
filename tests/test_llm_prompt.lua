@@ -479,4 +479,45 @@ Test.run("builds a first-profile prompt without an existing profile", function()
     ))
 end)
 
+Test.run("includes saved global instructions in every prompt", function()
+    local prompt = namespace.LLMPrompt.Build({
+        name = "Omapaladin",
+        realm = "Old Blanchy",
+        level = 12,
+        client = {
+            name = "World of Warcraft Classic Era",
+        },
+        className = "Paladin",
+        classToken = "PALADIN",
+        raceName = "Human",
+        raceToken = "Human",
+        abilities = {},
+        skills = {},
+        talents = {},
+        actions = {},
+    }, nil, nil, "create", table.concat({
+        "I use an MMO mouse.",
+        "Keep movement keys unchanged.",
+    }, "\n"))
+
+    Test.truthy(string.find(
+        prompt,
+        "MY GLOBAL INSTRUCTIONS",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "I use an MMO mouse.\nKeep movement keys unchanged.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Do not ask a question that these instructions already answer.",
+        1,
+        true
+    ))
+end)
+
 Test.finish()

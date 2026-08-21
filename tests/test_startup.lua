@@ -84,12 +84,14 @@ namespace.History = {
 }
 
 local initializedDatabase
+local initializedGlobalDatabase
 local minimapInitializedDatabase
 local shown = 0
 local historyShown = 0
 namespace.UI = {
-    Initialize = function(_, database)
+    Initialize = function(_, database, globalDatabase)
         initializedDatabase = database
+        initializedGlobalDatabase = globalDatabase
     end,
     Show = function()
         shown = shown + 1
@@ -181,9 +183,13 @@ assert(loadfile("AutoMod/AutoMod.lua"))("AutoMod", namespace)
 
 Test.run("retries a combat-deferred startup profile after combat", function()
     AutoModDB = nil
+    AutoModGlobalDB = nil
     eventHandler(nil, "PLAYER_LOGIN")
 
     Test.truthy(initializedDatabase)
+    Test.truthy(initializedGlobalDatabase)
+    Test.equal(initializedGlobalDatabase.schemaVersion, 1)
+    Test.equal(initializedGlobalDatabase.llmInstructions, "")
     Test.equal(minimapInitializedDatabase, initializedDatabase)
     Test.equal(importedProfilesLoaded, 1)
     Test.equal(profilesInitialized, 1)

@@ -102,6 +102,13 @@ local function initialize()
     AutoModDB = AutoModDB or {
         schemaVersion = 2,
     }
+    if type(AutoModGlobalDB) ~= "table" then
+        AutoModGlobalDB = {}
+    end
+    AutoModGlobalDB.schemaVersion = 1
+    if type(AutoModGlobalDB.llmInstructions) ~= "string" then
+        AutoModGlobalDB.llmInstructions = ""
+    end
 
     AutoMod.History.Initialize(AutoModDB)
     AutoMod.ProfileCodec.LoadImported(
@@ -117,7 +124,8 @@ local function initialize()
     })
     AutoMod.Preset = profileState.selected
     AutoMod.Database = AutoModDB
-    AutoMod.UI:Initialize(AutoModDB)
+    AutoMod.GlobalDatabase = AutoModGlobalDB
+    AutoMod.UI:Initialize(AutoModDB, AutoModGlobalDB)
     AutoMod.Minimap:Initialize(AutoModDB)
 
     SLASH_AUTOMOD1 = "/automod"
