@@ -860,8 +860,14 @@ function UI:OnExternalStateChanged()
     self:Refresh()
 end
 
-function UI:Initialize(database)
+function UI:Initialize(database, globalDatabase)
     self.database = database
+    self.globalDatabase = globalDatabase
+        or AutoMod.GlobalDatabase
+        or {
+            schemaVersion = 1,
+            llmInstructions = "",
+        }
     AutoMod.History.Initialize(database)
 
     local frame = CreateFrame(
@@ -1086,12 +1092,14 @@ function UI:Initialize(database)
     self:InitializeProfileDetailsFrame()
     self:InitializeProfileTextFrame()
     self:InitializeLLMPromptFrame()
+    self:InitializeGlobalInstructionsFrame()
     self:InitializeProfileVariablesFrame()
     frame:SetScript("OnHide", function()
         self.detailsFrame:Hide()
         self.profileDetailsFrame:Hide()
         self.profileTextFrame:Hide()
         self.promptFrame:Hide()
+        self.globalInstructionsFrame:Hide()
         self.profileVariablesFrame:Hide()
     end)
 end
@@ -1976,6 +1984,26 @@ function UI:InitializeLLMPromptFrame()
         self:CloseLLMPrompt()
     end)
 
+    local globalInstructionsButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.promptGlobalInstructionsButton = globalInstructionsButton
+    globalInstructionsButton:SetSize(200, 30)
+    globalInstructionsButton:SetPoint(
+        "RIGHT",
+        closeButton,
+        "LEFT",
+        -8,
+        0
+    )
+    globalInstructionsButton:SetText("Global Instructions")
+    globalInstructionsButton:SetScript("OnClick", function()
+        self:ShowGlobalInstructions()
+    end)
+
     local status = frame:CreateFontString(
         nil,
         "OVERLAY",
@@ -1990,6 +2018,139 @@ function UI:InitializeLLMPromptFrame()
 
     if UISpecialFrames then
         table.insert(UISpecialFrames, "AutoModLLMPromptFrame")
+    end
+end
+
+function UI:InitializeGlobalInstructionsFrame()
+    local frame = CreateFrame(
+        "Frame",
+        "AutoModGlobalInstructionsFrame",
+        UIParent,
+        "BasicFrameTemplateWithInset"
+    )
+    self.globalInstructionsFrame = frame
+    frame:SetSize(620, 500)
+    frame:SetPoint("CENTER")
+    frame:SetClampedToScreen(true)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameLevel(110)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetScript("OnHide", function()
+        if self.globalInstructionsInput
+            and type(self.globalInstructionsInput.ClearFocus) == "function"
+        then
+            self.globalInstructionsInput:ClearFocus()
+        end
+    end)
+    frame:Hide()
+
+    if frame.TitleText then
+        frame.TitleText:SetText("Global Instructions")
+    end
+
+    local instructions = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontHighlightSmall"
+    )
+    instructions:SetPoint("TOPLEFT", 18, -38)
+    instructions:SetPoint("TOPRIGHT", -18, -38)
+    instructions:SetJustifyH("LEFT")
+    instructions:SetWordWrap(true)
+    instructions:SetText(
+        "These instructions apply to every character and appear in each helper prompt. Add preferences that you do not want to repeat."
+    )
+
+    local container = CreateFrame("Frame", nil, frame)
+    container:SetPoint("TOPLEFT", 18, -84)
+    container:SetPoint("BOTTOMRIGHT", -18, 122)
+
+    local background = container:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints()
+    background:SetColorTexture(0.04, 0.04, 0.04, 0.9)
+
+    local scroll = CreateFrame(
+        "ScrollFrame",
+        "AutoModGlobalInstructionsScrollFrame",
+        container,
+        "UIPanelScrollFrameTemplate"
+    )
+    self.globalInstructionsScroll = scroll
+    scroll:SetPoint("TOPLEFT", 8, -8)
+    scroll:SetPoint("BOTTOMRIGHT", -28, 8)
+
+    local input = CreateFrame("EditBox", nil, scroll)
+    self.globalInstructionsInput = input
+    input:SetWidth(548)
+    input:SetHeight(290)
+    input:SetAutoFocus(false)
+    input:SetMultiLine(true)
+    input:SetMaxLetters(
+        AutoMod.LLMPrompt.MAX_GLOBAL_INSTRUCTIONS_LENGTH or 8000
+    )
+    input:SetFontObject(
+        _G.GameFontHighlightSmall or GameFontHighlightSmall
+    )
+    input:SetScript("OnTextChanged", function(edit)
+        edit:SetHeight(UI.ProfileTextHeight(edit:GetText()))
+        scroll:UpdateScrollChildRect()
+    end)
+    input:SetScript("OnEscapePressed", function(edit)
+        edit:ClearFocus()
+    end)
+    scroll:SetScrollChild(input)
+
+    local cancelButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.globalInstructionsCancelButton = cancelButton
+    cancelButton:SetSize(140, 30)
+    cancelButton:SetPoint("BOTTOMLEFT", 18, 48)
+    cancelButton:SetText("Cancel")
+    cancelButton:SetScript("OnClick", function()
+        frame:Hide()
+    end)
+
+    local saveButton = CreateFrame(
+        "Button",
+        nil,
+        frame,
+        "UIPanelButtonTemplate"
+    )
+    self.globalInstructionsSaveButton = saveButton
+    saveButton:SetSize(180, 30)
+    saveButton:SetPoint("BOTTOMRIGHT", -18, 48)
+    saveButton:SetText("Save Instructions")
+    saveButton:SetScript("OnClick", function()
+        self:SaveGlobalInstructions()
+    end)
+
+    local status = frame:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontNormalSmall"
+    )
+    self.globalInstructionsStatus = status
+    status:SetPoint("BOTTOMLEFT", 18, 84)
+    status:SetPoint("BOTTOMRIGHT", -18, 84)
+    status:SetJustifyH("LEFT")
+    status:SetWordWrap(true)
+    status:SetText(
+        "AutoMod saves this text for all characters on this account."
+    )
+
+    if UISpecialFrames then
+        table.insert(
+            UISpecialFrames,
+            "AutoModGlobalInstructionsFrame"
+        )
     end
 end
 
@@ -2480,6 +2641,48 @@ function UI:CloseLLMPrompt()
     self.promptFrame:Hide()
 end
 
+function UI:ShowGlobalInstructions()
+    local instructions = ""
+    if type(self.globalDatabase) == "table"
+        and type(self.globalDatabase.llmInstructions) == "string"
+    then
+        instructions = self.globalDatabase.llmInstructions
+    end
+
+    self.globalInstructionsInput:SetText(instructions)
+    self.globalInstructionsFrame:Show()
+    self.globalInstructionsInput:SetFocus()
+    if type(self.globalInstructionsInput.SetCursorPosition) == "function" then
+        self.globalInstructionsInput:SetCursorPosition(#instructions)
+    end
+end
+
+function UI:SaveGlobalInstructions()
+    local instructions = self.globalInstructionsInput:GetText() or ""
+    local maximum =
+        AutoMod.LLMPrompt.MAX_GLOBAL_INSTRUCTIONS_LENGTH or 8000
+    if #instructions > maximum then
+        self.globalInstructionsStatus:SetText(
+            "Shorten the instructions before you save them."
+        )
+        self.globalInstructionsStatus:SetTextColor(
+            COLORS.red[1],
+            COLORS.red[2],
+            COLORS.red[3]
+        )
+        return
+    end
+
+    self.globalDatabase.llmInstructions = instructions
+    if type(self.globalInstructionsInput.ClearFocus) == "function" then
+        self.globalInstructionsInput:ClearFocus()
+    end
+    self.globalInstructionsFrame:Hide()
+    if self.promptFrame:IsShown() then
+        self:ShowLLMPrompt()
+    end
+end
+
 function UI:SetProfileBuilderText(text, selectAll)
     self:SetProfileManagerText(text, selectAll)
 end
@@ -2813,7 +3016,8 @@ function UI:ShowLLMPrompt()
         context,
         profileText,
         AutoMod.Preset,
-        self.profileManagerMode == "replace" and "replace" or "create"
+        self.profileManagerMode == "replace" and "replace" or "create",
+        self.globalDatabase.llmInstructions
     )
     if not built then
         self:SetPromptStatus(

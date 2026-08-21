@@ -1008,11 +1008,22 @@ Test.run("opens the LLM prompt separately without replacing the profile draft", 
     }
     namespace.LLMPrompt = {
         MAX_TEXT_LENGTH = 65535,
-        Build = function(actualContext, profileText, profile, operation)
+        MAX_GLOBAL_INSTRUCTIONS_LENGTH = 8000,
+        Build = function(
+            actualContext,
+            profileText,
+            profile,
+            operation,
+            globalInstructions
+        )
             Test.equal(actualContext, context)
             Test.equal(profileText, "selected profile text")
             Test.equal(profile, selected)
             Test.equal(operation, "create")
+            Test.equal(
+                globalInstructions,
+                "I prefer mouse buttons for utility actions."
+            )
             return "copyable LLM prompt"
         end,
     }
@@ -1064,6 +1075,10 @@ Test.run("opens the LLM prompt separately without replacing the profile draft", 
         promptStatus = promptStatus,
         promptSelectButton = promptSelectButton,
         profileManagerMode = "create",
+        globalDatabase = {
+            llmInstructions =
+                "I prefer mouse buttons for utility actions.",
+        },
         promptTextScroll = {
             UpdateScrollChildRect = function() end,
         },
@@ -1119,12 +1134,17 @@ Test.run("opens the LLM prompt separately without replacing the profile draft", 
         actualContext,
         profileText,
         profile,
-        operation
+        operation,
+        globalInstructions
     )
         Test.equal(actualContext, context)
         Test.falsy(profileText)
         Test.falsy(profile)
         Test.equal(operation, "create")
+        Test.equal(
+            globalInstructions,
+            "I prefer mouse buttons for utility actions."
+        )
         return "first-profile LLM prompt"
     end
 
@@ -1132,6 +1152,71 @@ Test.run("opens the LLM prompt separately without replacing the profile draft", 
 
     Test.equal(promptInput.text, "first-profile LLM prompt")
     Test.truthy(promptSelectButton.enabled)
+end)
+
+Test.run("edits account-wide instructions and refreshes the prompt", function()
+    local input = {
+        text = "",
+        SetText = function(self, text)
+            self.text = text
+        end,
+        GetText = function(self)
+            return self.text
+        end,
+        SetFocus = function(self)
+            self.focused = true
+        end,
+        ClearFocus = function(self)
+            self.focused = false
+        end,
+    }
+    local frame = {
+        Show = function(self)
+            self.shown = true
+        end,
+        Hide = function(self)
+            self.shown = false
+        end,
+    }
+    local promptFrame = {
+        IsShown = function()
+            return true
+        end,
+    }
+    local refreshed = 0
+    local controller = setmetatable({
+        globalDatabase = {
+            llmInstructions = "Keep movement keys unchanged.",
+        },
+        globalInstructionsInput = input,
+        globalInstructionsFrame = frame,
+        promptFrame = promptFrame,
+    }, {
+        __index = namespace.UI,
+    })
+    controller.ShowLLMPrompt = function()
+        refreshed = refreshed + 1
+    end
+
+    controller:ShowGlobalInstructions()
+
+    Test.equal(input.text, "Keep movement keys unchanged.")
+    Test.truthy(input.focused)
+    Test.truthy(frame.shown)
+
+    input.text = table.concat({
+        "Keep movement keys unchanged.",
+        "Use mouse buttons for utility actions.",
+    }, "\n")
+    controller:SaveGlobalInstructions()
+
+    Test.equal(
+        controller.globalDatabase.llmInstructions,
+        input.text
+    )
+    Test.falsy(input.focused)
+    Test.falsy(frame.shown)
+    Test.equal(refreshed, 1)
 end)
 
 Test.run("create shows a prominent inline parse error without leaving the editor", function()
@@ -2649,7 +2734,11 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
             },
         },
     }
-    namespace.UI:Initialize(database)
+    local globalDatabase = {
+        schemaVersion = 1,
+        llmInstructions = "Keep movement keys unchanged.",
+    }
+    namespace.UI:Initialize(database, globalDatabase)
     namespace.UI:Refresh()
 
     Test.falsy(namespace.UI.selectedProfileBackground)
@@ -2715,11 +2804,41 @@ Test.run("initializes the history controls with basic WoW frame APIs", function(
     Test.truthy(namespace.UI.profileTextInput)
     Test.truthy(namespace.UI.promptFrame)
     Test.truthy(namespace.UI.promptTextInput)
+    Test.truthy(namespace.UI.promptGlobalInstructionsButton)
+    Test.equal(
+        namespace.UI.promptGlobalInstructionsButton.text,
+        "Global Instructions"
+    )
+    Test.truthy(namespace.UI.globalInstructionsFrame)
+    Test.truthy(namespace.UI.globalInstructionsInput)
+    Test.equal(
+        namespace.UI.globalInstructionsSaveButton.text,
+        "Save Instructions"
+    )
     Test.equal(
         namespace.UI.promptSelectButton.text,
         "Select Prompt to Copy"
     )
     Test.equal(namespace.UI.promptCloseButton.text, "Close")
+    namespace.UI.promptGlobalInstructionsButton.scripts.OnClick(
+        namespace.UI.promptGlobalInstructionsButton
+    )
+    Test.truthy(namespace.UI.globalInstructionsFrame:IsShown())
+    Test.equal(
+        namespace.UI.globalInstructionsInput.text,
+        "Keep movement keys unchanged."
+    )
+    namespace.UI.globalInstructionsInput:SetText(
+        "Use mouse buttons for utility actions."
+    )
+    namespace.UI.globalInstructionsSaveButton.scripts.OnClick(
+        namespace.UI.globalInstructionsSaveButton
+    )
+    Test.equal(
+        globalDatabase.llmInstructions,
+        "Use mouse buttons for utility actions."
+    )
+    Test.falsy(namespace.UI.globalInstructionsFrame:IsShown())
     Test.truthy(namespace.UI.profileTextImportButton)
     Test.equal(
         namespace.UI.profileTextImportButton.text,

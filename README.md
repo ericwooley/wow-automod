@@ -148,7 +148,13 @@ the current character's:
 - skill lines and professions;
 - learned talents;
 - main action-bar contents and keys; and
-- currently selected AutoMod profile as valid import text.
+- currently selected AutoMod profile as valid import text; and
+- saved global instructions that apply to every character.
+
+In the **Helper Prompt** window, click **Global Instructions** to save the
+preferences that you do not want to repeat. AutoMod stores this text for all
+characters on the account. Each copied helper prompt includes the text and
+tells the LLM not to ask questions that it already answers.
 
 Copy the request and paste it into the LLM you want to use. AutoMod does not
 contact an LLM or send this information anywhere. You can skip the helper
