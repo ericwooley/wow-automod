@@ -61,6 +61,17 @@ Test.run("keeps the profile window compact", function()
     Test.equal(size.height, 600)
 end)
 
+Test.run("fits three dense profile rows without overlap", function()
+    local first = namespace.UI.ProfileRowLayout(1)
+    local third = namespace.UI.ProfileRowLayout(3)
+
+    Test.equal(first.top, 4)
+    Test.equal(first.height, 36)
+    Test.equal(third.top + third.height, 116)
+    Test.equal(namespace.UI.ProfileListContentHeight(3, 118), 118)
+    Test.equal(namespace.UI.ProfileListContentHeight(4, 118), 154)
+end)
+
 Test.run("sizes multiline inputs from measured text", function()
     Test.equal(namespace.UI.ScrollingEditHeight(180, 0), 180)
     Test.equal(namespace.UI.ScrollingEditHeight(180, 240), 260)

@@ -155,6 +155,24 @@ function UI.FrameSize(parentWidth, parentHeight)
     }
 end
 
+function UI.ProfileRowLayout(index)
+    index = math.max(1, math.floor(tonumber(index) or 1))
+    return {
+        top = 4 + ((index - 1) * 38),
+        height = 36,
+    }
+end
+
+function UI.ProfileListContentHeight(count, viewportHeight)
+    count = math.max(0, math.floor(tonumber(count) or 0))
+    viewportHeight = math.max(1, tonumber(viewportHeight) or 1)
+    if count == 0 then
+        return viewportHeight
+    end
+    local last = UI.ProfileRowLayout(count)
+    return math.max(viewportHeight, last.top + last.height)
+end
+
 function UI.ScrollingEditHeight(viewHeight, textHeight)
     return math.max(viewHeight, (textHeight or 0) + 20)
 end
@@ -520,7 +538,21 @@ function UI:CreateProfilesView()
     local list = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
     list:SetPoint("TOPLEFT", 8, -64)
     list:SetSize(listWidth, 130)
-    self.profileList = list
+    self.profileListFrame = list
+    local listScroll = CreateFrame(
+        "ScrollFrame",
+        nil,
+        list,
+        "UIPanelScrollFrameTemplate"
+    )
+    listScroll:SetPoint("TOPLEFT", 7, -6)
+    listScroll:SetPoint("BOTTOMRIGHT", -25, 6)
+    self.profileListScroll = listScroll
+    local listContent = CreateFrame("Frame", nil, listScroll)
+    listContent:SetSize(listWidth - 44, 118)
+    listScroll:SetScrollChild(listContent)
+    self.profileList = listContent
+    self.profileListViewportHeight = 118
 
     local details = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
     details:SetPoint("TOPLEFT", 8, -202)
@@ -925,10 +957,11 @@ function UI:AcquireProfileRow(index)
     end
 
     row = CreateFrame("Button", nil, self.profileList)
-    local rowWidth = self.profileList:GetWidth() - 24
+    local rowWidth = self.profileList:GetWidth()
     local bestColumnX = math.floor(rowWidth * 0.59)
-    row:SetSize(rowWidth, 58)
-    row:SetPoint("TOPLEFT", 8, -7 - ((index - 1) * 59))
+    local layout = UI.ProfileRowLayout(index)
+    row:SetSize(rowWidth, layout.height)
+    row:SetPoint("TOPLEFT", 0, -layout.top)
     row.highlight = row:CreateTexture(nil, "BACKGROUND")
     row.highlight:SetAllPoints()
     row.highlight:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
@@ -936,27 +969,27 @@ function UI:AcquireProfileRow(index)
     row.highlight:SetAlpha(0.35)
     row.highlight:Hide()
     row.check = row:CreateTexture(nil, "ARTWORK")
-    row.check:SetSize(20, 20)
-    row.check:SetPoint("LEFT", 6, 0)
+    row.check:SetSize(16, 16)
+    row.check:SetPoint("LEFT", 3, 0)
     row.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(44, 44)
-    row.icon:SetPoint("LEFT", 34, 0)
+    row.icon:SetSize(28, 28)
+    row.icon:SetPoint("LEFT", 24, 0)
     row.iconBorder = row:CreateTexture(nil, "OVERLAY")
-    row.iconBorder:SetSize(56, 56)
+    row.iconBorder:SetSize(36, 36)
     row.iconBorder:SetPoint("CENTER", row.icon, "CENTER", 0, 0)
     row.iconBorder:SetTexture("Interface\\Buttons\\UI-Quickslot2")
     row.name = createLabel(row, "", "GameFontHighlightLarge")
-    row.name:SetPoint("LEFT", 94, 0)
-    row.name:SetWidth(bestColumnX - 112)
+    row.name:SetPoint("LEFT", 64, 0)
+    row.name:SetWidth(bestColumnX - 76)
     row.name:SetWordWrap(false)
-    setFontSize(row.name, 16)
+    setFontSize(row.name, 14)
     row.bestFor = createLabel(row, "", "GameFontHighlight")
     row.bestFor:SetPoint("LEFT", bestColumnX, 0)
     row.bestFor:SetWidth(rowWidth - bestColumnX - 18)
-    row.bestFor:SetHeight(34)
+    row.bestFor:SetHeight(30)
     row.bestFor:SetNonSpaceWrap(true)
-    setFontSize(row.bestFor, 13)
+    setFontSize(row.bestFor, 12)
     row:SetScript("OnEnter", function(self)
         self.highlight:Show()
     end)
@@ -994,6 +1027,15 @@ function UI:RefreshProfiles()
     local selected = AutoMod.Profiles:Selected(self.database)
     local active = AutoMod.Profiles:Active(self.database)
     AutoMod.Preset = selected
+
+    self.profileList:SetHeight(UI.ProfileListContentHeight(
+        #profiles,
+        self.profileListViewportHeight
+    ))
+    if #profiles == 0 then
+        self.profileListScroll:SetVerticalScroll(0)
+    end
+    self.profileListScroll:UpdateScrollChildRect()
 
     for index, profile in ipairs(profiles) do
         local row = self:AcquireProfileRow(index)
