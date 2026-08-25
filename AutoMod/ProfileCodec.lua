@@ -11,6 +11,12 @@ local Codec = {
     MAX_DESCRIPTION_LENGTH = 500,
     MAX_USAGE_NOTES = 50,
     MAX_USAGE_NOTE_LENGTH = 500,
+    MAX_NOTE_TABS = 6,
+    MAX_NOTE_TAB_ID_LENGTH = 24,
+    MAX_NOTE_TAB_TITLE_LENGTH = 20,
+    MAX_NOTE_ROWS_PER_TAB = 50,
+    MAX_NOTE_TEXTS_PER_TAB = 50,
+    MAX_NOTE_FIELD_LENGTH = 500,
 }
 AutoMod.ProfileCodec = Codec
 
@@ -139,6 +145,9 @@ local FIELD_RECORDS = {
     definition = true,
     macro = true,
     note = true,
+    note_row = true,
+    note_tab = true,
+    note_text = true,
     variable = true,
 }
 
@@ -201,6 +210,45 @@ local function validateImportLimits(profile)
     for _, note in ipairs(notes) do
         if #tostring(note) > Codec.MAX_USAGE_NOTE_LENGTH then
             return failure("An imported profile usage note is too long.")
+        end
+    end
+
+    local noteTabs = profile.noteTabs or {}
+    if #noteTabs > Codec.MAX_NOTE_TABS then
+        return failure("Imported profile has too many note tabs.")
+    end
+    for _, tab in ipairs(noteTabs) do
+        if #tostring(tab.id or "") > Codec.MAX_NOTE_TAB_ID_LENGTH then
+            return failure("An imported note tab identifier is too long.")
+        end
+        if #tostring(tab.title or "") > Codec.MAX_NOTE_TAB_TITLE_LENGTH then
+            return failure("An imported note tab title is too long.")
+        end
+        if #(tab.rows or {}) > Codec.MAX_NOTE_ROWS_PER_TAB then
+            return failure("An imported note tab has too many rows.")
+        end
+        if #(tab.text or {}) > Codec.MAX_NOTE_TEXTS_PER_TAB then
+            return failure("An imported note tab has too many text blocks.")
+        end
+        for _, text in ipairs(tab.text or {}) do
+            if #tostring(text) > Codec.MAX_NOTE_FIELD_LENGTH then
+                return failure("An imported note text block is too long.")
+            end
+        end
+        for _, noteRow in ipairs(tab.rows or {}) do
+            for _, key in ipairs({
+                "input",
+                "action",
+                "when",
+                "next",
+                "icon",
+            }) do
+                if #tostring(noteRow[key] or "")
+                    > Codec.MAX_NOTE_FIELD_LENGTH
+                then
+                    return failure("An imported note row field is too long.")
+                end
+            end
         end
     end
 
@@ -296,11 +344,43 @@ function Codec.Export(profile)
         }, "\t"),
     }
 
-    for _, note in ipairs(profile.usageNotes or {}) do
-        lines[#lines + 1] = table.concat({
-            "note",
-            encode(note),
-        }, "\t")
+    if #(profile.noteTabs or {}) > 0 then
+        for _, tab in ipairs(profile.noteTabs) do
+            lines[#lines + 1] = table.concat({
+                "note_tab",
+                encode(tab.id),
+                encode(tab.title),
+                encode(tab.format),
+            }, "\t")
+            if tab.format == "structured" then
+                for _, noteRow in ipairs(tab.rows or {}) do
+                    lines[#lines + 1] = table.concat({
+                        "note_row",
+                        encode(tab.id),
+                        encode(noteRow.input),
+                        encode(noteRow.action),
+                        encode(noteRow.when),
+                        encode(noteRow.next),
+                        encode(noteRow.icon),
+                    }, "\t")
+                end
+            else
+                for _, text in ipairs(tab.text or {}) do
+                    lines[#lines + 1] = table.concat({
+                        "note_text",
+                        encode(tab.id),
+                        encode(text),
+                    }, "\t")
+                end
+            end
+        end
+    else
+        for _, note in ipairs(profile.usageNotes or {}) do
+            lines[#lines + 1] = table.concat({
+                "note",
+                encode(note),
+            }, "\t")
+        end
     end
 
     for _, variable in ipairs(profile.variables or {}) do
@@ -382,6 +462,7 @@ function Codec.Decode(text, planner, metadata)
     end
 
     local profile
+    local noteTabsByID = {}
     local ended = false
     for lineNumber = 2, #lines do
         local line = lines[lineNumber]
@@ -398,7 +479,7 @@ function Codec.Decode(text, planner, metadata)
             local row = fields(normalizedLine)
             local recordType = row[1]
             local countError
-            local spacedRecord = line:match("^([%a]+)%s")
+            local spacedRecord = line:match("^([%a_]+)%s")
             if #row == 1 and FIELD_RECORDS[spacedRecord] then
                 return failure(
                     "Line "
@@ -465,6 +546,7 @@ function Codec.Decode(text, planner, metadata)
                     autoApply = autoApply,
                     description = description,
                     usageNotes = {},
+                    noteTabs = {},
                     variables = {},
                     requirements = {
                         class = class ~= "" and class or nil,
@@ -499,7 +581,147 @@ function Codec.Decode(text, planner, metadata)
                     if err then
                         return failure(err)
                     end
+                    if #profile.noteTabs > 0 then
+                        return failure(
+                            "Do not mix legacy notes with note tabs."
+                        )
+                    end
                     profile.usageNotes[#profile.usageNotes + 1] = note
+                elseif recordType == "note_tab" then
+                    countError = expectFields(row, 4, lineNumber)
+                    if countError then
+                        return failure(countError)
+                    end
+                    if #profile.usageNotes > 0 then
+                        return failure(
+                            "Do not mix legacy notes with note tabs."
+                        )
+                    end
+                    local id, idError = decodedField(row, 2, lineNumber)
+                    local title, titleError =
+                        decodedField(row, 3, lineNumber)
+                    local format, formatError =
+                        decodedField(row, 4, lineNumber)
+                    local parseError = idError
+                        or titleError
+                        or formatError
+                    if parseError then
+                        return failure(parseError)
+                    end
+                    if not string.match(id, "^[a-z][a-z0-9_]*$") then
+                        return failure(
+                            "Line "
+                                .. lineNumber
+                                .. ": note tab identifiers need lowercase letters, numbers, or underscores."
+                        )
+                    end
+                    if noteTabsByID[id] then
+                        return failure(
+                            'Duplicate note tab "' .. id .. '".'
+                        )
+                    end
+                    if title == "" then
+                        return failure(
+                            "Line "
+                                .. lineNumber
+                                .. ": enter a note tab title."
+                        )
+                    end
+                    if format ~= "structured" and format ~= "freeform" then
+                        return failure(
+                            "Line "
+                                .. lineNumber
+                                .. ": note tab format must be structured or freeform."
+                        )
+                    end
+                    local tab = {
+                        id = id,
+                        title = title,
+                        format = format,
+                        rows = {},
+                        text = {},
+                    }
+                    profile.noteTabs[#profile.noteTabs + 1] = tab
+                    noteTabsByID[id] = tab
+                elseif recordType == "note_text" then
+                    countError = expectFields(row, 3, lineNumber)
+                    if countError then
+                        return failure(countError)
+                    end
+                    local tabID, tabIDError =
+                        decodedField(row, 2, lineNumber)
+                    local text, textError =
+                        decodedField(row, 3, lineNumber)
+                    if tabIDError or textError then
+                        return failure(tabIDError or textError)
+                    end
+                    local tab = noteTabsByID[tabID]
+                    if not tab then
+                        return failure(
+                            "Declare note tab "
+                                .. tabID
+                                .. " before its content."
+                        )
+                    end
+                    if tab.format ~= "freeform" then
+                        return failure(
+                            'Note tab "'
+                                .. tabID
+                                .. '" is structured and cannot contain note text.'
+                        )
+                    end
+                    if text == "" then
+                        return failure(
+                            "Line "
+                                .. lineNumber
+                                .. ": note text cannot be empty."
+                        )
+                    end
+                    tab.text[#tab.text + 1] = text
+                elseif recordType == "note_row" then
+                    countError = expectFields(row, 7, lineNumber)
+                    if countError then
+                        return failure(countError)
+                    end
+                    local values = {}
+                    local parseError
+                    for index = 2, 7 do
+                        values[index], parseError =
+                            decodedField(row, index, lineNumber)
+                        if parseError then
+                            return failure(parseError)
+                        end
+                    end
+                    local tabID = values[2]
+                    local tab = noteTabsByID[tabID]
+                    if not tab then
+                        return failure(
+                            "Declare note tab "
+                                .. tabID
+                                .. " before its content."
+                        )
+                    end
+                    if tab.format ~= "structured" then
+                        return failure(
+                            'Note tab "'
+                                .. tabID
+                                .. '" is freeform and cannot contain note rows.'
+                        )
+                    end
+                    if values[3] == "" or values[4] == "" then
+                        return failure(
+                            "Line "
+                                .. lineNumber
+                                .. ": a note row needs an input and an action."
+                        )
+                    end
+                    tab.rows[#tab.rows + 1] = {
+                        input = values[3],
+                        action = values[4],
+                        when = values[5],
+                        next = values[6],
+                        icon = values[7],
+                    }
                 elseif recordType == "variable" then
                     countError = expectFields(row, 4, lineNumber)
                     if countError then

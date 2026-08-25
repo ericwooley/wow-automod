@@ -181,4 +181,152 @@ Test.run("rejects old profile text", function()
     Test.truthy(string.find(result.error, "AUTOMOD_PROFILE_V2", 1, true))
 end)
 
+Test.run("decodes structured and free-form note tabs", function()
+    local text = table.concat({
+        "AUTOMOD_PROFILE_V2",
+        "definition<TAB>1<TAB>0<TAB>Solo questing setup.<TAB>MAGE<TAB>Gnome",
+        "note_tab<TAB>quick<TAB>Quick<TAB>structured",
+        "note_row<TAB>quick<TAB>1 / MB5<TAB>Frostbolt<TAB>Pull or steady attack<TAB>Keep distance<TAB>Frostbolt",
+        "note_tab<TAB>caveats<TAB>Caveats<TAB>freeform",
+        "note_text<TAB>caveats<TAB>Keep movement keys unchanged.",
+        "end",
+    }, "\n")
+    local decoded = Codec.Decode(
+        text,
+        namespace.Planner,
+        { id = "solo", title = "Solo" }
+    )
+
+    Test.truthy(decoded.ok, decoded.error)
+    Test.equal(#decoded.profile.noteTabs, 2)
+    Test.equal(decoded.profile.noteTabs[1].id, "quick")
+    Test.equal(decoded.profile.noteTabs[1].rows[1].action, "Frostbolt")
+    Test.equal(decoded.profile.noteTabs[1].rows[1].icon, "Frostbolt")
+    Test.equal(decoded.profile.noteTabs[2].format, "freeform")
+    Test.equal(
+        decoded.profile.noteTabs[2].text[1],
+        "Keep movement keys unchanged."
+    )
+end)
+
+Test.run("round trips note tabs", function()
+    local profile = {
+        id = "solo",
+        title = "Solo",
+        version = 1,
+        autoApply = false,
+        description = "Solo questing setup.",
+        requirements = { class = "MAGE", race = "Gnome" },
+        usageNotes = {},
+        noteTabs = {
+            {
+                id = "pull",
+                title = "Pull",
+                format = "structured",
+                rows = {
+                    {
+                        input = "1",
+                        action = "Frostbolt",
+                        when = "At range",
+                        next = "Wand",
+                        icon = 135846,
+                    },
+                },
+            },
+            {
+                id = "setup",
+                title = "Setup",
+                format = "freeform",
+                text = { "Create food before travel." },
+            },
+        },
+        variables = {},
+        macros = {},
+        actions = {},
+        bindings = {},
+        cvars = {},
+    }
+    local exported = Codec.Export(profile)
+    local decoded = Codec.Decode(
+        exported,
+        namespace.Planner,
+        { id = profile.id, title = profile.title }
+    )
+
+    Test.truthy(decoded.ok, decoded.error)
+    Test.equal(decoded.profile.noteTabs[1].rows[1].icon, "135846")
+    Test.equal(decoded.profile.noteTabs[2].text[1], "Create food before travel.")
+end)
+
+Test.run("rejects duplicate note tab identifiers", function()
+    local text = table.concat({
+        "AUTOMOD_PROFILE_V2",
+        "definition<TAB>1<TAB>0<TAB>Solo setup.<TAB>MAGE<TAB>Gnome",
+        "note_tab<TAB>quick<TAB>Quick<TAB>structured",
+        "note_tab<TAB>quick<TAB>Pull<TAB>structured",
+        "end",
+    }, "\n")
+    local decoded = Codec.Decode(
+        text,
+        namespace.Planner,
+        { id = "solo", title = "Solo" }
+    )
+
+    Test.falsy(decoded.ok)
+    Test.truthy(string.find(decoded.error, "Duplicate note tab", 1, true))
+end)
+
+Test.run("requires note tabs before their content", function()
+    local text = table.concat({
+        "AUTOMOD_PROFILE_V2",
+        "definition<TAB>1<TAB>0<TAB>Solo setup.<TAB>MAGE<TAB>Gnome",
+        "note_row<TAB>quick<TAB>1<TAB>Frostbolt<TAB>Pull<TAB><TAB>Frostbolt",
+        "end",
+    }, "\n")
+    local decoded = Codec.Decode(
+        text,
+        namespace.Planner,
+        { id = "solo", title = "Solo" }
+    )
+
+    Test.falsy(decoded.ok)
+    Test.truthy(string.find(decoded.error, "Declare note tab", 1, true))
+end)
+
+Test.run("rejects the wrong content for a note tab", function()
+    local text = table.concat({
+        "AUTOMOD_PROFILE_V2",
+        "definition<TAB>1<TAB>0<TAB>Solo setup.<TAB>MAGE<TAB>Gnome",
+        "note_tab<TAB>quick<TAB>Quick<TAB>structured",
+        "note_text<TAB>quick<TAB>Press 1.",
+        "end",
+    }, "\n")
+    local decoded = Codec.Decode(
+        text,
+        namespace.Planner,
+        { id = "solo", title = "Solo" }
+    )
+
+    Test.falsy(decoded.ok)
+    Test.truthy(string.find(decoded.error, "structured", 1, true))
+end)
+
+Test.run("rejects mixed legacy notes and note tabs", function()
+    local text = table.concat({
+        "AUTOMOD_PROFILE_V2",
+        "definition<TAB>1<TAB>0<TAB>Solo setup.<TAB>MAGE<TAB>Gnome",
+        "note<TAB>Press 1.",
+        "note_tab<TAB>quick<TAB>Quick<TAB>structured",
+        "end",
+    }, "\n")
+    local decoded = Codec.Decode(
+        text,
+        namespace.Planner,
+        { id = "solo", title = "Solo" }
+    )
+
+    Test.falsy(decoded.ok)
+    Test.truthy(string.find(decoded.error, "Do not mix", 1, true))
+end)
+
 Test.finish()

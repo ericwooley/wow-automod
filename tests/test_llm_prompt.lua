@@ -156,6 +156,40 @@ Test.run("includes saved global instructions in every prompt", function()
     ))
 end)
 
+Test.run("defines structured and free-form note tab records", function()
+    local prompt = namespace.LLMPrompt.Build(
+        context,
+        namespace.ProfileCodec.Export(selectedProfile),
+        selectedProfile,
+        "replace"
+    )
+
+    Test.truthy(string.find(
+        prompt,
+        "note_tab<TAB>id<TAB>title<TAB>format",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "note_row<TAB>tab-id<TAB>input<TAB>action<TAB>when<TAB>next<TAB>icon",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "note_text<TAB>tab-id<TAB>text",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "note_tab 4, note_text 3, note_row 7",
+        1,
+        true
+    ))
+end)
+
 Test.run("asks placement preferences and approves the plan once", function()
     local prompt = namespace.LLMPrompt.Build(
         context,

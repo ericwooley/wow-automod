@@ -19,8 +19,35 @@ end
 
 local function joinedUsageNotes(profile)
     local notes = {}
-    for _, note in ipairs(profile.usageNotes or {}) do
-        notes[#notes + 1] = tostring(note)
+    if #(profile.noteTabs or {}) > 0 then
+        for _, tab in ipairs(profile.noteTabs) do
+            notes[#notes + 1] = tostring(tab.title or "Notes")
+            if tab.format == "structured" then
+                for _, noteRow in ipairs(tab.rows or {}) do
+                    local fields = {
+                        tostring(noteRow.input or "")
+                            .. ": "
+                            .. tostring(noteRow.action or ""),
+                    }
+                    if tostring(noteRow.when or "") ~= "" then
+                        fields[#fields + 1] = tostring(noteRow.when)
+                    end
+                    if tostring(noteRow.next or "") ~= "" then
+                        fields[#fields + 1] =
+                            "Next: " .. tostring(noteRow.next)
+                    end
+                    notes[#notes + 1] = table.concat(fields, " | ")
+                end
+            else
+                for _, text in ipairs(tab.text or {}) do
+                    notes[#notes + 1] = tostring(text)
+                end
+            end
+        end
+    else
+        for _, note in ipairs(profile.usageNotes or {}) do
+            notes[#notes + 1] = tostring(note)
+        end
     end
     return table.concat(notes, "\n")
 end

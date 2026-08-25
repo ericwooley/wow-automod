@@ -150,8 +150,19 @@ The next line defines the behavior:
 definition<TAB>version<TAB>auto-apply<TAB>description<TAB>class-token<TAB>race
 ```
 
-The definition can then contain `note`, `variable`, `macro`, `action`,
-`binding`, and `cvar` records. The final line must contain only `end`.
+The definition can then contain note tabs, requested values, macros, actions,
+keys, and supported game settings. The final line must contain only `end`.
+
+Use these records to add compact note tabs:
+
+```text
+note_tab<TAB>id<TAB>title<TAB>structured
+note_row<TAB>id<TAB>input<TAB>action<TAB>when<TAB>next<TAB>icon
+note_tab<TAB>caveats<TAB>Caveats<TAB>freeform
+note_text<TAB>caveats<TAB>Important information for the player.
+```
+
+AutoMod still reads old `note` records. New profiles should use note tabs.
 
 The visible `<TAB>` token separates fields. AutoMod converts each token during
 validation. The LLM instructions contain the complete record rules and a valid

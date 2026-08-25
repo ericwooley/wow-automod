@@ -61,36 +61,38 @@ Test.run("keeps the profile window compact", function()
     Test.equal(size.height, 600)
 end)
 
+Test.run("sizes multiline inputs from measured text", function()
+    Test.equal(namespace.UI.ScrollingEditHeight(180, 0), 180)
+    Test.equal(namespace.UI.ScrollingEditHeight(180, 240), 260)
+end)
+
 Test.run("keeps every profile tab clickable", function()
-    local tabStates = {}
+    local selectedFrame
+    local selectedID
+    local parent = {}
     local tabs = {}
-    for _, id in ipairs({ "profiles", "editor", "instructions" }) do
+    for index, id in ipairs({ "profiles", "editor", "instructions" }) do
         tabs[id] = {
-            selection = {
-                SetShown = function(_, shown)
-                    tabStates[id].selected = shown
-                end,
-            },
-            SetButtonState = function(_, state, locked)
-                tabStates[id] = {
-                    state = state,
-                    locked = locked,
-                }
+            GetID = function()
+                return index
+            end,
+            GetParent = function()
+                return parent
             end,
         }
     end
 
-    namespace.UI.ConfigureTabStates(tabs, "profiles")
+    namespace.UI.ConfigureTabStates(
+        tabs,
+        "profiles",
+        function(frame, id)
+            selectedFrame = frame
+            selectedID = id
+        end
+    )
 
-    Test.equal(tabStates.profiles.state, "PUSHED")
-    Test.falsy(tabStates.profiles.locked)
-    Test.truthy(tabStates.profiles.selected)
-    Test.equal(tabStates.editor.state, "NORMAL")
-    Test.falsy(tabStates.editor.locked)
-    Test.falsy(tabStates.editor.selected)
-    Test.equal(tabStates.instructions.state, "NORMAL")
-    Test.falsy(tabStates.instructions.locked)
-    Test.falsy(tabStates.instructions.selected)
+    Test.equal(selectedFrame, parent)
+    Test.equal(selectedID, 1)
 end)
 
 Test.run("builds beginner-facing profile details", function()
@@ -100,6 +102,37 @@ Test.run("builds beginner-facing profile details", function()
     Test.equal(details.controls[1], "1: Main attack")
     Test.equal(details.controls[2], "Mouse Button 4: Instant attack")
     Test.equal(details.notes[1], "Press 1 for Frostbolt.")
+end)
+
+Test.run("summarizes note tabs in profile details", function()
+    local candidate = {
+        description = "Questing setup.",
+        noteTabs = {
+            {
+                format = "structured",
+                rows = {
+                    {
+                        input = "1 / MB5",
+                        action = "Frostbolt",
+                        when = "Pull or steady attack",
+                    },
+                },
+            },
+            {
+                format = "freeform",
+                text = { "Keep movement keys unchanged." },
+            },
+        },
+        actions = {},
+        bindings = {},
+    }
+    local details = namespace.UI.ProfileDetails(candidate)
+
+    Test.equal(
+        details.notes[1],
+        "1 / MB5: Frostbolt. Pull or steady attack"
+    )
+    Test.equal(details.notes[2], "Keep movement keys unchanged.")
 end)
 
 Test.run("describes bindings with familiar labels", function()

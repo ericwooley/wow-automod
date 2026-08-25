@@ -155,11 +155,21 @@ function UI.FrameSize(parentWidth, parentHeight)
     }
 end
 
-function UI.ConfigureTabStates(tabs, activeView)
-    for id, tab in pairs(tabs) do
-        tab:SetButtonState(id == activeView and "PUSHED" or "NORMAL", false)
-        tab.selection:SetShown(id == activeView)
+function UI.ScrollingEditHeight(viewHeight, textHeight)
+    return math.max(viewHeight, (textHeight or 0) + 20)
+end
+
+function UI.ConfigureTabStates(
+    tabs,
+    activeView,
+    setTab
+)
+    local tab = tabs[activeView]
+    if not tab then
+        return
     end
+    setTab = setTab or PanelTemplates_SetTab
+    setTab(tab:GetParent(), tab:GetID())
 end
 
 local function resolveProfileIcon(profile)
@@ -211,8 +221,28 @@ function UI.ProfileDetails(profile)
     end
 
     local notes = {}
-    for _, note in ipairs(profile.usageNotes or {}) do
-        notes[#notes + 1] = tostring(note)
+    if #(profile.noteTabs or {}) > 0 then
+        for _, tab in ipairs(profile.noteTabs) do
+            if tab.format == "structured" then
+                for _, noteRow in ipairs(tab.rows or {}) do
+                    local text = tostring(noteRow.input or "")
+                        .. ": "
+                        .. tostring(noteRow.action or "")
+                    if tostring(noteRow.when or "") ~= "" then
+                        text = text .. ". " .. tostring(noteRow.when)
+                    end
+                    notes[#notes + 1] = text
+                end
+            else
+                for _, text in ipairs(tab.text or {}) do
+                    notes[#notes + 1] = tostring(text)
+                end
+            end
+        end
+    else
+        for _, note in ipairs(profile.usageNotes or {}) do
+            notes[#notes + 1] = tostring(note)
+        end
     end
 
     return {
@@ -351,8 +381,16 @@ local function createScrollingEdit(parent, width, height)
     local input = createInput(scroll, width - 30, height, true)
     input:SetMaxLetters(65535)
     scroll:SetScrollChild(input)
+    local measure = scroll:CreateFontString(nil, "ARTWORK", "ChatFontNormal")
+    measure:SetWidth(width - 46)
+    measure:SetNonSpaceWrap(true)
+    measure:SetAlpha(0)
     input:SetScript("OnTextChanged", function(self)
-        self:SetHeight(math.max(height, self:GetStringHeight() + 20))
+        measure:SetText(self:GetText() or "")
+        self:SetHeight(UI.ScrollingEditHeight(
+            height,
+            measure:GetStringHeight()
+        ))
     end)
     return scroll, input
 end
@@ -395,28 +433,32 @@ end
 function UI:CreateTabs()
     self.tabs = {}
     local labels = {
-        { id = "profiles", text = "Profiles", width = 190 },
-        { id = "editor", text = "Add Profile", width = 190 },
-        { id = "instructions", text = "Instructions", width = 190 },
+        { id = "profiles", text = "Profiles", width = 120 },
+        { id = "editor", text = "Add Profile", width = 140 },
+        { id = "instructions", text = "Instructions", width = 140 },
     }
     local previous
-    for _, spec in ipairs(labels) do
+    for index, spec in ipairs(labels) do
         local tabID = spec.id
-        local button = createButton(self.frame, spec.text, spec.width, 30)
-        button:SetPoint(
-            "TOPLEFT",
-            previous or self.frame,
-            previous and "TOPRIGHT" or "TOPLEFT",
-            previous and 6 or 20,
-            previous and 0 or -38
+        local button = CreateFrame(
+            "Button",
+            "AutoModFrameTab" .. index,
+            self.frame,
+            "CharacterFrameTabButtonTemplate"
         )
-        button.selection = button:CreateTexture(nil, "ARTWORK")
-        button.selection:SetAllPoints()
-        button.selection:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-        button.selection:SetBlendMode("ADD")
-        button.selection:SetAlpha(0.32)
-        button.selection:Hide()
-        setFontSize(button:GetFontString(), 14)
+        button:SetID(index)
+        button:SetText(spec.text)
+        button:SetFrameLevel(self.frame:GetFrameLevel() + 20)
+        if index == 1 then
+            button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 20, -29)
+        else
+            button:SetPoint("LEFT", previous, "RIGHT", -16, 0)
+        end
+        if type(PanelTemplates_TabResize) == "function" then
+            PanelTemplates_TabResize(button, 0, nil, 70, spec.width)
+        else
+            button:SetWidth(spec.width)
+        end
         button:SetScript("OnClick", function()
             if tabID == "editor" then
                 self:BeginAdd()
@@ -426,6 +468,11 @@ function UI:CreateTabs()
         end)
         self.tabs[tabID] = button
         previous = button
+    end
+    if type(PanelTemplates_SetNumTabs) == "function" then
+        PanelTemplates_SetNumTabs(self.frame, #labels)
+    else
+        self.frame.numTabs = #labels
     end
 end
 

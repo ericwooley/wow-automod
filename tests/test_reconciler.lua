@@ -58,6 +58,40 @@ Test.run("applies a new active profile revision", function()
     Test.equal(database.currentControlNotes, "Press 1 for Frostbolt.")
 end)
 
+Test.run("stores note tab content with the applied profile", function()
+    local deps = dependencies()
+    local candidate = profile()
+    candidate.usageNotes = {}
+    candidate.noteTabs = {
+        {
+            title = "Quick",
+            format = "structured",
+            rows = {
+                {
+                    input = "1",
+                    action = "Frostbolt",
+                    when = "At range",
+                    next = "Keep distance",
+                },
+            },
+        },
+        {
+            title = "Caveats",
+            format = "freeform",
+            text = { "Keep movement keys unchanged." },
+        },
+    }
+    local database = {}
+
+    Reconciler.Reconcile(candidate, database, deps)
+
+    Test.equal(
+        database.currentControlNotes,
+        "Quick\n1: Frostbolt | At range | Next: Keep distance\n"
+            .. "Caveats\nKeep movement keys unchanged."
+    )
+end)
+
 Test.run("does not apply the same revision twice", function()
     local deps = dependencies()
     local database = {

@@ -1,53 +1,71 @@
-# AutoMod Compact Profile Design QA
+# AutoMod Notes and Navigation Design QA
 
 ## Sources
 
-- Source visual truth: `/var/folders/d_/rtb2vrp10vx0t0pylkb8hzcc0000gn/T/codex-clipboard-dba63028-3ce0-4596-8f71-27646f103117.png`
-- Implementation: `/Users/ericwooley/.codex/visualizations/2026/08/24/automod-profile-qa/implementation-compact-final.png`
-- Update view: `/Users/ericwooley/.codex/visualizations/2026/08/24/automod-profile-qa/implementation-compact-update.png`
-- Source pixels: 3382 by 1417.
-- Implementation pixels: 1835 by 768.
-- Live game viewport: 1835 by 768 logical pixels at 1x capture density.
-- Density normalization: The source uses approximately 1.843 times the implementation density. Both images use the same 2.39 to 1 viewport shape.
-- State: The leveling profile is selected and active.
+- Main reference: `/var/folders/d_/rtb2vrp10vx0t0pylkb8hzcc0000gn/T/codex-clipboard-a6f8a9e5-34d3-4daf-a2a0-827fe726f411.png`
+- Notes defect reference: `/var/folders/d_/rtb2vrp10vx0t0pylkb8hzcc0000gn/T/codex-clipboard-d066bd04-ad53-463b-bce6-1b8d35fa009d.png`
+- Notes trim reference: `/var/folders/d_/rtb2vrp10vx0t0pylkb8hzcc0000gn/T/codex-clipboard-36070ca3-612c-4f50-b35b-e2768a27aebf.png`
+- Profiles result: `/Users/ericwooley/.codex/visualizations/2026/08/25/automod-tabs-notes/profiles.jpeg`
+- Add Profile result: `/Users/ericwooley/.codex/visualizations/2026/08/25/automod-tabs-notes/addProfile.jpeg`
+- Instructions result: `/Users/ericwooley/.codex/visualizations/2026/08/25/automod-tabs-notes/instructions.jpeg`
+- Structured Notes result: `/Users/ericwooley/.codex/visualizations/2026/08/25/automod-tabs-notes/notesQuickClean.jpeg`
+- Free-form Notes result: `/Users/ericwooley/.codex/visualizations/2026/08/25/automod-tabs-notes/notesFinal.jpeg`
+- Live viewport: 1835 by 768 pixels at 1x capture density.
+- Main state: The leveling profile is selected and active.
+- Notes state: The free-form tab is active in the compact unlocked window.
 
 ## Full-view comparison
 
-- The source fills almost the full viewport. The implementation uses a centered 1000 by 600 game-unit dialog.
-- The compact dialog preserves the title, tabs, helper ribbon, profile list, details, icons, check, and actions.
-- The compact dialog leaves the game, quest tracker, chat, action bars, and damage meter visible.
-- The new frame reduces unused panel space and keeps the same native World of Warcraft visual language.
+- The main window uses the same centered title bar, inset borders, dark texture, gold headings, and red action buttons.
+- The main window keeps the compact 1000 by 600 game-unit size.
+- Native tabs replace the large button navigation and connect directly to the frame.
+- The Notes window leaves the game, action bars, chat, quest tracker, and combat meter visible.
+- The Notes window keeps the title, controls, content, inset, and tabs inside one frame.
 
 ## Focused comparison
 
-- The profile rows use smaller spacing while preserving readable names, Best For text, native icons, and the active check.
-- The purpose remains full width because it identifies the selected profile.
-- Main Controls and How To Use It share one row to reduce height.
-- Both detail columns show a short preview and a visible remaining-item count.
-- Update Profile keeps the editable profile name and definition in the compact frame.
-- The action buttons remain clear and preserve their previous order.
+- The Notes title stays inside the title bar and no longer overlaps the content.
+- The inset border encloses structured rows and free-form text.
+- The bottom tabs stay visible inside the footer at the minimum window size.
+- The frame and list move together during a drag.
+- The resize grip changes the complete window without detaching the content.
+- The main tabs use native selected and unselected states.
+- The three main views keep one consistent texture and trim system.
 
 ## Fidelity surfaces
 
-- Fonts and typography: Native World of Warcraft fonts remain readable at smaller sizes. Headings keep the gold hierarchy.
-- Spacing and layout rhythm: The dialog uses compact rows, smaller controls, and balanced two-column details without overlap.
-- Colors and visual tokens: Native dark panels, red buttons, gold text, green active state, and selected-row highlight remain unchanged.
-- Image quality and asset fidelity: All icons use native World of Warcraft textures and retain sharp native borders.
-- Copy and content: Beginner guidance remains visible. Longer profile details use explicit remaining-item counts instead of clipping.
+- Fonts: Native World of Warcraft fonts remain readable at the live game scale.
+- Typography: Gold headings and white body text preserve the existing hierarchy.
+- Spacing: Compact insets and row heights maximize information density without overlap.
+- Colors: Native dark panels, gold trim, red controls, and green active states remain consistent.
+- Images: Profile and spell icons use native World of Warcraft textures.
+- Copy: Each main view explains its task for a user who does not know AutoMod.
+
+## Interaction checks
+
+- Profiles, Add Profile, and Instructions switch through native tabs.
+- Quick and Notes switch through native bottom tabs.
+- Lock prevents movement and Unlock restores movement.
+- Drag moves the full Notes frame and its content.
+- Resize keeps the inset, content, tabs, and controls connected.
+- Instructions accepts multiline content without a Classic Era API error.
+- AutoMod produced no script error after the final reload.
+- Peddler produced an unrelated error during clicks while script errors were visible.
 
 ## Comparison history
 
-1. The source comparison found a P1 density problem because the dialog covered nearly the full viewport.
-2. The first compact pass reduced the frame and placed controls beside usage notes.
-3. The first compact screenshot found a P2 issue because the usage summary hid its remaining-item count.
-4. The final pass limited the usage preview to two items and showed `9 more`.
-5. The final profile and Update Profile screenshots show no overlap, clipping, or hidden persistent controls.
+1. The first Notes build let the frame move independently from its content.
+2. The second build placed tabs behind the frame edge.
+3. The third build used an incompatible inset reference in Classic Era.
+4. The final build creates its own native inset and places tabs inside the footer.
+5. The main window now uses native tabs instead of button-shaped tab copies.
+6. The Instructions tab now measures text with a FontString supported by Classic Era.
 
 ## Findings
 
 - P0 findings: 0
 - P1 findings: 0
 - P2 findings: 0
-- P3 follow-up: The user can request a smaller frame after using this version during normal play.
+- P3 findings: 0
 
 final result: passed
