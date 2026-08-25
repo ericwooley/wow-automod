@@ -209,6 +209,24 @@ Test.run("defines structured and free-form note tab records", function()
     ))
     Test.truthy(string.find(
         prompt,
+        "Always make the first note tab note_tab<TAB>overview<TAB>Overview<TAB>freeform.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "note_text<TAB>overview<TAB>Use the main action for combat.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Keep the Overview text as short as possible. State how the profile is organized and how the player should use it.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
         "Do not put all notes in one tab when the profile contains distinct topics.",
         1,
         true

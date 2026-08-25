@@ -167,13 +167,17 @@ keys, and supported game settings. The final line must contain only `end`.
 Use these records to add compact note tabs:
 
 ```text
+note_tab<TAB>overview<TAB>Overview<TAB>freeform
+note_text<TAB>overview<TAB>Briefly explain the profile design and basic use.
 note_tab<TAB>id<TAB>title<TAB>structured
 note_row<TAB>id<TAB>input<TAB>action<TAB>when<TAB>next<TAB>icon
 note_tab<TAB>caveats<TAB>Caveats<TAB>freeform
 note_text<TAB>caveats<TAB>Important information for the player.
 ```
 
-AutoMod still reads old `note` records. New profiles should use note tabs.
+Every new profile starts with a brief, freeform **Overview** tab. Use separate
+tabs for controls, combat flows, and caveats. AutoMod still reads old `note`
+records.
 
 Key bindings can use these Classic Era action slots:
 
