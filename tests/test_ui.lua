@@ -121,12 +121,18 @@ Test.run("removes the single-line texture from multiline editors", function()
     Test.equal(namespace.UI.InputTemplate(false), "InputBoxTemplate")
 end)
 
-Test.run("keeps every profile tab clickable", function()
+Test.run("keeps every main tab clickable", function()
     local selectedFrame
     local selectedID
     local parent = {}
     local tabs = {}
-    for index, id in ipairs({ "profiles", "editor", "instructions" }) do
+    for index, id in ipairs({
+        "profiles",
+        "editor",
+        "instructions",
+        "export",
+        "help",
+    }) do
         tabs[id] = {
             GetID = function()
                 return index
@@ -150,23 +156,26 @@ Test.run("keeps every profile tab clickable", function()
     Test.equal(selectedID, 1)
 end)
 
-Test.run("adds Help as a main tab", function()
+Test.run("adds character export and Help as main tabs", function()
     local tabs = namespace.UI.MainTabSpecs()
 
-    Test.equal(#tabs, 4)
-    Test.equal(tabs[4].id, "help")
-    Test.equal(tabs[4].text, "Help")
+    Test.equal(#tabs, 5)
+    Test.equal(tabs[4].id, "export")
+    Test.equal(tabs[4].text, "Character Export")
+    Test.equal(tabs[5].id, "help")
+    Test.equal(tabs[5].text, "Help")
 end)
 
 Test.run("organizes help by common tasks", function()
     local topics = namespace.UI.HelpTopicOrder()
 
-    Test.equal(#topics, 5)
+    Test.equal(#topics, 6)
     Test.equal(topics[1], "start")
     Test.equal(topics[2], "profiles")
     Test.equal(topics[3], "instructions")
     Test.equal(topics[4], "notes")
-    Test.equal(topics[5], "tips")
+    Test.equal(topics[5], "export")
+    Test.equal(topics[6], "tips")
 end)
 
 Test.run("starts each help topic with its purpose", function()
@@ -201,10 +210,11 @@ Test.run("explains the complete first profile flow", function()
     Test.truthy(string.find(text, "Apply Changes", 1, true))
 end)
 
-Test.run("explains profiles, instructions, and notes", function()
+Test.run("explains profiles, instructions, notes, and export", function()
     local profiles = namespace.UI.HelpText("profiles")
     local instructions = namespace.UI.HelpText("instructions")
     local notes = namespace.UI.HelpText("notes")
+    local export = namespace.UI.HelpText("export")
 
     Test.truthy(string.find(profiles, "green check", 1, true))
     Test.truthy(string.find(profiles, "Update Profile", 1, true))
@@ -222,6 +232,9 @@ Test.run("explains profiles, instructions, and notes", function()
     ))
     Test.truthy(string.find(notes, "Left-click", 1, true))
     Test.truthy(string.find(notes, "Lock", 1, true))
+    Test.truthy(string.find(export, "Character Export", 1, true))
+    Test.truthy(string.find(export, "Select All", 1, true))
+    Test.truthy(string.find(export, "does not send", 1, true))
 end)
 
 Test.run("collects less visible features in Tips", function()
@@ -399,6 +412,89 @@ Test.run("keeps an unsaved draft when instruction tabs change", function()
     Test.truthy(string.find(helpText, "every character", 1, true))
     Test.truthy(string.find(exampleText, "MMO mouse", 1, true))
     Test.equal(selectedTab, 2)
+end)
+
+Test.run("refreshes the standalone character export", function()
+    local captured = 0
+    local exportedContext
+    local displayedText
+    local cursorPosition
+    local scrollPosition
+    local statusText
+    namespace.API = {
+        CaptureCharacterExportContext = function()
+            captured = captured + 1
+            return { name = "Omamagadin" }
+        end,
+    }
+    namespace.CharacterExport = {
+        Build = function(context)
+            exportedContext = context
+            return "Standalone character snapshot"
+        end,
+    }
+
+    local view = setmetatable({
+        characterExportText = {
+            SetText = function(_, value)
+                displayedText = value
+            end,
+            SetCursorPosition = function(_, value)
+                cursorPosition = value
+            end,
+        },
+        characterExportScroll = {
+            SetVerticalScroll = function(_, value)
+                scrollPosition = value
+            end,
+        },
+        SetStatus = function(_, value)
+            statusText = value
+        end,
+    }, { __index = namespace.UI })
+
+    view:RefreshCharacterExport()
+
+    Test.equal(captured, 1)
+    Test.equal(exportedContext.name, "Omamagadin")
+    Test.equal(displayedText, "Standalone character snapshot")
+    Test.equal(cursorPosition, 0)
+    Test.equal(scrollPosition, 0)
+    Test.truthy(string.find(statusText, "ready to copy", 1, true))
+end)
+
+Test.run("shows a clear character export read error", function()
+    local displayed = 0
+    local statusText
+    namespace.API = {
+        CaptureCharacterExportContext = function()
+            error("unavailable test data")
+        end,
+    }
+    namespace.CharacterExport = {
+        Build = function()
+            error("the formatter must not run")
+        end,
+    }
+    local view = setmetatable({
+        characterExportText = {
+            SetText = function()
+                displayed = displayed + 1
+            end,
+        },
+        characterExportScroll = {},
+        SetStatus = function(_, value)
+            statusText = value
+        end,
+    }, { __index = namespace.UI })
+
+    view:RefreshCharacterExport()
+
+    Test.equal(displayed, 0)
+    Test.equal(
+        statusText,
+        "AutoMod could not read the current character. Choose Refresh Export to try again."
+    )
 end)
 
 Test.run("builds beginner-facing profile details", function()

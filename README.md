@@ -26,12 +26,13 @@ The latest release page is
 
 Enter `/automod` in the WoW chat box.
 
-AutoMod uses one window with four tabs:
+AutoMod uses one window with five tabs:
 
 - **Profiles** shows your profiles and their main controls.
 - **Add Profile** lets you name a profile and paste its definition.
 - **Instructions** stores preferences for this character or every character.
-- **Help** explains setup, profiles, instructions, notes, and useful shortcuts.
+- **Character Export** creates a current character snapshot for an LLM.
+- **Help** explains setup, profiles, instructions, export, notes, and shortcuts.
 
 The green check beside a profile means that profile is active. Selecting a
 different profile does not change your character.
@@ -83,6 +84,21 @@ profile when you update one.
 The LLM returns `AUTOMOD_PROFILE_V2` definition text. This text does not
 contain the profile name or an internal identifier.
 
+## Export Your Current Character
+
+AutoMod can collect a current character snapshot for an LLM. AutoMod reads the
+data inside WoW and sends nothing by itself.
+
+1. Open the **Character Export** tab.
+2. Choose **Refresh Export** after your character state changes.
+3. Choose **Select All**.
+4. Copy the selected text.
+5. Paste the text into your LLM and add your question.
+
+The snapshot includes your location, level, progress, stats, equipment, bag
+items, quests, spells, talents, skills, reputation, active effects, action
+bars, keys, and macros. The text also tells the LLM how to use the snapshot.
+
 ## Update a Profile
 
 1. Open the **Profiles** tab.
@@ -120,7 +136,8 @@ accidental movement.
 ## Help Tab
 
 Open **Help** for task steps inside the game. Choose **Start**, **Profiles**,
-**Instructions**, **Notes**, or **Tips** to find the related instructions.
+**Instructions**, **Notes**, **Export**, or **Tips** to find the related
+instructions.
 
 ## Commands
 

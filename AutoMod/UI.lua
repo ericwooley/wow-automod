@@ -65,6 +65,7 @@ local HELP_TOPIC_ORDER = {
     "profiles",
     "instructions",
     "notes",
+    "export",
     "tips",
 }
 
@@ -196,6 +197,36 @@ local HELP_TOPICS = {
                     "1. Choose Unlock when the notes window is locked.",
                     "2. Drag the title bar to move the window.",
                     "3. Choose Lock to prevent accidental movement.",
+                },
+            },
+        },
+    },
+    export = {
+        id = "export",
+        tab = "Export",
+        sections = {
+            {
+                heading = "WHY EXPORT YOUR CHARACTER",
+                lines = {
+                    "• Give an LLM the current character details it needs to answer specific questions.",
+                    "• Ask about your location, quests, equipment, inventory, abilities, controls, or next steps.",
+                },
+            },
+            {
+                heading = "HOW TO COPY THE CHARACTER SNAPSHOT",
+                lines = {
+                    "1. Open Character Export.",
+                    "2. Choose Refresh Export when your character state changed.",
+                    "3. Choose Select All, then copy the selected text.",
+                    "4. Paste the text into your LLM and add your question.",
+                },
+            },
+            {
+                heading = "HOW YOUR DATA MOVES",
+                lines = {
+                    "• AutoMod reads the current character data inside WoW.",
+                    "• AutoMod does not send the snapshot anywhere.",
+                    "• Your LLM receives the snapshot only when you copy and paste it.",
                 },
             },
         },
@@ -371,6 +402,7 @@ function UI.MainTabSpecs()
         { id = "profiles", text = "Profiles", width = 120 },
         { id = "editor", text = "Add Profile", width = 140 },
         { id = "instructions", text = "Instructions", width = 140 },
+        { id = "export", text = "Character Export", width = 160 },
         { id = "help", text = "Help", width = 100 },
     }
 end
@@ -1183,6 +1215,66 @@ function UI:CreateInstructionsView()
     end)
 end
 
+function UI:CreateCharacterExportView()
+    local panel = createPanel(self.content)
+    self.views.export = panel
+
+    local heading = createLabel(
+        panel,
+        "CHARACTER EXPORT",
+        "GameFontNormalLarge"
+    )
+    heading:SetPoint("TOPLEFT", 18, -16)
+    setFontColor(heading, COLORS.gold)
+
+    local help = createLabel(
+        panel,
+        "Refresh the snapshot, select all text, and copy it into your LLM. AutoMod reads your character but does not send anything.",
+        "GameFontHighlight"
+    )
+    help:SetPoint("TOPLEFT", 18, -44)
+    help:SetWidth(self.contentWidth - 36)
+
+    self.characterExportScroll, self.characterExportText =
+        createScrollingEdit(
+            panel,
+            self.contentWidth - 42,
+            self.contentHeight - 134
+        )
+    self.characterExportScroll:SetPoint("TOPLEFT", 18, -78)
+    self.characterExportText:SetMaxLetters(
+        AutoMod.CharacterExport.MAX_TEXT_LENGTH
+    )
+
+    self.refreshCharacterExportButton = createButton(
+        panel,
+        "Refresh Export",
+        190,
+        28
+    )
+    self.refreshCharacterExportButton:SetPoint("BOTTOMRIGHT", -214, 14)
+    self.refreshCharacterExportButton:SetScript("OnClick", function()
+        self:RefreshCharacterExport()
+    end)
+    self.selectCharacterExportButton = createButton(
+        panel,
+        "Select All",
+        190,
+        28
+    )
+    self.selectCharacterExportButton:SetPoint(
+        "LEFT",
+        self.refreshCharacterExportButton,
+        "RIGHT",
+        10,
+        0
+    )
+    self.selectCharacterExportButton:SetScript("OnClick", function()
+        self.characterExportText:SetFocus()
+        self.characterExportText:HighlightText()
+    end)
+end
+
 function UI:CreateHelpView()
     local panel = createPanel(self.content)
     self.views.help = panel
@@ -1199,6 +1291,7 @@ function UI:CreateHelpView()
         profiles = 105,
         instructions = 125,
         notes = 90,
+        export = 90,
         tips = 80,
     }
     for index, topicID in ipairs(UI.HelpTopicOrder()) do
@@ -1414,6 +1507,7 @@ function UI:Initialize(database, globalDatabase)
     self:CreateProfilesView()
     self:CreateEditorView()
     self:CreateInstructionsView()
+    self:CreateCharacterExportView()
     self:CreateHelpView()
     self:CreatePromptView()
     self:CreatePreviewView()
@@ -1515,6 +1609,8 @@ function UI:SetView(view)
             self.instructionScope or "character",
             true
         )
+    elseif view == "export" then
+        self:RefreshCharacterExport()
     elseif view == "help" then
         self:SetHelpTopic(self.helpTopic or "start")
     elseif view == "editor" then
@@ -1807,6 +1903,30 @@ function UI:SaveInstructions()
     )
     self.instructionDrafts[details.id] = text
     self:SetStatus(details.saved, COLORS.green)
+end
+
+function UI:RefreshCharacterExport()
+    local ok, text = pcall(function()
+        local context = AutoMod.API:CaptureCharacterExportContext()
+        return AutoMod.CharacterExport.Build(context)
+    end)
+    if not ok then
+        self:SetStatus(
+            "AutoMod could not read the current character. Choose Refresh Export to try again.",
+            COLORS.red
+        )
+        return
+    end
+
+    self.characterExportText:SetText(text)
+    if self.characterExportText.SetCursorPosition then
+        self.characterExportText:SetCursorPosition(0)
+    end
+    self.characterExportScroll:SetVerticalScroll(0)
+    self:SetStatus(
+        "The current character snapshot is ready to copy.",
+        COLORS.green
+    )
 end
 
 function UI:ShowLLMPrompt()
