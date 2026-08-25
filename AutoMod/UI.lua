@@ -172,6 +172,28 @@ function UI.FrameSize(parentWidth, parentHeight)
     }
 end
 
+function UI.ProfileGuidance(location)
+    if location == "empty" then
+        return "No profiles yet. Choose Add Profile, copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod."
+    end
+    return "Copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod."
+end
+
+function UI.ProfileViewLayout(profileCount, viewHeight)
+    local showGuidance = (tonumber(profileCount) or 0) == 0
+    local shift = showGuidance and 0 or 40
+    return {
+        showGuidance = showGuidance,
+        headerTop = 48 - shift,
+        listTop = 64 - shift,
+        detailsTop = 202 - shift,
+        detailHeight = math.max(
+            230,
+            (tonumber(viewHeight) or 0) - 252 + shift
+        ),
+    }
+end
+
 function UI.ProfileRowLayout(index)
     index = math.max(1, math.floor(tonumber(index) or 1))
     return {
@@ -598,6 +620,8 @@ function UI:CreateProfilesView()
     local columnGap = 32
     local columnWidth = math.floor((innerWidth - columnGap) / 2)
     local rightColumnX = 18 + columnWidth + columnGap
+    self.profileViewHeight = viewHeight
+    self.profileListWidth = listWidth
 
     local helper = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
     helper:SetPoint("TOPLEFT", 8, -6)
@@ -608,17 +632,19 @@ function UI:CreateProfilesView()
     helperIcon:SetTexture("Interface\\Icons\\INV_Scroll_03")
     local helperText = createLabel(
         helper,
-        "To add a profile, choose Add Profile, copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod.",
+        UI.ProfileGuidance("empty"),
         "GameFontHighlight"
     )
     helperText:SetPoint("LEFT", helperIcon, "RIGHT", 10, 0)
     helperText:SetWidth(listWidth - 66)
     setFontSize(helperText, 13)
+    self.profileHelp = helper
 
     local leftHeader = createLabel(panel, "PROFILE", "GameFontNormalSmall")
     leftHeader:SetPoint("TOPLEFT", 66, -48)
     setFontColor(leftHeader, COLORS.gold)
     setFontSize(leftHeader, 12)
+    self.profileNameHeader = leftHeader
     local bestHeader = createLabel(panel, "BEST FOR", "GameFontNormalSmall")
     bestHeader:SetPoint(
         "TOPLEFT",
@@ -627,6 +653,7 @@ function UI:CreateProfilesView()
     )
     setFontColor(bestHeader, COLORS.gold)
     setFontSize(bestHeader, 12)
+    self.profileBestHeader = bestHeader
 
     local list = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
     list:SetPoint("TOPLEFT", 8, -64)
@@ -664,16 +691,6 @@ function UI:CreateProfilesView()
     self.detailTitle:SetWidth(listWidth - 120)
     setFontColor(self.detailTitle, COLORS.gold)
     setFontSize(self.detailTitle, 18)
-
-    self.emptyText = createLabel(
-        panel,
-        "No profiles yet. Choose Add Profile, enter a name, and paste a profile definition.",
-        "GameFontHighlight"
-    )
-    self.emptyText:SetPoint("TOPLEFT", list, "TOPLEFT", 22, -30)
-    self.emptyText:SetWidth(listWidth - 56)
-    self.emptyText:SetNonSpaceWrap(true)
-    setFontSize(self.emptyText, 14)
 
     self.purposeHeading = createLabel(details, "WHAT THIS PROFILE DOES", "GameFontNormalLarge")
     self.purposeHeading:SetPoint("TOPLEFT", 18, -60)
@@ -754,7 +771,7 @@ function UI:CreateEditorView()
     setFontColor(self.editorHeading, COLORS.gold)
     self.editorHelp = createLabel(
         panel,
-        "1. Enter a name you will recognize.\n2. Paste the complete profile definition below.\n3. Choose Add Profile.",
+        UI.ProfileGuidance("add"),
         "GameFontHighlight"
     )
     self.editorHelp:SetPoint("TOPLEFT", 18, -44)
@@ -1213,7 +1230,38 @@ function UI:RefreshProfiles()
     local profiles = AutoMod.Profiles:All()
     local selected = AutoMod.Profiles:Selected(self.database)
     local active = AutoMod.Profiles:Active(self.database)
+    local layout = UI.ProfileViewLayout(
+        #profiles,
+        self.profileViewHeight
+    )
     AutoMod.Preset = selected
+
+    self.profileHelp:SetShown(layout.showGuidance)
+    self.profileNameHeader:ClearAllPoints()
+    self.profileNameHeader:SetPoint(
+        "TOPLEFT",
+        66,
+        -layout.headerTop
+    )
+    self.profileBestHeader:ClearAllPoints()
+    self.profileBestHeader:SetPoint(
+        "TOPLEFT",
+        16 + math.floor((self.profileListWidth - 24) * 0.59),
+        -layout.headerTop
+    )
+    self.profileListFrame:ClearAllPoints()
+    self.profileListFrame:SetPoint(
+        "TOPLEFT",
+        8,
+        -layout.listTop
+    )
+    self.profileDetails:ClearAllPoints()
+    self.profileDetails:SetPoint(
+        "TOPLEFT",
+        8,
+        -layout.detailsTop
+    )
+    self.profileDetails:SetHeight(layout.detailHeight)
 
     self.profileList:SetHeight(UI.ProfileListContentHeight(
         #profiles,
@@ -1254,7 +1302,6 @@ function UI:RefreshProfiles()
         self.rows[index]:Hide()
     end
 
-    self.emptyText:SetShown(#profiles == 0)
     self.profileDetails:SetShown(selected ~= nil)
     setButtonEnabled(self.useButton, selected ~= nil)
     setButtonEnabled(self.updateButton, selected ~= nil)
@@ -1273,10 +1320,7 @@ function UI:RefreshProfiles()
         if self.notice then
             self:SetStatus(self.notice.text, self.notice.color)
         elseif #profiles == 0 then
-            self:SetStatus(
-                "Choose Add Profile to add your first profile.",
-                COLORS.normal
-            )
+            self:SetStatus("", COLORS.normal)
         else
             self:SetStatus("", COLORS.normal)
         end
@@ -1309,9 +1353,7 @@ end
 function UI:BeginAdd()
     self.editorMode = "create"
     self.editorHeading:SetText("ADD PROFILE")
-    self.editorHelp:SetText(
-        "1. Enter a name you will recognize.\n2. Paste the complete profile definition below.\n3. Choose Add Profile."
-    )
+    self.editorHelp:SetText(UI.ProfileGuidance("add"))
     self.editorSave:SetText("Add Profile")
     self.editorName:SetText("")
     self.editorText:SetText("")

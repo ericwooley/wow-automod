@@ -61,6 +61,45 @@ Test.run("keeps the profile window compact", function()
     Test.equal(size.height, 600)
 end)
 
+Test.run("puts LLM handoff guidance in Add Profile", function()
+    local guidance = namespace.UI.ProfileGuidance("add")
+
+    Test.truthy(string.find(
+        guidance,
+        "Copy the instructions",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        guidance,
+        "choose Add Profile",
+        1,
+        true
+    ))
+end)
+
+Test.run("shows profile guidance only for the empty state", function()
+    local empty = namespace.UI.ProfileViewLayout(0, 500)
+    local populated = namespace.UI.ProfileViewLayout(3, 500)
+
+    Test.truthy(empty.showGuidance)
+    Test.equal(empty.headerTop, 48)
+    Test.equal(empty.listTop, 64)
+    Test.equal(empty.detailsTop, 202)
+    Test.truthy(string.find(
+        namespace.UI.ProfileGuidance("empty"),
+        "Choose Add Profile",
+        1,
+        true
+    ))
+
+    Test.falsy(populated.showGuidance)
+    Test.equal(populated.headerTop, 8)
+    Test.equal(populated.listTop, 24)
+    Test.equal(populated.detailsTop, 162)
+    Test.equal(populated.detailHeight, empty.detailHeight + 40)
+end)
+
 Test.run("fits three dense profile rows without overlap", function()
     local first = namespace.UI.ProfileRowLayout(1)
     local third = namespace.UI.ProfileRowLayout(3)
