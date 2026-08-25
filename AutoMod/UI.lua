@@ -251,6 +251,20 @@ function UI.ConfigureInstructionTabStates(
                 tab.selectedMark:Hide()
             end
         end
+        if tab.selectedFill then
+            if selected then
+                tab.selectedFill:Show()
+            else
+                tab.selectedFill:Hide()
+            end
+        end
+        if tab.selectedIcon then
+            if selected then
+                tab.selectedIcon:Show()
+            else
+                tab.selectedIcon:Hide()
+            end
+        end
         local fontString = tab.GetFontString and tab:GetFontString()
         if fontString then
             local color = selected and COLORS.gold or COLORS.muted
@@ -797,6 +811,23 @@ function UI:CreateInstructionsView()
         tab:SetID(index)
         tab:SetText(details.tab)
         tab:SetFrameLevel(panel:GetFrameLevel() + 20)
+        tab.selectedFill = tab:CreateTexture(nil, "ARTWORK")
+        tab.selectedFill:SetPoint("TOPLEFT", tab, "TOPLEFT", 12, -6)
+        tab.selectedFill:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -12, 6)
+        tab.selectedFill:SetColorTexture(
+            COLORS.gold[1],
+            COLORS.gold[2],
+            COLORS.gold[3],
+            0.22
+        )
+        tab.selectedFill:Hide()
+        tab.selectedIcon = tab:CreateTexture(nil, "OVERLAY")
+        tab.selectedIcon:SetSize(14, 14)
+        tab.selectedIcon:SetPoint("LEFT", tab, "LEFT", 8, -1)
+        tab.selectedIcon:SetTexture(
+            "Interface\\Buttons\\UI-CheckBox-Check"
+        )
+        tab.selectedIcon:Hide()
         tab.selectedMark = tab:CreateTexture(nil, "OVERLAY")
         tab.selectedMark:SetHeight(3)
         tab.selectedMark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 14, 5)

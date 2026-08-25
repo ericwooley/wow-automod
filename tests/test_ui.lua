@@ -129,6 +129,8 @@ Test.run("makes the selected instruction tab clear", function()
     for index, scope in ipairs({ "character", "global" }) do
         local state = {
             markerShown = false,
+            fillShown = false,
+            iconShown = false,
             color = {},
         }
         states[scope] = state
@@ -146,6 +148,14 @@ Test.run("makes the selected instruction tab clear", function()
                 Show = function() state.markerShown = true end,
                 Hide = function() state.markerShown = false end,
             },
+            selectedFill = {
+                Show = function() state.fillShown = true end,
+                Hide = function() state.fillShown = false end,
+            },
+            selectedIcon = {
+                Show = function() state.iconShown = true end,
+                Hide = function() state.iconShown = false end,
+            },
         }
     end
 
@@ -157,8 +167,12 @@ Test.run("makes the selected instruction tab clear", function()
 
     Test.equal(selectedID, 2)
     Test.falsy(states.character.markerShown)
+    Test.falsy(states.character.fillShown)
+    Test.falsy(states.character.iconShown)
     Test.equal(states.character.color[1], 0.72)
     Test.truthy(states.global.markerShown)
+    Test.truthy(states.global.fillShown)
+    Test.truthy(states.global.iconShown)
     Test.equal(states.global.color[1], 1)
     Test.equal(states.global.color[2], 0.82)
 end)
