@@ -60,6 +60,156 @@ local INSTRUCTION_SCOPES = {
     },
 }
 
+local HELP_TOPIC_ORDER = {
+    "start",
+    "profiles",
+    "instructions",
+    "notes",
+    "safety",
+}
+
+local HELP_TOPICS = {
+    start = {
+        id = "start",
+        tab = "Start",
+        sections = {
+            {
+                heading = "OPEN AUTOMOD",
+                lines = {
+                    "1. Enter /automod in the WoW chat box.",
+                },
+            },
+            {
+                heading = "CREATE YOUR FIRST PROFILE",
+                lines = {
+                    "1. Choose Add Profile.",
+                    "2. Choose Create LLM Instructions.",
+                    "3. Choose Select All Instructions, then copy the selected text.",
+                    "4. Paste the text into your LLM.",
+                    "5. Answer its questions and approve the final plan.",
+                    "6. Copy the profile definition from the final code block.",
+                    "7. Return to AutoMod, enter a profile name, and paste the definition.",
+                    "8. Choose Add Profile.",
+                },
+            },
+            {
+                heading = "USE THE PROFILE",
+                lines = {
+                    "1. Open Profiles and select the profile.",
+                    "2. Choose Use This Profile.",
+                    "3. Review each planned change.",
+                    "4. Choose Apply Changes.",
+                },
+            },
+        },
+    },
+    profiles = {
+        id = "profiles",
+        tab = "Profiles",
+        sections = {
+            {
+                heading = "SELECT AND USE A PROFILE",
+                lines = {
+                    "• A green check marks the active profile.",
+                    "• Selecting a profile shows its details. It does not change your character.",
+                    "• Choose Use This Profile to review its changes.",
+                },
+            },
+            {
+                heading = "UPDATE OR RENAME A PROFILE",
+                lines = {
+                    "1. Select the profile, then choose Update Profile.",
+                    "2. Keep or change the profile name.",
+                    "3. Paste a new definition only when the setup changed.",
+                    "4. Choose Save Update.",
+                    "5. Choose Use This Profile to apply setup changes.",
+                },
+            },
+            {
+                heading = "PROFILE STORAGE",
+                lines = {
+                    "• Profiles belong to the current character.",
+                    "• AutoMod shows profiles that match the character's class and race.",
+                },
+            },
+        },
+    },
+    instructions = {
+        id = "instructions",
+        tab = "Instructions",
+        sections = {
+            {
+                heading = "SAVE YOUR PREFERENCES",
+                lines = {
+                    "1. Open Instructions.",
+                    "2. Choose This Character for character-only preferences.",
+                    "3. Choose All Characters for preferences used everywhere.",
+                    "4. Enter your preferences, then choose Save Instructions.",
+                },
+            },
+            {
+                heading = "USE THEM WITH AN LLM",
+                lines = {
+                    "• Saved preferences appear in each set of LLM instructions.",
+                    "• Your LLM receives information only when you copy and paste it.",
+                    "• Open Add Profile and choose Create LLM Instructions.",
+                },
+            },
+        },
+    },
+    notes = {
+        id = "notes",
+        tab = "Notes",
+        sections = {
+            {
+                heading = "OPEN PROFILE NOTES",
+                lines = {
+                    "• Left-click the minimap button to open the active profile's notes.",
+                    "• Choose a note tab to show another section.",
+                    "• Right-click the minimap button to open AutoMod.",
+                },
+            },
+            {
+                heading = "MOVE OR LOCK NOTES",
+                lines = {
+                    "1. Choose Unlock when the notes window is locked.",
+                    "2. Drag the title bar to move the window.",
+                    "3. Choose Lock to prevent accidental movement.",
+                },
+            },
+        },
+    },
+    safety = {
+        id = "safety",
+        tab = "Safety",
+        sections = {
+            {
+                heading = "BEFORE CHANGES",
+                lines = {
+                    "• AutoMod shows Review Changes before it changes your setup.",
+                    "• You start every setup change yourself.",
+                    "• Setup changes wait until combat ends.",
+                },
+            },
+            {
+                heading = "IF A CHANGE FAILS",
+                lines = {
+                    "• AutoMod restores the previous setup when it can.",
+                    "• If AutoMod cannot finish, open Profiles outside combat.",
+                    "• Choose Repair Previous Setup before using another profile.",
+                },
+            },
+            {
+                heading = "PASTED PROFILE SAFETY",
+                lines = {
+                    "• AutoMod reads profile text as data and validates it before use.",
+                    "• Validation blocks code-running commands and unsupported settings.",
+                },
+            },
+        },
+    },
+}
+
 local function colorText(text, color)
     return {
         text = text,
@@ -170,6 +320,42 @@ function UI.FrameSize(parentWidth, parentHeight)
             math.max(540, (tonumber(parentHeight) or 600) - 36)
         ),
     }
+end
+
+function UI.MainTabSpecs()
+    return {
+        { id = "profiles", text = "Profiles", width = 120 },
+        { id = "editor", text = "Add Profile", width = 140 },
+        { id = "instructions", text = "Instructions", width = 140 },
+        { id = "help", text = "Help", width = 100 },
+    }
+end
+
+function UI.HelpTopicOrder()
+    local result = {}
+    for index, topicID in ipairs(HELP_TOPIC_ORDER) do
+        result[index] = topicID
+    end
+    return result
+end
+
+function UI.HelpTopicDetails(topicID)
+    return HELP_TOPICS[topicID] or HELP_TOPICS.start
+end
+
+function UI.HelpText(topicID)
+    local topic = UI.HelpTopicDetails(topicID)
+    local lines = {}
+    for sectionIndex, section in ipairs(topic.sections) do
+        if sectionIndex > 1 then
+            lines[#lines + 1] = ""
+        end
+        lines[#lines + 1] = "|cffffd100" .. section.heading .. "|r"
+        for _, line in ipairs(section.lines) do
+            lines[#lines + 1] = line
+        end
+    end
+    return table.concat(lines, "\n")
 end
 
 function UI.ProfileGuidance(location)
@@ -553,6 +739,71 @@ local function createPanel(parent)
     return panel
 end
 
+local function createStyledSubTab(
+    parent,
+    name,
+    index,
+    label
+)
+    local tab = CreateFrame(
+        "Button",
+        name,
+        parent,
+        "CharacterFrameTabButtonTemplate"
+    )
+    tab:SetID(index)
+    tab.scopeText = label
+    tab:SetText(label)
+    tab:SetFrameLevel(parent:GetFrameLevel() + 20)
+    tab.selectedFill = tab:CreateTexture(nil, "ARTWORK")
+    tab.selectedFill:SetPoint("TOPLEFT", tab, "TOPLEFT", 12, -6)
+    tab.selectedFill:SetPoint(
+        "BOTTOMRIGHT",
+        tab,
+        "BOTTOMRIGHT",
+        -12,
+        6
+    )
+    tab.selectedFill:SetColorTexture(
+        COLORS.gold[1],
+        COLORS.gold[2],
+        COLORS.gold[3],
+        0.22
+    )
+    tab.selectedFill:Hide()
+    tab.selectedIcon = tab:CreateTexture(nil, "OVERLAY")
+    tab.selectedIcon:SetSize(14, 14)
+    tab.selectedIcon:SetPoint("LEFT", tab, "LEFT", 8, -1)
+    tab.selectedIcon:SetTexture(
+        "Interface\\Buttons\\UI-CheckBox-Check"
+    )
+    tab.selectedIcon:Hide()
+    tab.selectedMark = tab:CreateTexture(nil, "OVERLAY")
+    tab.selectedMark:SetHeight(3)
+    tab.selectedMark:SetPoint(
+        "BOTTOMLEFT",
+        tab,
+        "BOTTOMLEFT",
+        14,
+        5
+    )
+    tab.selectedMark:SetPoint(
+        "BOTTOMRIGHT",
+        tab,
+        "BOTTOMRIGHT",
+        -14,
+        5
+    )
+    tab.selectedMark:SetColorTexture(
+        COLORS.gold[1],
+        COLORS.gold[2],
+        COLORS.gold[3],
+        0.95
+    )
+    tab.selectedMark:Hide()
+    return tab
+end
+
 local function setButtonEnabled(button, enabled)
     if enabled then
         button:Enable()
@@ -565,11 +816,7 @@ end
 
 function UI:CreateTabs()
     self.tabs = {}
-    local labels = {
-        { id = "profiles", text = "Profiles", width = 120 },
-        { id = "editor", text = "Add Profile", width = 140 },
-        { id = "instructions", text = "Instructions", width = 140 },
-    }
+    local labels = UI.MainTabSpecs()
     local previous
     for index, spec in ipairs(labels) do
         local tabID = spec.id
@@ -824,44 +1071,12 @@ function UI:CreateInstructionsView()
     for index, scope in ipairs({ "character", "global" }) do
         local scopeID = scope
         local details = UI.InstructionScopeDetails(scopeID)
-        local tab = CreateFrame(
-            "Button",
-            "AutoModInstructionTab" .. index,
+        local tab = createStyledSubTab(
             panel,
-            "CharacterFrameTabButtonTemplate"
+            "AutoModInstructionTab" .. index,
+            index,
+            details.tab
         )
-        tab:SetID(index)
-        tab.scopeText = details.tab
-        tab:SetText(details.tab)
-        tab:SetFrameLevel(panel:GetFrameLevel() + 20)
-        tab.selectedFill = tab:CreateTexture(nil, "ARTWORK")
-        tab.selectedFill:SetPoint("TOPLEFT", tab, "TOPLEFT", 12, -6)
-        tab.selectedFill:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -12, 6)
-        tab.selectedFill:SetColorTexture(
-            COLORS.gold[1],
-            COLORS.gold[2],
-            COLORS.gold[3],
-            0.22
-        )
-        tab.selectedFill:Hide()
-        tab.selectedIcon = tab:CreateTexture(nil, "OVERLAY")
-        tab.selectedIcon:SetSize(14, 14)
-        tab.selectedIcon:SetPoint("LEFT", tab, "LEFT", 8, -1)
-        tab.selectedIcon:SetTexture(
-            "Interface\\Buttons\\UI-CheckBox-Check"
-        )
-        tab.selectedIcon:Hide()
-        tab.selectedMark = tab:CreateTexture(nil, "OVERLAY")
-        tab.selectedMark:SetHeight(3)
-        tab.selectedMark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 14, 5)
-        tab.selectedMark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -14, 5)
-        tab.selectedMark:SetColorTexture(
-            COLORS.gold[1],
-            COLORS.gold[2],
-            COLORS.gold[3],
-            0.95
-        )
-        tab.selectedMark:Hide()
         if index == 1 then
             tab:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -38)
         else
@@ -917,6 +1132,81 @@ function UI:CreateInstructionsView()
     self.instructionsSave:SetScript("OnClick", function()
         self:SaveInstructions()
     end)
+end
+
+function UI:CreateHelpView()
+    local panel = createPanel(self.content)
+    self.views.help = panel
+
+    local heading = createLabel(panel, "HELP", "GameFontNormalLarge")
+    heading:SetPoint("TOPLEFT", 18, -16)
+    setFontColor(heading, COLORS.gold)
+
+    self.helpTabs = {}
+    local previous
+    local widths = {
+        start = 86,
+        profiles = 105,
+        instructions = 125,
+        notes = 90,
+        safety = 90,
+    }
+    for index, topicID in ipairs(UI.HelpTopicOrder()) do
+        local selectedTopicID = topicID
+        local details = UI.HelpTopicDetails(selectedTopicID)
+        local tab = createStyledSubTab(
+            panel,
+            "AutoModHelpTab" .. index,
+            index,
+            details.tab
+        )
+        if index == 1 then
+            tab:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -38)
+        else
+            tab:SetPoint("LEFT", previous, "RIGHT", -16, 0)
+        end
+        if type(PanelTemplates_TabResize) == "function" then
+            PanelTemplates_TabResize(
+                tab,
+                0,
+                nil,
+                70,
+                widths[selectedTopicID]
+            )
+        else
+            tab:SetWidth(widths[selectedTopicID])
+        end
+        tab:SetScript("OnClick", function()
+            self:SetHelpTopic(selectedTopicID)
+        end)
+        self.helpTabs[selectedTopicID] = tab
+        previous = tab
+    end
+    if type(PanelTemplates_SetNumTabs) == "function" then
+        PanelTemplates_SetNumTabs(panel, #HELP_TOPIC_ORDER)
+    else
+        panel.numTabs = #HELP_TOPIC_ORDER
+    end
+
+    local inset = CreateFrame(
+        "Frame",
+        nil,
+        panel,
+        "InsetFrameTemplate"
+    )
+    inset:SetPoint("TOPLEFT", 8, -72)
+    inset:SetPoint("BOTTOMRIGHT", -8, 8)
+    self.helpInset = inset
+
+    self.helpViewportHeight = self.contentHeight - 104
+    self.helpScroll, self.helpContent, self.helpText =
+        createScrollingText(
+            inset,
+            self.contentWidth - 42,
+            self.helpViewportHeight
+        )
+    self.helpScroll:SetPoint("TOPLEFT", 12, -10)
+    setFontSize(self.helpText, 13)
 end
 
 function UI:CreatePromptView()
@@ -1043,6 +1333,7 @@ function UI:Initialize(database, globalDatabase)
     self.contentHeight = frameHeight - 104
     self.instructionScope = "character"
     self.instructionDrafts = {}
+    self.helpTopic = "start"
     frame:SetSize(frameWidth, frameHeight)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
@@ -1073,6 +1364,7 @@ function UI:Initialize(database, globalDatabase)
     self:CreateProfilesView()
     self:CreateEditorView()
     self:CreateInstructionsView()
+    self:CreateHelpView()
     self:CreatePromptView()
     self:CreatePreviewView()
     self:CreateVariablesView()
@@ -1128,6 +1420,23 @@ function UI:SetInstructionScope(scope, skipCapture)
     self:SetStatus("", COLORS.normal)
 end
 
+function UI:SetHelpTopic(topicID)
+    local details = UI.HelpTopicDetails(topicID)
+    self.helpTopic = details.id
+    self.helpText:SetText(UI.HelpText(details.id))
+    self.helpContent:SetHeight(math.max(
+        self.helpViewportHeight,
+        self.helpText:GetStringHeight() + 16
+    ))
+    self.helpScroll:SetVerticalScroll(0)
+    self.helpScroll:UpdateScrollChildRect()
+    UI.ConfigureInstructionTabStates(
+        self.helpTabs,
+        details.id
+    )
+    self:SetStatus("", COLORS.normal)
+end
+
 function UI:SetView(view)
     self.view = view
     for id, panel in pairs(self.views) do
@@ -1146,6 +1455,8 @@ function UI:SetView(view)
             self.instructionScope or "character",
             true
         )
+    elseif view == "help" then
+        self:SetHelpTopic(self.helpTopic or "start")
     elseif view == "editor" then
         self:SetStatus(
             "The profile name stays in AutoMod. Paste only the definition text below.",

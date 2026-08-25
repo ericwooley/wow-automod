@@ -150,6 +150,69 @@ Test.run("keeps every profile tab clickable", function()
     Test.equal(selectedID, 1)
 end)
 
+Test.run("adds Help as a main tab", function()
+    local tabs = namespace.UI.MainTabSpecs()
+
+    Test.equal(#tabs, 4)
+    Test.equal(tabs[4].id, "help")
+    Test.equal(tabs[4].text, "Help")
+end)
+
+Test.run("organizes help by common tasks", function()
+    local topics = namespace.UI.HelpTopicOrder()
+
+    Test.equal(#topics, 5)
+    Test.equal(topics[1], "start")
+    Test.equal(topics[2], "profiles")
+    Test.equal(topics[3], "instructions")
+    Test.equal(topics[4], "notes")
+    Test.equal(topics[5], "safety")
+end)
+
+Test.run("explains the complete first profile flow", function()
+    local text = namespace.UI.HelpText("start")
+
+    Test.truthy(string.find(text, "/automod", 1, true))
+    Test.truthy(string.find(
+        text,
+        "Create LLM Instructions",
+        1,
+        true
+    ))
+    Test.truthy(string.find(text, "Apply Changes", 1, true))
+end)
+
+Test.run("explains profiles, instructions, notes, and safety", function()
+    local profiles = namespace.UI.HelpText("profiles")
+    local instructions = namespace.UI.HelpText("instructions")
+    local notes = namespace.UI.HelpText("notes")
+    local safety = namespace.UI.HelpText("safety")
+
+    Test.truthy(string.find(profiles, "green check", 1, true))
+    Test.truthy(string.find(profiles, "Update Profile", 1, true))
+    Test.truthy(string.find(
+        instructions,
+        "This Character",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        instructions,
+        "All Characters",
+        1,
+        true
+    ))
+    Test.truthy(string.find(notes, "Left-click", 1, true))
+    Test.truthy(string.find(notes, "Lock", 1, true))
+    Test.truthy(string.find(safety, "combat", 1, true))
+    Test.truthy(string.find(
+        safety,
+        "Repair Previous Setup",
+        1,
+        true
+    ))
+end)
+
 Test.run("describes character and global instruction scopes", function()
     local character = namespace.UI.InstructionScopeDetails("character")
     local global = namespace.UI.InstructionScopeDetails("global")

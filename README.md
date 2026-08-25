@@ -26,11 +26,12 @@ The latest release page is
 
 Enter `/automod` in the WoW chat box.
 
-AutoMod uses one window with three tabs:
+AutoMod uses one window with four tabs:
 
 - **Profiles** shows your profiles and their main controls.
 - **Add Profile** lets you name a profile and paste its definition.
 - **Instructions** stores preferences for this character or every character.
+- **Help** explains setup, profiles, instructions, notes, and repairs.
 
 The green check beside a profile means that profile is active. Selecting a
 different profile does not change your character.
@@ -97,8 +98,9 @@ active.
 ## Rename a Profile
 
 1. Select the profile in the **Profiles** tab.
-2. Change the name in **Profile Details**.
-3. Choose **Rename**.
+2. Choose **Update Profile**.
+3. Change the profile name.
+4. Choose **Save Update**.
 
 Renaming does not change the profile definition or your character setup.
 
@@ -112,6 +114,11 @@ AutoMod adds a button near the minimap.
 
 You can move the profile instructions window. Choose **Lock** to prevent
 accidental movement.
+
+## Help Tab
+
+Open **Help** for task steps inside the game. Choose **Start**, **Profiles**,
+**Instructions**, **Notes**, or **Safety** to find the related instructions.
 
 ## Commands
 
