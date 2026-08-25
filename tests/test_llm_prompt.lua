@@ -156,4 +156,62 @@ Test.run("includes saved global instructions in every prompt", function()
     ))
 end)
 
+Test.run("asks placement preferences and approves the plan once", function()
+    local prompt = namespace.LLMPrompt.Build(
+        context,
+        namespace.ProfileCodec.Export(selectedProfile),
+        selectedProfile,
+        "replace"
+    )
+
+    Test.truthy(string.find(
+        prompt,
+        "Ask once whether I have any additional preferences for action bars, macro positions, or key bindings.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "When you ask, remind me that I can save recurring placement preferences in AutoMod's Instructions tab as global instructions.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Show the complete final plan and request approval only once.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "For later fixes or tweaks, return the complete updated raw profile without another plan, recap, or approval request.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Treat - and = as normal binding choices.",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        prompt,
+        "After each answer, briefly update the recommendation",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        prompt,
+        "Avoid surprising punctuation bindings",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        prompt,
+        "Keep actions on main-bar slots 1 through 12",
+        1,
+        true
+    ))
+end)
+
 Test.finish()
