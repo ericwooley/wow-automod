@@ -5,6 +5,7 @@ AutoMod = AutoMod or {}
 local MinimapControl = {
     BUTTON_RADIUS = 80,
     DEFAULT_ANGLE = 225,
+    ICON_MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask",
     MAX_NOTE_TABS = 6,
     NOTE_TAB_OUTSET = 0,
     NOTE_TAB_CENTER_Y = 18,
@@ -47,6 +48,14 @@ function MinimapControl.ButtonPosition(angle, radius)
     local radians = math.rad(angle or MinimapControl.DEFAULT_ANGLE)
     radius = radius or MinimapControl.BUTTON_RADIUS
     return math.cos(radians) * radius, math.sin(radians) * radius
+end
+
+function MinimapControl.ApplyCircularIconMask(button, icon)
+    local mask = button:CreateMaskTexture(nil, "BACKGROUND")
+    mask:SetTexture(MinimapControl.ICON_MASK)
+    mask:SetAllPoints(icon)
+    icon:AddMaskTexture(mask)
+    return mask
 end
 
 function MinimapControl.NotesFrameSize(
@@ -777,6 +786,7 @@ function MinimapControl:CreateButton()
     icon:SetPoint("TOPLEFT", 3, -3)
     icon:SetPoint("BOTTOMRIGHT", -3, 3)
     icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+    self.iconMask = self.ApplyCircularIconMask(button, icon)
 
     local border = button:CreateTexture(nil, "OVERLAY")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")

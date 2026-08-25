@@ -288,6 +288,43 @@ Test.run("places the minimap button on a circular path", function()
     Test.truthy(math.abs(y - 80) < 0.001)
 end)
 
+Test.run("masks the square minimap icon to a circle", function()
+    local createdLayer
+    local maskPath
+    local maskTarget
+    local addedMask
+    local mask = {
+        SetTexture = function(_, path)
+            maskPath = path
+        end,
+        SetAllPoints = function(_, target)
+            maskTarget = target
+        end,
+    }
+    local button = {
+        CreateMaskTexture = function(_, _, layer)
+            createdLayer = layer
+            return mask
+        end,
+    }
+    local icon = {
+        AddMaskTexture = function(_, value)
+            addedMask = value
+        end,
+    }
+
+    local result = namespace.Minimap.ApplyCircularIconMask(button, icon)
+
+    Test.equal(result, mask)
+    Test.equal(createdLayer, "BACKGROUND")
+    Test.equal(
+        maskPath,
+        "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+    )
+    Test.equal(maskTarget, icon)
+    Test.equal(addedMask, mask)
+end)
+
 Test.run("maps minimap clicks to the requested windows", function()
     local notesToggled = 0
     local controller = setmetatable({}, {
