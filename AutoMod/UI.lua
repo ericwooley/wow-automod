@@ -475,7 +475,7 @@ function UI.ConfigureInstructionTabStates(
         end
         if tab.scopeText and tab.SetText then
             tab:SetText(
-                (selected and "• " or "") .. tab.scopeText
+                (selected and "> " or "") .. tab.scopeText
             )
         end
         local fontString = tab.GetFontString and tab:GetFontString()
