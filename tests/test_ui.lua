@@ -45,7 +45,13 @@ Test.run("marks only the active profile", function()
     Test.truthy(active.active)
     Test.falsy(inactive.active)
     Test.equal(active.name, "Solo Leveling")
-    Test.equal(active.bestFor, "Questing and outdoor combat.")
+    Test.equal(active.bestFor, "Questing and leveling\nsolo (1–60)")
+end)
+
+Test.run("uses a profile spell for its icon", function()
+    local candidates = namespace.UI.ProfileIconCandidates(profile)
+
+    Test.equal(candidates[1], "Frostbolt")
 end)
 
 Test.run("builds beginner-facing profile details", function()

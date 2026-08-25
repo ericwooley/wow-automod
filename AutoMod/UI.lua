@@ -99,13 +99,77 @@ local function bindingMap(profile)
 end
 
 function UI.ProfileRowMetadata(profile, activeProfileID)
+    local description = tostring(profile.description or "")
+    local lowered = string.lower(description)
+    local bestFor
+    if string.find(lowered, "dungeon", 1, true) then
+        bestFor = "5-player dungeons\nand group content"
+    elseif string.find(lowered, "solo", 1, true)
+        or string.find(lowered, "quest", 1, true)
+        or string.find(lowered, "level", 1, true)
+    then
+        bestFor = "Questing and leveling\nsolo (1–60)"
+    elseif string.find(lowered, "battleground", 1, true)
+        or string.find(lowered, "pvp", 1, true)
+    then
+        bestFor = "PvP and battlegrounds"
+    else
+        bestFor = description ~= ""
+                and description
+            or "General play"
+    end
     return {
         active = profile.id == activeProfileID,
         name = profile.title,
-        bestFor = profile.description ~= ""
-                and profile.description
-            or "No description supplied.",
+        bestFor = bestFor,
     }
+end
+
+function UI.ProfileIconCandidates(profile)
+    local candidates = {}
+    for _, action in ipairs(profile.actions or {}) do
+        if action.kind == "spell" and action.name then
+            candidates[#candidates + 1] = action.name
+        elseif action.kind == "macro" then
+            for _, macro in ipairs(profile.macros or {}) do
+                if macro.name == action.name and macro.icon then
+                    candidates[#candidates + 1] = macro.icon
+                    break
+                end
+            end
+        end
+    end
+    return candidates
+end
+
+local function resolveProfileIcon(profile)
+    local description = string.lower(tostring(profile.description or ""))
+    if string.find(description, "dungeon", 1, true) then
+        return "Interface\\Icons\\INV_Sword_27"
+    end
+    for _, candidate in ipairs(UI.ProfileIconCandidates(profile)) do
+        if type(candidate) == "number" then
+            return candidate
+        end
+        if type(candidate) == "string" then
+            if string.find(candidate, "Interface\\", 1, true) == 1 then
+                return candidate
+            end
+            if C_Spell and type(C_Spell.GetSpellTexture) == "function" then
+                local texture = C_Spell.GetSpellTexture(candidate)
+                if texture then
+                    return texture
+                end
+            end
+            if type(GetSpellTexture) == "function" then
+                local texture = GetSpellTexture(candidate)
+                if texture then
+                    return texture
+                end
+            end
+        end
+    end
+    return "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 
 function UI.ProfileDetails(profile)
@@ -215,6 +279,16 @@ local function setFontColor(fontString, color)
     fontString:SetTextColor(color[1], color[2], color[3])
 end
 
+local function setFontSize(fontString, size)
+    if not fontString then
+        return
+    end
+    local path, _, flags = fontString:GetFont()
+    if path then
+        fontString:SetFont(path, size, flags)
+    end
+end
+
 local function createLabel(parent, text, fontObject)
     local label = parent:CreateFontString(nil, "ARTWORK", fontObject or "GameFontNormal")
     label:SetText(text or "")
@@ -301,13 +375,13 @@ end
 function UI:CreateTabs()
     self.tabs = {}
     local labels = {
-        { id = "profiles", text = "Profiles", width = 150 },
-        { id = "editor", text = "Add Profile", width = 150 },
-        { id = "instructions", text = "Instructions", width = 150 },
+        { id = "profiles", text = "Profiles", width = 240 },
+        { id = "editor", text = "Add Profile", width = 240 },
+        { id = "instructions", text = "Instructions", width = 240 },
     }
     local previous
     for _, spec in ipairs(labels) do
-        local button = createButton(self.frame, spec.text, spec.width, 28)
+        local button = createButton(self.frame, spec.text, spec.width, 36)
         button:SetPoint(
             "TOPLEFT",
             previous or self.frame,
@@ -315,6 +389,13 @@ function UI:CreateTabs()
             previous and 6 or 20,
             previous and 0 or -38
         )
+        button.selection = button:CreateTexture(nil, "ARTWORK")
+        button.selection:SetAllPoints()
+        button.selection:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        button.selection:SetBlendMode("ADD")
+        button.selection:SetAlpha(0.32)
+        button.selection:Hide()
+        setFontSize(button:GetFontString(), 16)
         button:SetScript("OnClick", function()
             if spec.id == "editor" then
                 self:BeginAdd()
@@ -330,27 +411,62 @@ end
 function UI:CreateProfilesView()
     local panel = createPanel(self.content)
     self.views.profiles = panel
+    local viewWidth = self.contentWidth
+    local viewHeight = self.contentHeight
+    local listWidth = viewWidth - 16
+    local detailHeight = math.max(344, viewHeight - 332)
+
+    local helper = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
+    helper:SetPoint("TOPLEFT", 8, -6)
+    helper:SetSize(listWidth, 48)
+    local helperIcon = helper:CreateTexture(nil, "ARTWORK")
+    helperIcon:SetSize(32, 32)
+    helperIcon:SetPoint("LEFT", 12, 0)
+    helperIcon:SetTexture("Interface\\Icons\\INV_Scroll_03")
+    local helperText = createLabel(
+        helper,
+        "To add a profile, choose Add Profile, copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod.",
+        "GameFontHighlight"
+    )
+    helperText:SetPoint("LEFT", helperIcon, "RIGHT", 10, 0)
+    helperText:SetWidth(listWidth - 66)
+    setFontSize(helperText, 15)
 
     local leftHeader = createLabel(panel, "PROFILE", "GameFontNormalSmall")
-    leftHeader:SetPoint("TOPLEFT", 18, -16)
+    leftHeader:SetPoint("TOPLEFT", 82, -66)
     setFontColor(leftHeader, COLORS.gold)
+    setFontSize(leftHeader, 14)
     local bestHeader = createLabel(panel, "BEST FOR", "GameFontNormalSmall")
-    bestHeader:SetPoint("TOPLEFT", 152, -16)
+    bestHeader:SetPoint(
+        "TOPLEFT",
+        16 + math.floor((listWidth - 24) * 0.59),
+        -66
+    )
     setFontColor(bestHeader, COLORS.gold)
+    setFontSize(bestHeader, 14)
 
     local list = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
-    list:SetPoint("TOPLEFT", 10, -35)
-    list:SetSize(282, 418)
+    list:SetPoint("TOPLEFT", 8, -86)
+    list:SetSize(listWidth, 188)
     self.profileList = list
 
     local details = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
-    details:SetPoint("TOPLEFT", 304, -35)
-    details:SetSize(482, 418)
+    details:SetPoint("TOPLEFT", 8, -282)
+    details:SetSize(listWidth, detailHeight)
     self.profileDetails = details
 
-    local heading = createLabel(details, "PROFILE DETAILS", "GameFontNormalLarge")
-    heading:SetPoint("TOPLEFT", 18, -16)
-    setFontColor(heading, COLORS.gold)
+    self.detailIcon = details:CreateTexture(nil, "ARTWORK")
+    self.detailIcon:SetSize(56, 56)
+    self.detailIcon:SetPoint("TOPLEFT", 18, -14)
+    self.detailIconBorder = details:CreateTexture(nil, "OVERLAY")
+    self.detailIconBorder:SetSize(70, 70)
+    self.detailIconBorder:SetPoint("CENTER", self.detailIcon, "CENTER", 0, 0)
+    self.detailIconBorder:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    self.detailTitle = createLabel(details, "", "GameFontNormalLarge")
+    self.detailTitle:SetPoint("LEFT", self.detailIcon, "RIGHT", 18, 0)
+    self.detailTitle:SetWidth(listWidth - 120)
+    setFontColor(self.detailTitle, COLORS.gold)
+    setFontSize(self.detailTitle, 20)
 
     self.emptyText = createLabel(
         panel,
@@ -358,46 +474,64 @@ function UI:CreateProfilesView()
         "GameFontHighlight"
     )
     self.emptyText:SetPoint("TOPLEFT", list, "TOPLEFT", 22, -30)
-    self.emptyText:SetWidth(235)
+    self.emptyText:SetWidth(listWidth - 56)
     self.emptyText:SetNonSpaceWrap(true)
+    setFontSize(self.emptyText, 16)
 
-    self.nameInput = createInput(details, 300, 26, false)
-    self.nameInput:SetPoint("TOPLEFT", 18, -50)
-    self.renameButton = createButton(details, "Rename", 112, 26)
-    self.renameButton:SetPoint("LEFT", self.nameInput, "RIGHT", 12, 0)
-    self.renameButton:SetScript("OnClick", function()
-        self:RenameSelected()
-    end)
-
-    self.purposeHeading = createLabel(details, "WHAT THIS PROFILE DOES", "GameFontNormal")
-    self.purposeHeading:SetPoint("TOPLEFT", 18, -98)
+    self.purposeHeading = createLabel(details, "WHAT THIS PROFILE DOES", "GameFontNormalLarge")
+    self.purposeHeading:SetPoint("TOPLEFT", 18, -82)
     setFontColor(self.purposeHeading, COLORS.gold)
-    self.purposeText = createLabel(details, "", "GameFontHighlight")
-    self.purposeText:SetPoint("TOPLEFT", 18, -120)
-    self.purposeText:SetWidth(444)
-    self.purposeText:SetHeight(44)
+    setFontSize(self.purposeHeading, 16)
+    self.purposeText = createLabel(details, "", "GameFontHighlightLarge")
+    self.purposeText:SetPoint("TOPLEFT", 18, -106)
+    self.purposeText:SetWidth(listWidth - 36)
+    self.purposeText:SetHeight(42)
     self.purposeText:SetNonSpaceWrap(true)
+    setFontSize(self.purposeText, 16)
 
-    self.controlsHeading = createLabel(details, "MAIN CONTROLS", "GameFontNormal")
-    self.controlsHeading:SetPoint("TOPLEFT", 18, -177)
+    self.controlsHeading = createLabel(details, "MAIN CONTROLS", "GameFontNormalLarge")
+    self.controlsHeading:SetPoint("TOPLEFT", 18, -164)
     setFontColor(self.controlsHeading, COLORS.gold)
-    self.controlsText = createLabel(details, "", "GameFontHighlight")
-    self.controlsText:SetPoint("TOPLEFT", 18, -199)
-    self.controlsText:SetWidth(444)
-    self.controlsText:SetHeight(72)
+    setFontSize(self.controlsHeading, 16)
+    self.controlsText = createLabel(details, "", "GameFontHighlightLarge")
+    self.controlsText:SetPoint("TOPLEFT", 18, -188)
+    self.controlsText:SetWidth(listWidth - 36)
+    self.controlsText:SetHeight(90)
     self.controlsText:SetNonSpaceWrap(true)
+    setFontSize(self.controlsText, 16)
 
-    self.notesHeading = createLabel(details, "HOW TO USE IT", "GameFontNormal")
-    self.notesHeading:SetPoint("TOPLEFT", 18, -286)
+    self.notesHeading = createLabel(details, "HOW TO USE IT", "GameFontNormalLarge")
+    self.notesHeading:SetPoint("TOPLEFT", 18, -298)
     setFontColor(self.notesHeading, COLORS.gold)
-    self.notesText = createLabel(details, "", "GameFontHighlight")
-    self.notesText:SetPoint("TOPLEFT", 18, -308)
-    self.notesText:SetWidth(444)
-    self.notesText:SetHeight(64)
+    setFontSize(self.notesHeading, 16)
+    self.notesText = createLabel(details, "", "GameFontHighlightLarge")
+    self.notesText:SetPoint("TOPLEFT", 18, -322)
+    self.notesText:SetWidth(listWidth - 36)
+    self.notesText:SetHeight(math.max(32, detailHeight - 330))
     self.notesText:SetNonSpaceWrap(true)
+    setFontSize(self.notesText, 16)
 
-    self.useButton = createButton(panel, "Use This Profile", 190, 28)
-    self.useButton:SetPoint("BOTTOMRIGHT", -206, 14)
+    local purposeDivider = details:CreateTexture(nil, "ARTWORK")
+    purposeDivider:SetColorTexture(
+        COLORS.gold[1],
+        COLORS.gold[2],
+        COLORS.gold[3],
+        0.22
+    )
+    purposeDivider:SetPoint("TOPLEFT", 18, -154)
+    purposeDivider:SetSize(listWidth - 36, 1)
+    local controlsDivider = details:CreateTexture(nil, "ARTWORK")
+    controlsDivider:SetColorTexture(
+        COLORS.gold[1],
+        COLORS.gold[2],
+        COLORS.gold[3],
+        0.22
+    )
+    controlsDivider:SetPoint("TOPLEFT", 18, -288)
+    controlsDivider:SetSize(listWidth - 36, 1)
+
+    self.useButton = createButton(panel, "Use This Profile", 360, 42)
+    self.useButton:SetPoint("BOTTOMLEFT", 8, 6)
     self.useButton:SetScript("OnClick", function()
         if AutoMod.Recovery.Get(self.database) then
             self:RepairSetup()
@@ -405,11 +539,13 @@ function UI:CreateProfilesView()
             self:UseSelected()
         end
     end)
-    self.updateButton = createButton(panel, "Update Profile", 180, 28)
+    setFontSize(self.useButton:GetFontString(), 16)
+    self.updateButton = createButton(panel, "Update Profile", 250, 42)
     self.updateButton:SetPoint("LEFT", self.useButton, "RIGHT", 10, 0)
     self.updateButton:SetScript("OnClick", function()
         self:BeginUpdate()
     end)
+    setFontSize(self.updateButton:GetFontString(), 16)
 end
 
 function UI:CreateEditorView()
@@ -425,7 +561,7 @@ function UI:CreateEditorView()
         "GameFontHighlight"
     )
     self.editorHelp:SetPoint("TOPLEFT", 18, -44)
-    self.editorHelp:SetWidth(520)
+    self.editorHelp:SetWidth(self.contentWidth - 260)
 
     self.promptButton = createButton(panel, "Create LLM Instructions", 190, 26)
     self.promptButton:SetPoint("TOPRIGHT", -18, -44)
@@ -436,13 +572,17 @@ function UI:CreateEditorView()
     local nameLabel = createLabel(panel, "PROFILE NAME", "GameFontNormal")
     nameLabel:SetPoint("TOPLEFT", 18, -108)
     setFontColor(nameLabel, COLORS.gold)
-    self.editorName = createInput(panel, 750, 26, false)
+    self.editorName = createInput(panel, self.contentWidth - 36, 26, false)
     self.editorName:SetPoint("TOPLEFT", 18, -130)
 
     local textLabel = createLabel(panel, "PROFILE DEFINITION", "GameFontNormal")
     textLabel:SetPoint("TOPLEFT", 18, -170)
     setFontColor(textLabel, COLORS.gold)
-    self.editorScroll, self.editorText = createScrollingEdit(panel, 744, 236)
+    self.editorScroll, self.editorText = createScrollingEdit(
+        panel,
+        self.contentWidth - 42,
+        self.contentHeight - 250
+    )
     self.editorScroll:SetPoint("TOPLEFT", 18, -192)
 
     self.editorSave = createButton(panel, "Add Profile", 180, 28)
@@ -470,7 +610,7 @@ function UI:CreateInstructionsView()
         "GameFontHighlight"
     )
     help:SetPoint("TOPLEFT", 18, -46)
-    help:SetWidth(740)
+    help:SetWidth(self.contentWidth - 36)
     help:SetNonSpaceWrap(true)
 
     local example = createLabel(
@@ -479,11 +619,14 @@ function UI:CreateInstructionsView()
         "GameFontHighlightSmall"
     )
     example:SetPoint("TOPLEFT", 18, -78)
-    example:SetWidth(740)
+    example:SetWidth(self.contentWidth - 36)
     setFontColor(example, COLORS.muted)
 
-    self.instructionsScroll, self.instructionsText =
-        createScrollingEdit(panel, 744, 292)
+    self.instructionsScroll, self.instructionsText = createScrollingEdit(
+        panel,
+        self.contentWidth - 42,
+        self.contentHeight - 168
+    )
     self.instructionsScroll:SetPoint("TOPLEFT", 18, -112)
     self.instructionsText:SetMaxLetters(
         AutoMod.LLMPrompt.MAX_GLOBAL_INSTRUCTIONS_LENGTH
@@ -508,9 +651,13 @@ function UI:CreatePromptView()
         "GameFontHighlight"
     )
     help:SetPoint("TOPLEFT", 18, -44)
-    help:SetWidth(740)
+    help:SetWidth(self.contentWidth - 36)
 
-    self.promptScroll, self.promptText = createScrollingEdit(panel, 744, 340)
+    self.promptScroll, self.promptText = createScrollingEdit(
+        panel,
+        self.contentWidth - 42,
+        self.contentHeight - 134
+    )
     self.promptScroll:SetPoint("TOPLEFT", 18, -78)
 
     self.selectPromptButton = createButton(panel, "Select All Instructions", 200, 28)
@@ -533,7 +680,11 @@ function UI:CreatePreviewView()
     heading:SetPoint("TOPLEFT", 18, -16)
     setFontColor(heading, COLORS.gold)
     self.previewScroll, self.previewContent, self.previewText =
-        createScrollingText(panel, 744, 360)
+        createScrollingText(
+            panel,
+            self.contentWidth - 42,
+            self.contentHeight - 124
+        )
     self.previewScroll:SetPoint("TOPLEFT", 18, -50)
 
     self.applyButton = createButton(panel, "Apply Changes", 190, 28)
@@ -560,13 +711,13 @@ function UI:CreateVariablesView()
         "GameFontHighlight"
     )
     help:SetPoint("TOPLEFT", 18, -46)
-    help:SetWidth(740)
+    help:SetWidth(self.contentWidth - 36)
 
     for index = 1, 8 do
         local label = createLabel(panel, "", "GameFontNormal")
         label:SetPoint("TOPLEFT", 18, -76 - ((index - 1) * 42))
         label:SetWidth(280)
-        local input = createInput(panel, 430, 26, false)
+        local input = createInput(panel, self.contentWidth - 330, 26, false)
         input:SetPoint("TOPLEFT", 312, -70 - ((index - 1) * 42))
         label:Hide()
         input:Hide()
@@ -603,8 +754,21 @@ function UI:Initialize(database, globalDatabase)
         "BasicFrameTemplateWithInset"
     )
     self.frame = frame
-    frame:SetSize(820, 590)
+    local frameWidth = math.max(
+        900,
+        math.min(1600, UIParent:GetWidth() - 48)
+    )
+    local frameHeight = math.max(
+        680,
+        math.min(840, UIParent:GetHeight() - 12)
+    )
+    self.frameWidth = frameWidth
+    self.frameHeight = frameHeight
+    self.contentWidth = frameWidth - 24
+    self.contentHeight = frameHeight - 104
+    frame:SetSize(frameWidth, frameHeight)
     frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
@@ -613,7 +777,14 @@ function UI:Initialize(database, globalDatabase)
     frame:Hide()
 
     if frame.TitleText then
-        frame.TitleText:SetText("AutoMod Profiles")
+        frame.TitleText:SetText("AutoMod")
+        frame.TitleText:SetFontObject(GameFontNormalLarge)
+        setFontSize(frame.TitleText, 18)
+        frame.TitleText:SetTextColor(
+            COLORS.gold[1],
+            COLORS.gold[2],
+            COLORS.gold[3]
+        )
     end
 
     self.content = CreateFrame("Frame", nil, frame)
@@ -662,6 +833,7 @@ function UI:SetView(view)
     end
     for id, tab in pairs(self.tabs) do
         tab:SetButtonState(id == view and "PUSHED" or "NORMAL", true)
+        tab.selection:SetShown(id == view)
     end
 
     if view == "profiles" then
@@ -689,8 +861,10 @@ function UI:AcquireProfileRow(index)
     end
 
     row = CreateFrame("Button", nil, self.profileList)
-    row:SetSize(258, 48)
-    row:SetPoint("TOPLEFT", 8, -8 - ((index - 1) * 50))
+    local rowWidth = self.profileList:GetWidth() - 24
+    local bestColumnX = math.floor(rowWidth * 0.59)
+    row:SetSize(rowWidth, 82)
+    row:SetPoint("TOPLEFT", 8, -8 - ((index - 1) * 83))
     row.highlight = row:CreateTexture(nil, "BACKGROUND")
     row.highlight:SetAllPoints()
     row.highlight:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
@@ -698,18 +872,27 @@ function UI:AcquireProfileRow(index)
     row.highlight:SetAlpha(0.35)
     row.highlight:Hide()
     row.check = row:CreateTexture(nil, "ARTWORK")
-    row.check:SetSize(18, 18)
-    row.check:SetPoint("LEFT", 4, 0)
+    row.check:SetSize(24, 24)
+    row.check:SetPoint("LEFT", 8, 0)
     row.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
-    row.name = createLabel(row, "", "GameFontHighlight")
-    row.name:SetPoint("LEFT", 28, 0)
-    row.name:SetWidth(112)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(64, 64)
+    row.icon:SetPoint("LEFT", 42, 0)
+    row.iconBorder = row:CreateTexture(nil, "OVERLAY")
+    row.iconBorder:SetSize(78, 78)
+    row.iconBorder:SetPoint("CENTER", row.icon, "CENTER", 0, 0)
+    row.iconBorder:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    row.name = createLabel(row, "", "GameFontHighlightLarge")
+    row.name:SetPoint("LEFT", 122, 0)
+    row.name:SetWidth(bestColumnX - 144)
     row.name:SetWordWrap(false)
-    row.bestFor = createLabel(row, "", "GameFontHighlightSmall")
-    row.bestFor:SetPoint("LEFT", 143, 0)
-    row.bestFor:SetWidth(108)
-    row.bestFor:SetHeight(34)
+    setFontSize(row.name, 18)
+    row.bestFor = createLabel(row, "", "GameFontHighlight")
+    row.bestFor:SetPoint("LEFT", bestColumnX, 0)
+    row.bestFor:SetWidth(rowWidth - bestColumnX - 18)
+    row.bestFor:SetHeight(44)
     row.bestFor:SetNonSpaceWrap(true)
+    setFontSize(row.bestFor, 15)
     row:SetScript("OnEnter", function(self)
         self.highlight:Show()
     end)
@@ -757,6 +940,7 @@ function UI:RefreshProfiles()
         row.profileID = profile.id
         row.name:SetText(metadata.name)
         row.bestFor:SetText(metadata.bestFor)
+        row.icon:SetTexture(resolveProfileIcon(profile))
         if metadata.active then
             row.check:Show()
         else
@@ -764,8 +948,12 @@ function UI:RefreshProfiles()
         end
         if selected and selected.id == profile.id then
             row.highlight:Show()
+            setFontColor(row.name, COLORS.gold)
+            setFontColor(row.bestFor, COLORS.normal)
         else
             row.highlight:Hide()
+            setFontColor(row.name, COLORS.normal)
+            setFontColor(row.bestFor, COLORS.normal)
         end
         row:Show()
     end
@@ -796,22 +984,15 @@ function UI:RefreshProfiles()
                 "Choose Add Profile to add your first profile.",
                 COLORS.normal
             )
-        elseif active then
-            self:SetStatus(
-                "The green check marks the profile in use.",
-                COLORS.normal
-            )
         else
-            self:SetStatus(
-                "Select a profile, then choose Use This Profile.",
-                COLORS.normal
-            )
+            self:SetStatus("", COLORS.normal)
         end
     end
 
     if selected then
         local details = UI.ProfileDetails(selected)
-        self.nameInput:SetText(selected.title)
+        self.detailTitle:SetText(selected.title)
+        self.detailIcon:SetTexture(resolveProfileIcon(selected))
         self.purposeText:SetText(details.purpose)
         self.controlsText:SetText(
             bulletList(details.controls, "No controls supplied.", 4)
@@ -828,25 +1009,6 @@ function UI:SelectProfile(profileID)
         self.notice = colorText(result.error, COLORS.red)
     else
         self.notice = nil
-    end
-    self:RefreshProfiles()
-end
-
-function UI:RenameSelected()
-    local selected = AutoMod.Profiles:Selected(self.database)
-    if not selected then
-        return
-    end
-    local result = AutoMod.ProfileCodec.Rename(
-        selected.id,
-        self.nameInput:GetText(),
-        self.database,
-        AutoMod.Profiles
-    )
-    if result.ok then
-        self.notice = colorText("Profile name saved.", COLORS.green)
-    else
-        self.notice = colorText(result.error, COLORS.red)
     end
     self:RefreshProfiles()
 end
