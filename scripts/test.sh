@@ -15,7 +15,6 @@ fi
 "$lua_runtime" tests/test_engine.lua
 "$lua_runtime" tests/test_reconciler.lua
 "$lua_runtime" tests/test_profiles.lua
-"$lua_runtime" tests/test_preset.lua
 "$lua_runtime" tests/test_profile_codec.lua
 "$lua_runtime" tests/test_llm_prompt.lua
 "$lua_runtime" tests/test_wow_api.lua

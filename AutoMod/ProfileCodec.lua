@@ -3,7 +3,7 @@ local _, AutoMod = ...
 AutoMod = AutoMod or {}
 
 local Codec = {
-    HEADER = "AUTOMOD_PROFILE_V1",
+    HEADER = "AUTOMOD_PROFILE_V2",
     MAX_TEXT_LENGTH = 65535,
     MAX_LINES = 1000,
     MAX_ID_LENGTH = 80,
@@ -19,24 +19,6 @@ local function failure(message)
         ok = false,
         error = message,
     }
-end
-
-function Codec.ProfileFamilyID(profileID)
-    local id = tostring(profileID or "")
-    local family = string.match(id, "^(.-)%-v%d+$")
-    return family or id
-end
-
-local function profileFamilyVersion(profileID)
-    return tonumber(string.match(
-        tostring(profileID or ""),
-        "%-v(%d+)$"
-    )) or 0
-end
-
-function Codec.SameProfileFamily(firstID, secondID)
-    return Codec.ProfileFamilyID(firstID)
-        == Codec.ProfileFamilyID(secondID)
 end
 
 local function encode(value)
@@ -154,11 +136,47 @@ local FIELD_RECORDS = {
     action = true,
     binding = true,
     cvar = true,
+    definition = true,
     macro = true,
     note = true,
-    profile = true,
     variable = true,
 }
+
+local function trim(value)
+    return tostring(value or ""):match("^%s*(.-)%s*$") or ""
+end
+
+function Codec.NormalizeName(value)
+    local name = trim(value):gsub("%s+", " ")
+    if name == "" then
+        return nil, "Enter a profile name."
+    end
+    if #name > Codec.MAX_TITLE_LENGTH then
+        return nil, "The profile name is too long."
+    end
+    return name
+end
+
+local function baseProfileID(name)
+    local id = string.lower(name)
+    id = id:gsub("[^a-z0-9]+", "-")
+    id = id:gsub("^-+", ""):gsub("-+$", "")
+    if id == "" then
+        id = "profile"
+    end
+    return string.sub(id, 1, Codec.MAX_ID_LENGTH - 4)
+end
+
+function Codec.NewProfileID(name, registry)
+    local base = baseProfileID(name)
+    local candidate = base
+    local suffix = 2
+    while registry and registry:Get(candidate) do
+        candidate = base .. "-" .. suffix
+        suffix = suffix + 1
+    end
+    return candidate
+end
 
 local function validateImportLimits(profile)
     if type(profile) ~= "table" then
@@ -269,9 +287,7 @@ function Codec.Export(profile)
     local lines = {
         Codec.HEADER,
         table.concat({
-            "profile",
-            encode(profile.id),
-            encode(profile.title),
+            "definition",
             tostring(profile.version or ""),
             booleanText(profile.autoApply),
             encode(profile.description),
@@ -339,7 +355,7 @@ function Codec.Export(profile)
     return table.concat(lines, "\n")
 end
 
-function Codec.Decode(text, planner)
+function Codec.Decode(text, planner, metadata)
     if type(text) ~= "string" then
         return failure("Profile text is required.")
     end
@@ -413,29 +429,27 @@ function Codec.Decode(text, planner)
                 end
             end
 
-            if recordType == "profile" then
-                countError = expectFields(row, 8, lineNumber)
+            if recordType == "definition" then
+                countError = expectFields(row, 6, lineNumber)
                 if countError then
                     return failure(countError)
                 end
                 if profile then
-                    return failure("Profile text has multiple profile records.")
+                    return failure(
+                        "Profile text has multiple definition records."
+                    )
                 end
 
-                local id, idError = decodedField(row, 2, lineNumber)
-                local title, titleError = decodedField(row, 3, lineNumber)
                 local version, versionError = integer(
-                    row[4],
+                    row[2],
                     "Profile version"
                 )
-                local autoApply, autoApplyError = parseBoolean(row[5])
+                local autoApply, autoApplyError = parseBoolean(row[3])
                 local description, descriptionError =
-                    decodedField(row, 6, lineNumber)
-                local class, classError = decodedField(row, 7, lineNumber)
-                local race, raceError = decodedField(row, 8, lineNumber)
-                local parseError = idError
-                    or titleError
-                    or versionError
+                    decodedField(row, 4, lineNumber)
+                local class, classError = decodedField(row, 5, lineNumber)
+                local race, raceError = decodedField(row, 6, lineNumber)
+                local parseError = versionError
                     or autoApplyError
                     or descriptionError
                     or classError
@@ -445,8 +459,8 @@ function Codec.Decode(text, planner)
                 end
 
                 profile = {
-                    id = id,
-                    title = title,
+                    id = metadata and metadata.id or "profile-preview",
+                    title = metadata and metadata.title or "Profile Preview",
                     version = version,
                     autoApply = autoApply,
                     description = description,
@@ -472,7 +486,7 @@ function Codec.Decode(text, planner)
                     return failure(
                         "Line "
                             .. lineNumber
-                            .. ": the profile record must come first."
+                            .. ": the definition record must come first."
                     )
                 end
 
@@ -628,7 +642,7 @@ function Codec.Decode(text, planner)
     end
 
     if not profile then
-        return failure("Profile text does not contain a profile record.")
+        return failure("Profile text does not contain a definition record.")
     end
     if not ended then
         return failure("Profile text does not contain an end record.")
@@ -643,136 +657,42 @@ local function storeImported(database, profile)
             and database.importedProfiles
         or {}
 
-    local compacted = {}
+    local storedProfiles = {}
     local stored = false
     for _, imported in ipairs(database.importedProfiles) do
-        if Codec.SameProfileFamily(imported.id, profile.id) then
+        if imported.id == profile.id then
             if not stored then
-                compacted[#compacted + 1] = profile
+                storedProfiles[#storedProfiles + 1] = profile
                 stored = true
             end
         else
-            compacted[#compacted + 1] = imported
+            storedProfiles[#storedProfiles + 1] = imported
         end
     end
 
     if not stored then
-        compacted[#compacted + 1] = profile
+        storedProfiles[#storedProfiles + 1] = profile
     end
-    database.importedProfiles = compacted
-    if type(database.deletedProfileIDs) == "table" then
-        database.deletedProfileIDs[profile.id] = nil
-    end
+    database.importedProfiles = storedProfiles
 end
 
-local function replaceProfileReferences(database, previousID, profileID)
-    local function matchesFamily(value)
-        return value ~= nil
-            and Codec.SameProfileFamily(value, profileID)
-    end
-
-    if (previousID and database.activeProfileID == previousID)
-        or matchesFamily(database.activeProfileID)
-    then
-        database.activeProfileID = profileID
-    end
-    if (previousID and database.selectedProfileID == previousID)
-        or matchesFamily(database.selectedProfileID)
-    then
-        database.selectedProfileID = profileID
-    end
-    if database.lastAppliedPresetID ~= profileID
-        and (
-            (
-                previousID
-                and database.lastAppliedPresetID == previousID
-            )
-            or matchesFamily(database.lastAppliedPresetID)
-        )
-    then
-        database.lastAppliedPresetID = nil
-        database.lastAppliedPresetVersion = nil
-    end
-    if database.autoApplySuppressedPresetID ~= profileID
-        and (
-            (
-                previousID
-                and database.autoApplySuppressedPresetID == previousID
-            )
-            or matchesFamily(database.autoApplySuppressedPresetID)
-        )
-    then
-        database.autoApplySuppressedPresetID = nil
-        database.autoApplySuppressedPresetVersion = nil
-    end
-    if database.profileTransitionSource
-        and database.profileTransitionSource.id == previousID
-    then
-        database.profileTransitionSource = nil
-    end
-    if type(database.profileVariables) == "table" then
-        local retained
-        for storedID, values in pairs(database.profileVariables) do
-            if Codec.SameProfileFamily(storedID, profileID) then
-                retained = retained or values
-                database.profileVariables[storedID] = nil
-            end
-        end
-        if retained then
-            database.profileVariables[profileID] = retained
-        end
-    end
-end
-
-local function familyProfiles(registry, profileID)
-    local matches = {}
-    for _, registered in ipairs(registry:All()) do
-        if Codec.SameProfileFamily(registered.id, profileID) then
-            matches[#matches + 1] = registered
-        end
-    end
-    return matches
-end
-
-local function replaceProfileFamily(registry, profile, preferredID)
-    local matches = familyProfiles(registry, profile.id)
-    local replacedID
-    for _, registered in ipairs(matches) do
-        if registered.id == preferredID then
-            replacedID = registered.id
-            break
-        end
-    end
-    replacedID = replacedID or (matches[1] and matches[1].id)
-
-    for _, registered in ipairs(matches) do
-        if registered.id ~= replacedID then
-            local removed = registry:RemoveAny(registered.id)
-            if not removed.ok then
-                return removed
-            end
-        end
-    end
-
-    return registry:Replace(profile, replacedID)
-end
-
-function Codec.Import(text, database, registry, planner)
+function Codec.Import(name, text, database, registry, planner)
     database = database or {}
-    local decoded = Codec.Decode(text, planner)
+    local normalizedName, nameError = Codec.NormalizeName(name)
+    if not normalizedName then
+        return failure(nameError)
+    end
+
+    local id = Codec.NewProfileID(normalizedName, registry)
+    local decoded = Codec.Decode(text, planner, {
+        id = id,
+        title = normalizedName,
+    })
     if not decoded.ok then
         return decoded
     end
 
     local profile = decoded.profile
-    if registry:Get(profile.id) then
-        return failure(
-            'Profile id "'
-                .. profile.id
-                .. '" already exists. Use Replace Selected to overwrite it.'
-        )
-    end
-
     local registered = registry:Register(profile)
     if not registered.ok then
         return registered
@@ -798,45 +718,41 @@ function Codec.EffectiveReplacementVersion(profile, previous)
     return version, false
 end
 
-function Codec.Replace(text, database, registry, planner)
+function Codec.Replace(profileID, name, text, database, registry, planner)
     database = database or {}
-    local decoded = Codec.Decode(text, planner)
+    local previous = registry:Get(profileID)
+    if not previous then
+        return failure(
+            "Select a profile before you update it."
+        )
+    end
+
+    local normalizedName, nameError = Codec.NormalizeName(name)
+    if not normalizedName then
+        return failure(nameError)
+    end
+    local decoded = Codec.Decode(text, planner, {
+        id = previous.id,
+        title = normalizedName,
+    })
     if not decoded.ok then
         return decoded
     end
-
     local profile = decoded.profile
-    local previous = registry:Get(database.selectedProfileID)
-        or registry:Get(profile.id)
-    if previous
-        and not Codec.SameProfileFamily(previous.id, profile.id)
-    then
-        previous = registry:Get(profile.id)
-    end
-    if not previous then
-        return failure(
-            'Profile id "'
-                .. profile.id
-                .. '" does not exist. Use Create Profile to add it.'
-        )
-    end
 
     local effectiveVersion, versionAdjusted =
         Codec.EffectiveReplacementVersion(profile, previous)
     profile.version = effectiveVersion
 
-    local previousID = previous.id
-    local registered = replaceProfileFamily(
-        registry,
-        profile,
-        previousID
-    )
+    local registered = registry:Replace(profile, previous.id)
     if not registered.ok then
         return registered
     end
 
-    replaceProfileReferences(database, previousID, profile.id)
     storeImported(database, profile)
+    if database.activeProfileID == profile.id then
+        database.activeProfileTitle = profile.title
+    end
     return {
         ok = true,
         profile = profile,
@@ -845,162 +761,28 @@ function Codec.Replace(text, database, registry, planner)
     }
 end
 
-local function removeImportedProfile(database, profileID)
-    local importedProfiles =
-        type(database.importedProfiles) == "table"
-            and database.importedProfiles
-        or {}
-    for index = #importedProfiles, 1, -1 do
-        if importedProfiles[index].id == profileID then
-            table.remove(importedProfiles, index)
-        end
-    end
-    database.importedProfiles = importedProfiles
-end
-
-local function clearRevisionForProfile(database, profileID)
-    local revisionFields = {
-        {
-            id = "lastAppliedPresetID",
-            version = "lastAppliedPresetVersion",
-        },
-        {
-            id = "autoApplySuppressedPresetID",
-            version = "autoApplySuppressedPresetVersion",
-        },
-    }
-    for _, fields in ipairs(revisionFields) do
-        if database[fields.id] == profileID then
-            database[fields.id] = nil
-            database[fields.version] = nil
-        end
-    end
-end
-
-local function clearTransitionForProfile(database, profileID)
-    if database.profileTransitionSource
-        and database.profileTransitionSource.id == profileID
-    then
-        database.profileTransitionSource = nil
-    end
-end
-
-local function clearVariablesForProfile(database, profileID)
-    if type(database.profileVariables) == "table" then
-        database.profileVariables[profileID] = nil
-    end
-end
-
-function Codec.ResetBuiltIn(profileID, database, registry)
+function Codec.Rename(profileID, name, database, registry)
     database = database or {}
-    if type(registry) ~= "table"
-        or type(registry.Get) ~= "function"
-        or type(registry.RestoreBuiltIn) ~= "function"
-        or type(registry.IsOverride) ~= "function"
-    then
-        return failure("Profile registry is unavailable.")
-    end
-
     local profile = registry:Get(profileID)
     if not profile then
-        return failure(
-            'Profile id "' .. tostring(profileID) .. '" does not exist.'
-        )
-    end
-    if not registry:IsOverride(profileID) then
-        return failure(
-            "Only a replaced built-in profile can be reset."
-        )
+        return failure("Select a profile before you rename it.")
     end
 
-    local restored = registry:RestoreBuiltIn(profileID)
-    if not restored.ok then
-        return restored
-    end
-    removeImportedProfile(database, profileID)
-    if type(database.deletedProfileIDs) == "table" then
-        database.deletedProfileIDs[profileID] = nil
-    end
-    clearRevisionForProfile(database, profileID)
-    clearTransitionForProfile(database, profileID)
-    clearVariablesForProfile(database, profileID)
-    database.selectedProfileID = profileID
-
-    return {
-        ok = true,
-        profile = profile,
-        selected = restored.profile,
-        reset = true,
-    }
-end
-
-function Codec.Delete(profileID, database, registry)
-    database = database or {}
-    if type(registry) ~= "table"
-        or type(registry.Get) ~= "function"
-        or type(registry.RemoveAny) ~= "function"
-        or type(registry.All) ~= "function"
-    then
-        return failure("Profile registry is unavailable.")
+    local normalizedName, nameError = Codec.NormalizeName(name)
+    if not normalizedName then
+        return failure(nameError)
     end
 
-    local profile = registry:Get(profileID)
-    if not profile then
-        return failure(
-            'Profile id "' .. tostring(profileID) .. '" does not exist.'
-        )
-    end
-
-    if #registry:All() <= 1 then
-        return failure(
-            "The last profile cannot be deleted. Create another profile first."
-        )
-    end
-
-    local wasActive = database.activeProfileID == profileID
-    local wasSelected = database.selectedProfileID == profileID
-    local removed = registry:RemoveAny(profileID)
-    if not removed.ok then
-        return removed
-    end
-
-    removeImportedProfile(database, profileID)
-    database.deletedProfileIDs =
-        type(database.deletedProfileIDs) == "table"
-            and database.deletedProfileIDs
-        or {}
-    if removed.builtIn then
-        database.deletedProfileIDs[profileID] = true
-    else
-        database.deletedProfileIDs[profileID] = nil
-    end
-    clearRevisionForProfile(database, profileID)
-    clearTransitionForProfile(database, profileID)
-    clearVariablesForProfile(database, profileID)
-
-    local active = registry:Get(database.activeProfileID)
-    if wasActive or not active then
-        active = registry:Default()
-        database.activeProfileID = active and active.id or nil
-        database.activeProfileTitle = active and active.title or nil
-        database.currentControlNotes = nil
-        database.autoApplySuppressedPresetID =
-            active and active.id or nil
-        database.autoApplySuppressedPresetVersion =
-            active and active.version or nil
-    end
-
-    local selected = registry:Get(database.selectedProfileID)
-    if wasSelected or not selected then
-        selected = active or registry:Default()
-        database.selectedProfileID = selected and selected.id or nil
+    profile.title = normalizedName
+    storeImported(database, profile)
+    if database.activeProfileID == profile.id then
+        database.activeProfileTitle = profile.title
     end
 
     return {
         ok = true,
         profile = profile,
-        selected = selected,
-        builtIn = removed.builtIn == true,
+        renamed = true,
     }
 end
 
@@ -1011,28 +793,6 @@ function Codec.LoadImported(database, registry, planner)
         database.importedProfiles = {}
     end
 
-    local latestByFamily = {}
-    local familyOrder = {}
-    for _, profile in ipairs(database.importedProfiles) do
-        local familyID = Codec.ProfileFamilyID(profile.id)
-        local current = latestByFamily[familyID]
-        if not current then
-            familyOrder[#familyOrder + 1] = familyID
-        end
-        if not current
-            or profileFamilyVersion(profile.id)
-                >= profileFamilyVersion(current.id)
-        then
-            latestByFamily[familyID] = profile
-        end
-    end
-
-    local compacted = {}
-    for _, familyID in ipairs(familyOrder) do
-        compacted[#compacted + 1] = latestByFamily[familyID]
-    end
-    database.importedProfiles = compacted
-
     for index, profile in ipairs(database.importedProfiles) do
         local validated = validateProfile(profile, planner)
         if not validated.ok then
@@ -1041,47 +801,12 @@ function Codec.LoadImported(database, registry, planner)
                 .. ": "
                 .. validated.error
         else
-            local matches = familyProfiles(registry, profile.id)
-            local previousID = matches[1] and matches[1].id
-            local registered = replaceProfileFamily(
-                registry,
-                profile,
-                previousID
-            )
+            local registered = registry:Register(profile)
             if not registered.ok then
                 errors[#errors + 1] = "Saved profile "
                     .. index
                     .. ": "
                     .. registered.error
-            else
-                replaceProfileReferences(
-                    database,
-                    previousID,
-                    profile.id
-                )
-            end
-        end
-    end
-
-    database.deletedProfileIDs =
-        type(database.deletedProfileIDs) == "table"
-            and database.deletedProfileIDs
-        or {}
-    for profileID, deleted in pairs(database.deletedProfileIDs) do
-        local profile = deleted and registry:Get(profileID) or nil
-        if profile then
-            if type(registry.IsBuiltIn) ~= "function"
-                or not registry:IsBuiltIn(profileID)
-            then
-                database.deletedProfileIDs[profileID] = nil
-            elseif #registry:All() <= 1 then
-                database.deletedProfileIDs[profileID] = nil
-            elseif type(registry.RemoveAny) == "function" then
-                removeImportedProfile(database, profileID)
-                local removed = registry:RemoveAny(profileID)
-                if not removed.ok then
-                    errors[#errors + 1] = removed.error
-                end
             end
         end
     end

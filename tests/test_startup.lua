@@ -87,7 +87,7 @@ local initializedDatabase
 local initializedGlobalDatabase
 local minimapInitializedDatabase
 local shown = 0
-local historyShown = 0
+local toggled = 0
 namespace.UI = {
     Initialize = function(_, database, globalDatabase)
         initializedDatabase = database
@@ -96,12 +96,10 @@ namespace.UI = {
     Show = function()
         shown = shown + 1
     end,
-    Toggle = function() end,
-    ShowHistory = function()
-        historyShown = historyShown + 1
+    Toggle = function()
+        toggled = toggled + 1
     end,
     Apply = function() end,
-    Undo = function() end,
 }
 namespace.Minimap = {
     Initialize = function(_, database)
@@ -225,10 +223,10 @@ Test.run("registers login and out-of-combat events", function()
     Test.contains(registered, "PLAYER_REGEN_ENABLED")
 end)
 
-Test.run("opens per-character snapshot history from the slash command", function()
-    SlashCmdList.AUTOMOD("history")
+Test.run("opens profiles for unknown slash commands", function()
+    SlashCmdList.AUTOMOD("profiles")
 
-    Test.equal(historyShown, 1)
+    Test.equal(toggled, 1)
 end)
 
 Test.run("does not reconcile when this character has no profiles", function()

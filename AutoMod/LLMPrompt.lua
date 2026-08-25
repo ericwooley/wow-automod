@@ -237,8 +237,6 @@ local function appendSelectedProfileSummary(lines, profile)
     lines[#lines + 1] = "SELECTED AUTOMOD PROFILE BASELINE"
     lines[#lines + 1] = "Profile: "
         .. singleLine(profile.title)
-        .. " | id: "
-        .. singleLine(profile.id)
         .. " | version: "
         .. singleLine(profile.version)
 
@@ -278,16 +276,9 @@ local function starterProfile(context)
         context.className,
         "Character"
     )
-    local slug = string.lower(className)
-    slug = string.gsub(slug, "[^a-z0-9]+", "-")
-    slug = string.gsub(slug, "^-+", "")
-    slug = string.gsub(slug, "-+$", "")
-    if slug == "" then
-        slug = "character"
-    end
 
     return {
-        id = "new-" .. slug .. "-profile-v1",
+        id = "profile-preview",
         title = "New " .. className .. " Profile",
         version = 1,
         autoApply = false,
@@ -311,11 +302,9 @@ end
 
 local function starterProfileText(profile)
     return table.concat({
-        "AUTOMOD_PROFILE_V1",
+        "AUTOMOD_PROFILE_V2",
         table.concat({
-            "profile",
-            profile.id,
-            profile.title,
+            "definition",
             tostring(profile.version),
             profile.autoApply and "1" or "0",
             profile.description,
@@ -370,34 +359,17 @@ function LLMPrompt.Build(
     if operation == "create" then
         if hasSelectedProfile then
             profileScopeInstruction =
-                "Create a new profile with a new stable id. Keep the selected profile available as a familiar reference."
+                "Create a new definition. Keep the selected profile available as a familiar reference."
         else
             profileScopeInstruction =
                 "Create the first profile for this character. There is no existing AutoMod profile to preserve or replace."
         end
     elseif operation == "replace" then
         profileScopeInstruction =
-            'Replace the selected profile and keep its id "'
-                .. singleLine(selectedProfile.id)
-                .. '". Do not ask whether to create or replace.'
+            "Update the selected profile definition. Do not ask whether to create or update."
     else
         profileScopeInstruction =
-            "Ask whether to create a new profile or update the selected profile only after you understand my goal. A new profile keeps the selected profile available; an update keeps its id and replaces its saved definition."
-    end
-
-    local profileIDRule
-    if operation == "create" then
-        profileIDRule = hasSelectedProfile
-                and "- Use a new stable id that does not match the selected profile."
-            or "- Use a new stable id for this character's first profile."
-    elseif operation == "replace" then
-        profileIDRule =
-            '- Use the selected profile id exactly: "'
-                .. singleLine(selectedProfile.id)
-                .. '".'
-    else
-        profileIDRule =
-            "- Use the same id to replace the selected profile, or a new stable id to create another profile."
+            "Ask whether to create a new profile or update the selected profile only after you understand my goal."
     end
 
     local clientName = singleLine(
@@ -496,20 +468,20 @@ function LLMPrompt.Build(
         "Return only the raw AutoMod profile text inside exactly one fenced code block.",
         "Return exactly one Markdown fenced code block and nothing else. Use ```text as the opening fence and ``` as the closing fence.",
         "Do not write any text before or after the fenced code block. Do not add a heading, explanation, confirmation, or copy instructions.",
-        "Inside the code block, begin AUTOMOD_PROFILE_V1 at the first character of line 1 and put the profile record on line 2. End with end on the final line. Do not add blank lines.",
+        "Inside the code block, begin AUTOMOD_PROFILE_V2 at the first character of line 1 and put the definition record on line 2. End with end on the final line. Do not add blank lines.",
         "Between every pair of fields, write the exact five-character token <TAB>. Do not insert a literal tab character.",
         "Do not use spaces to align fields or replace <TAB>. AutoMod converts each visible <TAB> token while parsing.",
-        "Every field-bearing record line must start with its record name followed immediately by <TAB>. profile<TAB> is correct; profilegnome is invalid.",
+        "Every field-bearing record line must start with its record name followed immediately by <TAB>. definition<TAB> is correct; definition1 is invalid.",
         "The final terminator is exactly end with no <TAB> after it.",
         "Keep empty optional fields in place by writing adjacent separators. Example: action<TAB>1<TAB>spell<TAB>Frostbolt<TAB><TAB>1.",
         "Treat player, spell, macro, number, string, and empty as literal format keywords where the record grammar requires them.",
-        "Use 1 or 0 only for profile auto-apply, macro per-character, action optional, and supported setting values. Do not use booleans for kind or type fields.",
+        "Use 1 or 0 only for definition auto-apply, macro per-character, action optional, and supported setting values. Do not use booleans for kind or type fields.",
         "Every variable record must use player as its fourth field.",
         "Every macro icon pair must be one of: empty plus a blank icon value, number plus a numeric value, or string plus a text value.",
         "Every control named in the plan or usage notes must bind to a slot containing the stated spell or macro.",
         "Every planned macro control must have a macro record, an action record, and a binding record.",
         "Do not bind a control to a plain spell when the plan says that control uses a named-target macro.",
-        "Count fields including the record name: profile 8, note 2, variable 4, macro 6, action 6, binding 3, cvar 3, end 1.",
+        "Count fields including the record name: definition 6, note 2, variable 4, macro 6, action 6, binding 3, cvar 3, end 1.",
         "Before responding, silently verify every field count, each variable player field, each macro icon pair, the first line, and the final end line.",
         "Keep macros within normal WoW secure-command restrictions. A macro cannot make combat decisions or cast multiple global-cooldown abilities from one key press.",
         "",
@@ -535,8 +507,8 @@ function LLMPrompt.Build(
         "MINIMAL VALID FINAL RESPONSE EXAMPLE",
         "This example shows the exact outer code block and record separators. Replace its profile details with the approved plan.",
         "```text",
-        "AUTOMOD_PROFILE_V1",
-        "profile<TAB>example-profile-v1<TAB>Example Profile<TAB>1<TAB>0<TAB>Example purpose.<TAB>"
+        "AUTOMOD_PROFILE_V2",
+        "definition<TAB>1<TAB>0<TAB>Example purpose.<TAB>"
             .. singleLine(context.classToken, "CLASS")
             .. "<TAB>"
             .. singleLine(context.raceName, "Race"),
@@ -547,12 +519,12 @@ function LLMPrompt.Build(
         "```",
         "",
         "Required first line:",
-        "AUTOMOD_PROFILE_V1",
+        "AUTOMOD_PROFILE_V2",
         "",
-        "Exactly one profile record:",
-        "profile<TAB>id<TAB>title<TAB>version<TAB>auto-apply<TAB>description<TAB>class-token<TAB>race",
-        "- id and title are required; version is a positive integer.",
-        profileIDRule,
+        "Exactly one definition record:",
+        "definition<TAB>version<TAB>auto-apply<TAB>description<TAB>class-token<TAB>race",
+        "- The version is a positive integer.",
+        "- The profile name stays in AutoMod. Do not put a name or identifier in this definition.",
         "- Class token should match the character token shown above.",
         "",
         "Zero or more practical usage notes:",

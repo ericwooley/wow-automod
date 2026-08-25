@@ -46,9 +46,6 @@ function Registry.New()
     return setmetatable({
         ordered = {},
         byID = {},
-        builtInByID = {},
-        builtInProfilesByID = {},
-        overriddenByID = {},
         defaultID = nil,
         character = nil,
     }, Registry)
@@ -99,12 +96,6 @@ function Registry:Register(profile, options)
 
     self.byID[profile.id] = profile
     table.insert(self.ordered, profile)
-    if options.builtIn then
-        self.builtInByID[profile.id] = true
-        self.builtInProfilesByID[profile.id] = profile
-    elseif self.builtInByID[profile.id] then
-        self.overriddenByID[profile.id] = true
-    end
 
     if options.default or not self.defaultID then
         self.defaultID = profile.id
@@ -144,108 +135,17 @@ function Registry:Replace(profile, replacedProfileID)
     end
     if previousID ~= profile.id then
         self.byID[previousID] = nil
-        self.overriddenByID[previousID] = nil
         if self.defaultID == previousID then
             self.defaultID = profile.id
         end
     end
     self.byID[profile.id] = profile
-    if self:IsBuiltIn(profile.id) then
-        self.overriddenByID[profile.id] = true
-    end
 
     return {
         ok = true,
         profile = profile,
         previous = previous,
         replaced = true,
-    }
-end
-
-function Registry:IsBuiltIn(profileID)
-    return self.builtInByID[profileID] == true
-end
-
-function Registry:IsOverride(profileID)
-    return self.overriddenByID[profileID] == true
-end
-
-function Registry:RestoreBuiltIn(profileID)
-    local bundled = self.builtInProfilesByID[profileID]
-    if not bundled then
-        return invalidRegistration(
-            string.format(
-                'Profile "%s" does not have a built-in version.',
-                tostring(profileID)
-            )
-        )
-    end
-
-    local previous = self.byID[profileID]
-    for index, registered in ipairs(self.ordered) do
-        if registered.id == profileID then
-            self.ordered[index] = bundled
-            break
-        end
-    end
-    self.byID[profileID] = bundled
-    self.overriddenByID[profileID] = nil
-
-    return {
-        ok = true,
-        profile = bundled,
-        previous = previous,
-        reset = true,
-    }
-end
-
-function Registry:Remove(profileID)
-    local profile = self.byID[profileID]
-    if not profile then
-        return invalidRegistration(
-            string.format('Unknown profile "%s".', tostring(profileID))
-        )
-    end
-    if self:IsBuiltIn(profileID) then
-        return invalidRegistration(
-            "Built-in profiles cannot be deleted."
-        )
-    end
-
-    return self:RemoveAny(profileID)
-end
-
-function Registry:RemoveAny(profileID)
-    local profile = self.byID[profileID]
-    if not profile then
-        return invalidRegistration(
-            string.format('Unknown profile "%s".', tostring(profileID))
-        )
-    end
-    local builtIn = self:IsBuiltIn(profileID)
-    for index, registered in ipairs(self.ordered) do
-        if registered.id == profileID then
-            table.remove(self.ordered, index)
-            break
-        end
-    end
-    self.byID[profileID] = nil
-    self.overriddenByID[profileID] = nil
-    if not builtIn then
-        self.builtInByID[profileID] = nil
-        self.builtInProfilesByID[profileID] = nil
-    end
-
-    if self.defaultID == profileID then
-        self.defaultID = self.ordered[1]
-            and self.ordered[1].id
-            or nil
-    end
-
-    return {
-        ok = true,
-        profile = profile,
-        builtIn = builtIn,
     }
 end
 

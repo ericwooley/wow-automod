@@ -72,7 +72,7 @@ local function reconcileProfile()
     if result.status == "applied" then
         printMessage(
             result.appliedCount
-                .. " profile changes applied automatically. Type /automod to review or undo."
+                .. " profile changes applied automatically. Type /automod to review them."
         )
     elseif result.status == "invalid" then
         showStartupProblem(
@@ -81,7 +81,7 @@ local function reconcileProfile()
         )
     elseif result.status == "recovery" then
         showStartupProblem(
-            "The profile was not applied because Undo recovery is still needed."
+            "AutoMod could not apply the profile safely. Open AutoMod for details."
         )
     elseif result.status == "failed" then
         if result.rolledBack then
@@ -137,16 +137,11 @@ local function initialize()
         if command == "apply" then
             AutoMod.UI:Show()
             AutoMod.UI:Apply()
-        elseif command == "undo" then
-            AutoMod.UI:Show()
-            AutoMod.UI:Undo()
         elseif command == "status" then
             AutoMod.UI:Show()
-        elseif command == "history" then
-            AutoMod.UI:ShowHistory()
         elseif command == "help" then
             printMessage(
-                "New versions of the active profile apply on login or /reload. /automod opens Profiles, where Manage Profile copies, replaces, or deletes the selected profile and Create Profile opens the paste flow; /automod history opens this character's Restore Points; /automod apply applies the selected profile; /automod undo restores the latest point."
+                "/automod opens Profiles. Add a profile by pasting its definition. Select a profile, then choose Use This Profile."
             )
         else
             AutoMod.UI:Toggle()

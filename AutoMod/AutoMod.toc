@@ -1,6 +1,6 @@
 ## Interface: 11509
 ## Title: AutoMod
-## Notes: Create, preview, apply, copy, replace, delete, and restore profiles for macros, action bars, bindings, and safe settings.
+## Notes: Add and use profiles for macros, action bars, bindings, and safe settings.
 ## Author: Eric Wooley
 ## Version: 0.15.0
 ## SavedVariables: AutoModGlobalDB
@@ -11,7 +11,6 @@ History.lua
 Engine.lua
 WoWAPI.lua
 Profiles.lua
-Preset.lua
 ProfileCodec.lua
 LLMPrompt.lua
 Reconciler.lua
