@@ -1,5 +1,9 @@
 # Agent Instructions
 
+## Quality Mode
+
+- Use LQM for all repository work unless the user explicitly selects another quality mode.
+
 ## User-Facing Copy
 
 - Write all user-facing copy for people who do not know AutoMod.

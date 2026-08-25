@@ -1721,6 +1721,12 @@ function UI:SelectProfile(profileID)
     self:RefreshProfiles()
 end
 
+function UI:RefreshProfileNotes()
+    if AutoMod.Minimap and AutoMod.Minimap.Refresh then
+        AutoMod.Minimap:Refresh()
+    end
+end
+
 function UI:BeginAdd()
     self.editorMode = "create"
     self.editorHeading:SetText("ADD PROFILE")
@@ -1783,9 +1789,7 @@ function UI:SaveEditor()
         COLORS.green
     )
     self:SetView("profiles")
-    if AutoMod.Minimap and AutoMod.Minimap.Refresh then
-        AutoMod.Minimap:Refresh()
-    end
+    self:RefreshProfileNotes()
 end
 
 function UI:SaveInstructions()
@@ -1948,6 +1952,7 @@ function UI:ApplyPreview()
             COLORS.green
         )
         self:SetView("profiles")
+        self:RefreshProfileNotes()
         return
     end
 
@@ -1962,6 +1967,7 @@ function UI:ApplyPreview()
     if result.ok then
         AutoMod.Profiles:Activate(self.database, sourceProfile.id)
         AutoMod.Reconciler.MarkAppliedRevision(sourceProfile, self.database)
+        self:RefreshProfileNotes()
         self.notice = colorText(
             sourceProfile.title
                 .. " is now active. "

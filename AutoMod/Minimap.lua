@@ -740,6 +740,12 @@ function MinimapControl:RefreshNotes()
     self:ShowNoteTab(self.activeNoteTab or 1)
 end
 
+function MinimapControl:Refresh()
+    if self.notesFrame and self.notesFrame:IsShown() then
+        self:RefreshNotes()
+    end
+end
+
 function MinimapControl:RefreshNotesLayout()
     if not self.notesContent then
         return

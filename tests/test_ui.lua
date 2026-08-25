@@ -493,4 +493,58 @@ Test.run("watches each managed setup category", function()
     Test.contains(registered, "CVAR_UPDATE")
 end)
 
+Test.run("refreshes profile notes after profile activation", function()
+    local refreshed = 0
+    local activated
+    local originalAPI = namespace.API
+    local originalMinimap = namespace.Minimap
+    local originalProfiles = namespace.Profiles
+    local originalReconciler = namespace.Reconciler
+    namespace.API = {
+        IsInCombat = function()
+            return false
+        end,
+    }
+    namespace.Minimap = {
+        Refresh = function()
+            refreshed = refreshed + 1
+        end,
+    }
+    namespace.Profiles = {
+        Activate = function(_, _, profileID)
+            activated = profileID
+            return { ok = true }
+        end,
+    }
+    namespace.Reconciler = {
+        MarkAppliedRevision = function() end,
+    }
+    local candidate = {
+        id = "dungeon-support",
+        title = "Dungeon Support",
+        version = 2,
+    }
+    local view = setmetatable({
+        database = {},
+        previewProfile = candidate,
+        previewSourceProfile = candidate,
+        previewPlan = {
+            errors = {},
+            totalChanges = 0,
+        },
+        SetView = function() end,
+    }, {
+        __index = namespace.UI,
+    })
+
+    view:ApplyPreview()
+
+    namespace.API = originalAPI
+    namespace.Minimap = originalMinimap
+    namespace.Profiles = originalProfiles
+    namespace.Reconciler = originalReconciler
+    Test.equal(activated, candidate.id)
+    Test.equal(refreshed, 1)
+end)
+
 Test.finish()

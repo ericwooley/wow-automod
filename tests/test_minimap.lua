@@ -380,3 +380,23 @@ Test.run("changes and saves the notes window lock state", function()
     Test.falsy(database.notesWindow.locked)
     Test.equal(lockButton.text, "Lock")
 end)
+
+Test.run("refreshes profile notes while the notes window is open", function()
+    local refreshed = 0
+    local controller = setmetatable({
+        notesFrame = {
+            IsShown = function()
+                return true
+            end,
+        },
+    }, {
+        __index = namespace.Minimap,
+    })
+    controller.RefreshNotes = function()
+        refreshed = refreshed + 1
+    end
+
+    controller:Refresh()
+
+    Test.equal(refreshed, 1)
+end)
