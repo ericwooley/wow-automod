@@ -61,6 +61,38 @@ Test.run("keeps the profile window compact", function()
     Test.equal(size.height, 600)
 end)
 
+Test.run("keeps every profile tab clickable", function()
+    local tabStates = {}
+    local tabs = {}
+    for _, id in ipairs({ "profiles", "editor", "instructions" }) do
+        tabs[id] = {
+            selection = {
+                SetShown = function(_, shown)
+                    tabStates[id].selected = shown
+                end,
+            },
+            SetButtonState = function(_, state, locked)
+                tabStates[id] = {
+                    state = state,
+                    locked = locked,
+                }
+            end,
+        }
+    end
+
+    namespace.UI.ConfigureTabStates(tabs, "profiles")
+
+    Test.equal(tabStates.profiles.state, "PUSHED")
+    Test.falsy(tabStates.profiles.locked)
+    Test.truthy(tabStates.profiles.selected)
+    Test.equal(tabStates.editor.state, "NORMAL")
+    Test.falsy(tabStates.editor.locked)
+    Test.falsy(tabStates.editor.selected)
+    Test.equal(tabStates.instructions.state, "NORMAL")
+    Test.falsy(tabStates.instructions.locked)
+    Test.falsy(tabStates.instructions.selected)
+end)
+
 Test.run("builds beginner-facing profile details", function()
     local details = namespace.UI.ProfileDetails(profile)
 

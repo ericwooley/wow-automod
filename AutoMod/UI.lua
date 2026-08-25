@@ -155,6 +155,13 @@ function UI.FrameSize(parentWidth, parentHeight)
     }
 end
 
+function UI.ConfigureTabStates(tabs, activeView)
+    for id, tab in pairs(tabs) do
+        tab:SetButtonState(id == activeView and "PUSHED" or "NORMAL", false)
+        tab.selection:SetShown(id == activeView)
+    end
+end
+
 local function resolveProfileIcon(profile)
     local description = string.lower(tostring(profile.description or ""))
     if string.find(description, "dungeon", 1, true) then
@@ -394,6 +401,7 @@ function UI:CreateTabs()
     }
     local previous
     for _, spec in ipairs(labels) do
+        local tabID = spec.id
         local button = createButton(self.frame, spec.text, spec.width, 30)
         button:SetPoint(
             "TOPLEFT",
@@ -410,13 +418,13 @@ function UI:CreateTabs()
         button.selection:Hide()
         setFontSize(button:GetFontString(), 14)
         button:SetScript("OnClick", function()
-            if spec.id == "editor" then
+            if tabID == "editor" then
                 self:BeginAdd()
             else
-                self:SetView(spec.id)
+                self:SetView(tabID)
             end
         end)
-        self.tabs[spec.id] = button
+        self.tabs[tabID] = button
         previous = button
     end
 end
@@ -843,10 +851,7 @@ function UI:SetView(view)
             panel:Hide()
         end
     end
-    for id, tab in pairs(self.tabs) do
-        tab:SetButtonState(id == view and "PUSHED" or "NORMAL", true)
-        tab.selection:SetShown(id == view)
-    end
+    UI.ConfigureTabStates(self.tabs, view)
 
     if view == "profiles" then
         self:RefreshProfiles()
