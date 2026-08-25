@@ -10,6 +10,13 @@ local SUPPORTED_CVARS = {
     autoLootDefault = true,
 }
 
+local BINDING_BARS = {
+    { first = 25, last = 36, prefix = "MULTIACTIONBAR3BUTTON" },
+    { first = 37, last = 48, prefix = "MULTIACTIONBAR4BUTTON" },
+    { first = 49, last = 60, prefix = "MULTIACTIONBAR2BUTTON" },
+    { first = 61, last = 72, prefix = "MULTIACTIONBAR1BUTTON" },
+}
+
 local function append(values, value)
     values[#values + 1] = value
 end
@@ -38,13 +45,7 @@ function Planner.BindingCommand(slot)
         return "ACTIONBUTTON" .. slot
     end
 
-    local extraBars = {
-        { first = 61, last = 72, prefix = "MULTIACTIONBAR1BUTTON" },
-        { first = 73, last = 84, prefix = "MULTIACTIONBAR2BUTTON" },
-        { first = 85, last = 96, prefix = "MULTIACTIONBAR3BUTTON" },
-        { first = 97, last = 108, prefix = "MULTIACTIONBAR4BUTTON" },
-    }
-    for _, bar in ipairs(extraBars) do
+    for _, bar in ipairs(BINDING_BARS) do
         if slot >= bar.first and slot <= bar.last then
             return bar.prefix .. (slot - bar.first + 1)
         end

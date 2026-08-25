@@ -164,6 +164,17 @@ note_text<TAB>caveats<TAB>Important information for the player.
 
 AutoMod still reads old `note` records. New profiles should use note tabs.
 
+Key bindings can use these Classic Era action slots:
+
+- Main Bar 1 uses slots 1-12.
+- Right Bar uses slots 25-36.
+- Right Bar 2 uses slots 37-48.
+- Bottom Right uses slots 49-60.
+- Bottom Left uses slots 61-72.
+
+Slots 13-24 and 73-120 do not have native standalone binding commands.
+AutoMod can place actions there, but a profile cannot bind keys to them.
+
 The visible `<TAB>` token separates fields. AutoMod converts each token during
 validation. The LLM instructions contain the complete record rules and a valid
 example.

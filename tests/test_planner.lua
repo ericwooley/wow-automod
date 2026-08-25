@@ -90,6 +90,70 @@ Test.run("validates a supported preset", function()
     Test.equal(#errors, 0)
 end)
 
+Test.run("maps Classic Era action slots to native binding commands", function()
+    Test.equal(Planner.BindingCommand(1), "ACTIONBUTTON1")
+    Test.equal(Planner.BindingCommand(12), "ACTIONBUTTON12")
+    Test.equal(Planner.BindingCommand(13), nil)
+    Test.equal(Planner.BindingCommand(25), "MULTIACTIONBAR3BUTTON1")
+    Test.equal(Planner.BindingCommand(36), "MULTIACTIONBAR3BUTTON12")
+    Test.equal(Planner.BindingCommand(37), "MULTIACTIONBAR4BUTTON1")
+    Test.equal(Planner.BindingCommand(48), "MULTIACTIONBAR4BUTTON12")
+    Test.equal(Planner.BindingCommand(49), "MULTIACTIONBAR2BUTTON1")
+    Test.equal(Planner.BindingCommand(60), "MULTIACTIONBAR2BUTTON12")
+    Test.equal(Planner.BindingCommand(61), "MULTIACTIONBAR1BUTTON1")
+    Test.equal(Planner.BindingCommand(72), "MULTIACTIONBAR1BUTTON12")
+    Test.equal(Planner.BindingCommand(73), nil)
+end)
+
+Test.run("validates bindings from the reported Classic Era bars", function()
+    local preset = validPreset()
+    table.insert(preset.actions, {
+        slot = 25,
+        kind = "spell",
+        name = "Counterspell",
+    })
+    table.insert(preset.actions, {
+        slot = 26,
+        kind = "spell",
+        name = "Blink",
+    })
+    table.insert(preset.actions, {
+        slot = 49,
+        kind = "spell",
+        name = "Arcane Explosion",
+    })
+    table.insert(preset.actions, {
+        slot = 50,
+        kind = "spell",
+        name = "Blizzard",
+    })
+    table.insert(preset.bindings, { slot = 25, key = "Q" })
+    table.insert(preset.bindings, { slot = 26, key = "E" })
+    table.insert(preset.bindings, { slot = 49, key = "SHIFT-4" })
+    table.insert(preset.bindings, { slot = 50, key = "SHIFT-5" })
+
+    local errors = Planner.ValidatePreset(preset)
+
+    Test.equal(#errors, 0)
+end)
+
+Test.run("rejects a binding without a native Classic Era command", function()
+    local preset = validPreset()
+    table.insert(preset.actions, {
+        slot = 73,
+        kind = "spell",
+        name = "Arcane Explosion",
+    })
+    table.insert(preset.bindings, { slot = 73, key = "SHIFT-4" })
+
+    local errors = Planner.ValidatePreset(preset)
+
+    Test.contains(
+        errors,
+        "Action slot 73 does not have a supported WoW binding command."
+    )
+end)
+
 Test.run("rejects a non-boolean auto apply setting", function()
     local preset = validPreset()
     preset.autoApply = "yes"

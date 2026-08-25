@@ -190,6 +190,34 @@ Test.run("defines structured and free-form note tab records", function()
     ))
 end)
 
+Test.run("defines valid Classic Era binding slots", function()
+    local prompt = namespace.LLMPrompt.Build(
+        context,
+        namespace.ProfileCodec.Export(selectedProfile),
+        selectedProfile,
+        "replace"
+    )
+
+    Test.truthy(string.find(
+        prompt,
+        "Main Bar 1 uses 1-12, Right Bar uses 25-36, Right Bar 2 uses 37-48, Bottom Right uses 49-60, and Bottom Left uses 61-72.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Do not create binding records for slots 13-24 or 73-120.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "If the user keeps an extra bar unmanaged, do not place or bind profile actions on that bar.",
+        1,
+        true
+    ))
+end)
+
 Test.run("asks placement preferences and approves the plan once", function()
     local prompt = namespace.LLMPrompt.Build(
         context,
