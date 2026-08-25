@@ -194,6 +194,13 @@ function UI.ScrollingEditHeight(viewHeight, textHeight)
     return math.max(viewHeight, (textHeight or 0) + 20)
 end
 
+function UI.InputTemplate(multiline)
+    if multiline then
+        return nil
+    end
+    return "InputBoxTemplate"
+end
+
 function UI.InstructionScopeDetails(scope)
     return INSTRUCTION_SCOPES[scope] or INSTRUCTION_SCOPES.character
 end
@@ -227,6 +234,29 @@ function UI.ConfigureTabStates(
     end
     setTab = setTab or PanelTemplates_SetTab
     setTab(tab:GetParent(), tab:GetID())
+end
+
+function UI.ConfigureInstructionTabStates(
+    tabs,
+    activeScope,
+    setTab
+)
+    UI.ConfigureTabStates(tabs, activeScope, setTab)
+    for scope, tab in pairs(tabs or {}) do
+        local selected = scope == activeScope
+        if tab.selectedMark then
+            if selected then
+                tab.selectedMark:Show()
+            else
+                tab.selectedMark:Hide()
+            end
+        end
+        local fontString = tab.GetFontString and tab:GetFontString()
+        if fontString then
+            local color = selected and COLORS.gold or COLORS.muted
+            fontString:SetTextColor(color[1], color[2], color[3])
+        end
+    end
 end
 
 local function resolveProfileIcon(profile)
@@ -412,7 +442,12 @@ local function createButton(parent, text, width, height)
 end
 
 local function createInput(parent, width, height, multiline)
-    local input = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    local input = CreateFrame(
+        "EditBox",
+        nil,
+        parent,
+        UI.InputTemplate(multiline)
+    )
     input:SetSize(width, height or 26)
     input:SetAutoFocus(false)
     input:SetFontObject("ChatFontNormal")
@@ -762,6 +797,17 @@ function UI:CreateInstructionsView()
         tab:SetID(index)
         tab:SetText(details.tab)
         tab:SetFrameLevel(panel:GetFrameLevel() + 20)
+        tab.selectedMark = tab:CreateTexture(nil, "OVERLAY")
+        tab.selectedMark:SetHeight(3)
+        tab.selectedMark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 14, 5)
+        tab.selectedMark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -14, 5)
+        tab.selectedMark:SetColorTexture(
+            COLORS.gold[1],
+            COLORS.gold[2],
+            COLORS.gold[3],
+            0.95
+        )
+        tab.selectedMark:Hide()
         if index == 1 then
             tab:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -38)
         else
@@ -1021,7 +1067,10 @@ function UI:SetInstructionScope(scope, skipCapture)
         )
     end
     self.instructionsText:SetText(text)
-    UI.ConfigureTabStates(self.instructionTabs, details.id)
+    UI.ConfigureInstructionTabStates(
+        self.instructionTabs,
+        details.id
+    )
     self:SetStatus("", COLORS.normal)
 end
 

@@ -77,6 +77,11 @@ Test.run("sizes multiline inputs from measured text", function()
     Test.equal(namespace.UI.ScrollingEditHeight(180, 240), 260)
 end)
 
+Test.run("removes the single-line texture from multiline editors", function()
+    Test.falsy(namespace.UI.InputTemplate(true))
+    Test.equal(namespace.UI.InputTemplate(false), "InputBoxTemplate")
+end)
+
 Test.run("keeps every profile tab clickable", function()
     local selectedFrame
     local selectedID
@@ -114,6 +119,48 @@ Test.run("describes character and global instruction scopes", function()
     Test.truthy(string.find(character.help, "this character", 1, true))
     Test.equal(global.tab, "All Characters")
     Test.truthy(string.find(global.help, "every character", 1, true))
+end)
+
+Test.run("makes the selected instruction tab clear", function()
+    local selectedID
+    local parent = {}
+    local states = {}
+    local tabs = {}
+    for index, scope in ipairs({ "character", "global" }) do
+        local state = {
+            markerShown = false,
+            color = {},
+        }
+        states[scope] = state
+        tabs[scope] = {
+            GetID = function() return index end,
+            GetParent = function() return parent end,
+            GetFontString = function()
+                return {
+                    SetTextColor = function(_, red, green, blue)
+                        state.color = { red, green, blue }
+                    end,
+                }
+            end,
+            selectedMark = {
+                Show = function() state.markerShown = true end,
+                Hide = function() state.markerShown = false end,
+            },
+        }
+    end
+
+    namespace.UI.ConfigureInstructionTabStates(
+        tabs,
+        "global",
+        function(_, id) selectedID = id end
+    )
+
+    Test.equal(selectedID, 2)
+    Test.falsy(states.character.markerShown)
+    Test.equal(states.character.color[1], 0.72)
+    Test.truthy(states.global.markerShown)
+    Test.equal(states.global.color[1], 1)
+    Test.equal(states.global.color[2], 0.82)
 end)
 
 Test.run("loads instructions from the selected scope", function()
