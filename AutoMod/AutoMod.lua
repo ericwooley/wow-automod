@@ -40,21 +40,6 @@ local function reconcileProfile()
             api = AutoMod.API,
             planner = AutoMod.Planner,
             engine = AutoMod.Engine,
-            transitionProfile = AutoModDB.profileTransitionSource,
-            profileMatches = function(candidate)
-                return AutoMod.Profiles:ProfileMatches(
-                    candidate,
-                    function(profileToMatch)
-                        local state = AutoMod.API:CaptureState(
-                            profileToMatch
-                        )
-                        return AutoMod.Planner.BuildPlan(
-                            profileToMatch,
-                            state
-                        )
-                    end
-                )
-            end,
         }
     )
 
@@ -110,7 +95,7 @@ local function initialize()
         AutoModGlobalDB.llmInstructions = ""
     end
 
-    AutoMod.History.Initialize(AutoModDB)
+    AutoMod.Recovery.Initialize(AutoModDB)
     AutoMod.ProfileCodec.LoadImported(
         AutoModDB,
         AutoMod.Profiles,

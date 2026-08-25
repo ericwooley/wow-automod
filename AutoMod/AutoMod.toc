@@ -7,7 +7,7 @@
 ## SavedVariablesPerCharacter: AutoModDB
 
 Planner.lua
-History.lua
+Recovery.lua
 Engine.lua
 WoWAPI.lua
 Profiles.lua

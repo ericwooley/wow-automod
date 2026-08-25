@@ -32,19 +32,14 @@ local CATEGORY_SPECS = {
     },
 }
 
-local CATEGORY_BY_NAME = {}
-for _, spec in ipairs(CATEGORY_SPECS) do
-    CATEGORY_BY_NAME[spec.name] = spec
+local function recovery()
+    return AutoMod.Recovery
 end
 
-local function history()
-    return AutoMod.History
-end
-
-local function initializeHistory(database)
-    local manager = history()
+local function initializeRecovery(database)
+    local manager = recovery()
     if not manager or type(manager.Initialize) ~= "function" then
-        return false, "Snapshot history is unavailable."
+        return false, "Setup repair is unavailable."
     end
 
     manager.Initialize(database)
@@ -133,8 +128,8 @@ local function capturedEntry(spec, change, before)
     }
 end
 
-local function capturePlanSnapshot(plan, api)
-    local snapshot = {
+local function capturePlanState(plan, api)
+    local state = {
         entries = {},
     }
 
@@ -145,40 +140,15 @@ local function capturePlanSnapshot(plan, api)
                 return nil, before
             end
 
-            snapshot.entries[#snapshot.entries + 1] =
+            state.entries[#state.entries + 1] =
                 capturedEntry(spec, change, before)
         end
     end
 
-    return snapshot
+    return state
 end
 
-local function captureEntrySnapshot(entries, api)
-    local snapshot = {
-        entries = {},
-    }
-
-    for _, entry in ipairs(entries or {}) do
-        local spec = CATEGORY_BY_NAME[entry.category]
-        if not spec then
-            return nil, "Unsupported snapshot category: "
-                .. tostring(entry.category)
-                .. "."
-        end
-
-        local ok, before = callMethod(api, spec.capture, entry.change)
-        if not ok then
-            return nil, before
-        end
-
-        snapshot.entries[#snapshot.entries + 1] =
-            capturedEntry(spec, entry.change, before)
-    end
-
-    return snapshot
-end
-
-local function recoverySnapshot(source, entries, needsBindingSave)
+local function recoveryState(source, entries, needsBindingSave)
     return {
         entries = entries,
         needsBindingSave = needsBindingSave or nil,
@@ -201,13 +171,13 @@ local function storeRecovery(
     needsSave,
     preserveAppliedRevision
 )
-    local snapshot = recoverySnapshot(source, entries, needsSave)
+    local state = recoveryState(source, entries, needsSave)
     if preserveAppliedRevision ~= nil then
-        snapshot.preserveAppliedRevision = preserveAppliedRevision
+        state.preserveAppliedRevision = preserveAppliedRevision
     end
-    history().SetRecovery(
+    recovery().Set(
         database,
-        snapshot,
+        state,
         errors
     )
 end
@@ -218,13 +188,11 @@ function Engine.Apply(
     api,
     database,
     presetVersion,
-    presetTitle,
-    options
+    presetTitle
 )
     database = database or {}
-    options = options or {}
     local initialized, initializationError =
-        initializeHistory(database)
+        initializeRecovery(database)
     if not initialized then
         return {
             ok = false,
@@ -239,10 +207,10 @@ function Engine.Apply(
         }
     end
 
-    if history().GetRecovery(database) then
+    if recovery().Get(database) then
         return {
             ok = false,
-            error = "Finish Undo recovery before applying another setup.",
+            error = "Repair the previous setup before applying another profile.",
         }
     end
 
@@ -260,28 +228,28 @@ function Engine.Apply(
         }
     end
 
-    local snapshot, captureError = capturePlanSnapshot(plan, api)
-    if not snapshot then
+    local state, captureError = capturePlanState(plan, api)
+    if not state then
         return {
             ok = false,
             error = "Could not save the current setup: " .. captureError,
         }
     end
 
-    snapshot.presetID = presetID
-    snapshot.presetTitle = presetTitle
-    snapshot.presetVersion = presetVersion
-    snapshot.timestamp = api:GetTimestamp()
+    state.presetID = presetID
+    state.presetTitle = presetTitle
+    state.presetVersion = presetVersion
+    state.timestamp = api:GetTimestamp()
     if database.currentControlNotes
         and database.currentControlNotes ~= ""
     then
-        snapshot.notes = database.currentControlNotes
+        state.notes = database.currentControlNotes
     end
-    database.pendingSnapshot = snapshot
+    database.pendingRecoveryState = state
 
     local applied = {}
     local failure
-    for _, entry in ipairs(snapshot.entries) do
+    for _, entry in ipairs(state.entries) do
         applied[#applied + 1] = entry
         local ok, err = callMethod(api, entry.applyMethod, entry.change)
         if not ok then
@@ -293,7 +261,7 @@ function Engine.Apply(
         end
     end
 
-    if not failure and hasBindings(snapshot.entries) then
+    if not failure and hasBindings(state.entries) then
         local ok, err = callMethod(api, "SaveBindings")
         if not ok then
             failure = err
@@ -303,11 +271,11 @@ function Engine.Apply(
     if failure then
         local rollbackErrors, unresolved, needsBindingSave =
             restoreEntries(api, applied)
-        database.pendingSnapshot = nil
+        database.pendingRecoveryState = nil
         if #rollbackErrors > 0 then
             storeRecovery(
                 database,
-                snapshot,
+                state,
                 rollbackErrors,
                 unresolved,
                 needsBindingSave,
@@ -323,167 +291,24 @@ function Engine.Apply(
         }
     end
 
-    database.pendingSnapshot = nil
-    local saved
-    if options.retainRestorePoint ~= false then
-        saved = history().Add(database, snapshot)
-    end
-    history().ClearRecovery(database)
+    database.pendingRecoveryState = nil
+    recovery().Clear(database)
     database.lastApply = {
         presetID = presetID,
-        timestamp = snapshot.timestamp,
-        changeCount = #snapshot.entries,
-        snapshotID = saved and saved.id or nil,
+        timestamp = state.timestamp,
+        changeCount = #state.entries,
     }
 
     return {
         ok = true,
-        appliedCount = #snapshot.entries,
-        restorePointCreated = saved ~= nil,
-        snapshotID = saved and saved.id or nil,
-    }
-end
-
-function Engine.RestoreSnapshot(snapshotID, api, database)
-    database = database or {}
-    local initialized, initializationError =
-        initializeHistory(database)
-    if not initialized then
-        return {
-            ok = false,
-            error = initializationError,
-        }
-    end
-
-    if api:IsInCombat() then
-        return {
-            ok = false,
-            error = "Cannot restore a snapshot while in combat.",
-        }
-    end
-
-    if history().GetRecovery(database) then
-        return {
-            ok = false,
-            error = "Finish recovery before restoring another snapshot.",
-        }
-    end
-
-    local target = history().Get(database, snapshotID)
-    if not target then
-        return {
-            ok = false,
-            error = "That snapshot is no longer available.",
-        }
-    end
-
-    local displaced, captureError =
-        captureEntrySnapshot(target.entries, api)
-    if not displaced then
-        return {
-            ok = false,
-            error = "Could not save the current setup: " .. captureError,
-        }
-    end
-
-    displaced.presetID = database.lastAppliedPresetID
-    displaced.presetTitle = database.activeProfileTitle
-        or target.presetTitle
-    displaced.presetVersion = database.lastAppliedPresetVersion
-    displaced.timestamp = api:GetTimestamp()
-    displaced.name = "Before restoring " .. tostring(target.name)
-    displaced.notes = database.currentControlNotes
-        or (
-            "Saved automatically before restoring \""
-            .. tostring(target.name)
-            .. "\". Add practical notes for this control iteration here."
-        )
-    database.pendingSnapshot = displaced
-
-    local attemptedRollbackEntries = {}
-    local failure
-    for index, entry in ipairs(target.entries or {}) do
-        attemptedRollbackEntries[#attemptedRollbackEntries + 1] =
-            displaced.entries[index]
-        local ok, err = callMethod(
-            api,
-            entry.restoreMethod,
-            entry.before,
-            entry.change
-        )
-        if not ok then
-            failure = err
-            break
-        end
-    end
-
-    if not failure
-        and (
-            target.needsBindingSave
-            or hasBindings(target.entries or {})
-        )
-    then
-        local ok, err = callMethod(api, "SaveBindings")
-        if not ok then
-            failure = err
-        end
-    end
-
-    if failure then
-        local rollbackErrors, unresolved, needsBindingSave =
-            restoreEntries(api, attemptedRollbackEntries)
-        database.pendingSnapshot = nil
-        if #rollbackErrors > 0 then
-            storeRecovery(
-                database,
-                displaced,
-                rollbackErrors,
-                unresolved,
-                needsBindingSave,
-                true
-            )
-        end
-
-        return {
-            ok = false,
-            error = failure,
-            rolledBack = #rollbackErrors == 0,
-            rollbackErrors = rollbackErrors,
-        }
-    end
-
-    database.pendingSnapshot = nil
-    local saved = history().Add(
-        database,
-        displaced,
-        displaced.name,
-        displaced.notes,
-        target.id
-    )
-    database.lastAppliedPresetID = nil
-    database.lastAppliedPresetVersion = nil
-    database.currentControlNotes = target.notes
-    database.lastUndo = {
-        presetID = target.presetID,
-        timestamp = displaced.timestamp,
-        snapshotID = target.id,
-    }
-
-    return {
-        ok = true,
-        presetID = target.presetID,
-        presetVersion = target.presetVersion,
-        restoredCount = #(target.entries or {})
-            + (target.needsBindingSave and 1 or 0),
-        snapshotID = target.id,
-        savedSnapshotID = saved.id,
+        appliedCount = #state.entries,
     }
 end
 
 function Engine.Recover(api, database)
     database = database or {}
     local initialized, initializationError =
-        initializeHistory(database)
+        initializeRecovery(database)
     if not initialized then
         return {
             ok = false,
@@ -498,8 +323,8 @@ function Engine.Recover(api, database)
         }
     end
 
-    local snapshot = history().GetRecovery(database)
-    if not snapshot then
+    local state = recovery().Get(database)
+    if not state then
         return {
             ok = false,
             error = "There is no recovery to finish.",
@@ -508,13 +333,13 @@ function Engine.Recover(api, database)
 
     local errors, unresolved, needsBindingSave = restoreEntries(
         api,
-        snapshot.entries or {},
-        snapshot.needsBindingSave
+        state.entries or {},
+        state.needsBindingSave
     )
     if #errors > 0 then
         storeRecovery(
             database,
-            snapshot,
+            state,
             errors,
             unresolved,
             needsBindingSave
@@ -526,49 +351,18 @@ function Engine.Recover(api, database)
         }
     end
 
-    history().ClearRecovery(database)
-    if not snapshot.preserveAppliedRevision then
+    recovery().Clear(database)
+    if not state.preserveAppliedRevision then
         database.lastAppliedPresetID = nil
         database.lastAppliedPresetVersion = nil
     end
-    database.lastUndo = {
-        presetID = snapshot.presetID,
-        timestamp = api:GetTimestamp(),
-        recovery = true,
-    }
 
     return {
         ok = true,
-        presetID = snapshot.presetID,
-        presetVersion = snapshot.presetVersion,
-        restoredCount = #(snapshot.entries or {})
-            + (snapshot.needsBindingSave and 1 or 0),
+        presetID = state.presetID,
+        presetVersion = state.presetVersion,
+        restoredCount = #(state.entries or {})
+            + (state.needsBindingSave and 1 or 0),
         recovery = true,
     }
-end
-
-function Engine.Undo(api, database)
-    database = database or {}
-    local initialized, initializationError =
-        initializeHistory(database)
-    if not initialized then
-        return {
-            ok = false,
-            error = initializationError,
-        }
-    end
-
-    if history().GetRecovery(database) then
-        return Engine.Recover(api, database)
-    end
-
-    local snapshot = history().Latest(database)
-    if not snapshot then
-        return {
-            ok = false,
-            error = "There is no setup to undo.",
-        }
-    end
-
-    return Engine.RestoreSnapshot(snapshot.id, api, database)
 end

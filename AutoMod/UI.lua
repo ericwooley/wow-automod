@@ -399,7 +399,7 @@ function UI:CreateProfilesView()
     self.useButton = createButton(panel, "Use This Profile", 190, 28)
     self.useButton:SetPoint("BOTTOMRIGHT", -206, 14)
     self.useButton:SetScript("OnClick", function()
-        if AutoMod.History.GetRecovery(self.database) then
+        if AutoMod.Recovery.Get(self.database) then
             self:RepairSetup()
         else
             self:UseSelected()
@@ -594,7 +594,7 @@ function UI:Initialize(database, globalDatabase)
         schemaVersion = 1,
         llmInstructions = "",
     }
-    AutoMod.History.Initialize(database)
+    AutoMod.Recovery.Initialize(database)
 
     local frame = CreateFrame(
         "Frame",
@@ -778,7 +778,7 @@ function UI:RefreshProfiles()
     setButtonEnabled(self.useButton, selected ~= nil)
     setButtonEnabled(self.updateButton, selected ~= nil)
 
-    local recovery = AutoMod.History.GetRecovery(self.database)
+    local recovery = AutoMod.Recovery.Get(self.database)
     if recovery then
         self.useButton:SetText("Repair Previous Setup")
         setButtonEnabled(self.useButton, not AutoMod.API:IsInCombat())
@@ -1084,13 +1084,11 @@ function UI:ApplyPreview()
         AutoMod.API,
         self.database,
         sourceProfile.version,
-        sourceProfile.title,
-        { retainRestorePoint = true }
+        sourceProfile.title
     )
     if result.ok then
         AutoMod.Profiles:Activate(self.database, sourceProfile.id)
         AutoMod.Reconciler.MarkAppliedRevision(sourceProfile, self.database)
-        self.database.profileTransitionSource = nil
         self.notice = colorText(
             sourceProfile.title
                 .. " is now active. "
@@ -1127,7 +1125,7 @@ function UI:RepairSetup()
         self:RefreshProfiles()
         return
     end
-    local result = AutoMod.Engine.Undo(AutoMod.API, self.database)
+    local result = AutoMod.Engine.Recover(AutoMod.API, self.database)
     if result.ok then
         self.notice = colorText(
             "AutoMod restored the previous setup.",

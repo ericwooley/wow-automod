@@ -31,37 +31,6 @@ function Reconciler.MarkAppliedRevision(profile, database)
     database.lastAppliedPresetID = profile.id
     database.lastAppliedPresetVersion = profile.version
     database.currentControlNotes = joinedUsageNotes(profile)
-    database.autoApplySuppressedPresetID = nil
-    database.autoApplySuppressedPresetVersion = nil
-end
-
-function Reconciler.SuppressRevision(profile, database)
-    database.activeProfileID = profile.id
-    database.activeProfileTitle = profile.title
-    database.autoApplySuppressedPresetID = profile.id
-    database.autoApplySuppressedPresetVersion = profile.version
-
-    if sameRevision(
-        database,
-        "lastAppliedPresetID",
-        "lastAppliedPresetVersion",
-        profile
-    ) then
-        database.lastAppliedPresetID = nil
-        database.lastAppliedPresetVersion = nil
-    end
-end
-
-function Reconciler.SuppressAfterUndo(profile, undoResult, database)
-    if not undoResult
-        or undoResult.ok ~= true
-        or undoResult.presetID ~= profile.id
-    then
-        return false
-    end
-
-    Reconciler.SuppressRevision(profile, database)
-    return true
 end
 
 function Reconciler.Reconcile(profile, database, dependencies)
@@ -95,27 +64,16 @@ function Reconciler.Reconcile(profile, database, dependencies)
         }
     end
 
-    if database.recoverySnapshot then
+    if database.recoveryState then
         return {
             status = "recovery",
-            error = "Finish Undo recovery before applying this profile.",
+            error = "Repair the previous setup before applying this profile.",
         }
     end
 
     if profile.autoApply ~= true then
         return {
             status = "disabled",
-        }
-    end
-
-    if sameRevision(
-        database,
-        "autoApplySuppressedPresetID",
-        "autoApplySuppressedPresetVersion",
-        profile
-    ) then
-        return {
-            status = "suppressed",
         }
     end
 
@@ -138,20 +96,6 @@ function Reconciler.Reconcile(profile, database, dependencies)
         return {
             status = "deferred",
         }
-    end
-
-    local retainRestorePoint =
-        dependencies.retainRestorePoint ~= false
-    if dependencies.transitionProfile
-        and type(dependencies.profileMatches) == "function"
-    then
-        local matched, isMatch = pcall(
-            dependencies.profileMatches,
-            dependencies.transitionProfile
-        )
-        if matched and isMatch then
-            retainRestorePoint = false
-        end
     end
 
     local captured, state = pcall(api.CaptureState, api, profile)
@@ -177,9 +121,6 @@ function Reconciler.Reconcile(profile, database, dependencies)
 
     if plan.totalChanges == 0 then
         Reconciler.MarkAppliedRevision(profile, database)
-        if not retainRestorePoint then
-            database.profileTransitionSource = nil
-        end
         return {
             status = "current",
             plan = plan,
@@ -197,10 +138,7 @@ function Reconciler.Reconcile(profile, database, dependencies)
         api,
         database,
         profile.version,
-        profile.title,
-        {
-            retainRestorePoint = retainRestorePoint,
-        }
+        profile.title
     )
     if not applied then
         return {
@@ -214,9 +152,6 @@ function Reconciler.Reconcile(profile, database, dependencies)
     end
 
     Reconciler.MarkAppliedRevision(profile, database)
-    if not retainRestorePoint then
-        database.profileTransitionSource = nil
-    end
     return {
         status = "applied",
         appliedCount = result.appliedCount,

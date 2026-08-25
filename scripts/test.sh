@@ -11,7 +11,7 @@ if ! command -v "$lua_runtime" >/dev/null 2>&1; then
 fi
 
 "$lua_runtime" tests/test_planner.lua
-"$lua_runtime" tests/test_history.lua
+"$lua_runtime" tests/test_recovery.lua
 "$lua_runtime" tests/test_engine.lua
 "$lua_runtime" tests/test_reconciler.lua
 "$lua_runtime" tests/test_profiles.lua

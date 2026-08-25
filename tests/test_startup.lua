@@ -35,7 +35,6 @@ namespace.ProfileCodec = {
         Test.equal(registry, namespace.Profiles)
         Test.equal(planner, namespace.Planner)
         database.importedProfiles = database.importedProfiles or {}
-        database.profileTransitionSource = levelingProfile
         return {
             ok = true,
             errors = {},
@@ -68,18 +67,13 @@ namespace.Profiles = {
     Selected = function()
         return dungeonProfile
     end,
-    ProfileMatches = function(_, profile, planProfile)
-        local plan = planProfile(profile)
-        return #plan.errors == 0 and plan.totalChanges == 0
-    end,
 }
 
-local historyInitialized = 0
-namespace.History = {
+local recoveryInitialized = 0
+namespace.Recovery = {
     Initialize = function(database)
-        historyInitialized = historyInitialized + 1
-        database.schemaVersion = 2
-        database.snapshots = database.snapshots or {}
+        recoveryInitialized = recoveryInitialized + 1
+        database.schemaVersion = 3
     end,
 }
 
@@ -116,14 +110,6 @@ namespace.Reconciler = {
         Test.equal(dependencies.api, namespace.API)
         Test.equal(dependencies.planner, namespace.Planner)
         Test.equal(dependencies.engine, namespace.Engine)
-        Test.equal(
-            dependencies.transitionProfile,
-            levelingProfile
-        )
-        Test.truthy(
-            dependencies.profileMatches(levelingProfile)
-        )
-
         if reconcileCalls == 1 then
             return {
                 status = "deferred",
@@ -194,8 +180,8 @@ Test.run("retries a combat-deferred startup profile after combat", function()
     Test.equal(namespace.Preset, dungeonProfile)
     Test.equal(initializedDatabase.activeProfileID, levelingProfile.id)
     Test.equal(initializedDatabase.selectedProfileID, dungeonProfile.id)
-    Test.equal(historyInitialized, 1)
-    Test.equal(initializedDatabase.schemaVersion, 2)
+    Test.equal(recoveryInitialized, 1)
+    Test.equal(initializedDatabase.schemaVersion, 3)
     Test.equal(#timers, 1)
     Test.equal(timers[1].delay, 1)
 
