@@ -133,13 +133,14 @@ Test.run("builds a first-profile prompt without shipped profiles", function()
     Test.falsy(string.find(prompt, "new-mage-profile", 1, true))
 end)
 
-Test.run("includes saved global instructions in every prompt", function()
+Test.run("includes global and character instructions in every prompt", function()
     local prompt = namespace.LLMPrompt.Build(
         context,
         nil,
         nil,
         "create",
-        "I use an MMO mouse.\nKeep movement keys unchanged."
+        "I use an MMO mouse.\nKeep movement keys unchanged.",
+        "Use Q and E for this mage's emergency abilities."
     )
 
     Test.truthy(string.find(
@@ -151,6 +152,18 @@ Test.run("includes saved global instructions in every prompt", function()
     Test.truthy(string.find(
         prompt,
         "I use an MMO mouse.\nKeep movement keys unchanged.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "MY CHARACTER INSTRUCTIONS",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Use Q and E for this mage's emergency abilities.",
         1,
         true
     ))

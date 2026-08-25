@@ -87,6 +87,9 @@ local function initialize()
     AutoModDB = AutoModDB or {
         schemaVersion = 2,
     }
+    if type(AutoModDB.llmInstructions) ~= "string" then
+        AutoModDB.llmInstructions = ""
+    end
     if type(AutoModGlobalDB) ~= "table" then
         AutoModGlobalDB = {}
     end

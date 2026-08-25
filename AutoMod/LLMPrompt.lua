@@ -320,7 +320,8 @@ function LLMPrompt.Build(
     selectedProfileText,
     selectedProfile,
     operation,
-    globalInstructions
+    globalInstructions,
+    characterInstructions
 )
     if type(context) ~= "table" then
         error("Character context is required.")
@@ -337,6 +338,15 @@ function LLMPrompt.Build(
         error("Global instructions must be text.")
     elseif #globalInstructions > LLMPrompt.MAX_GLOBAL_INSTRUCTIONS_LENGTH then
         error("Global instructions are too long.")
+    end
+    if characterInstructions == nil then
+        characterInstructions = ""
+    elseif type(characterInstructions) ~= "string" then
+        error("Character instructions must be text.")
+    elseif #characterInstructions
+        > LLMPrompt.MAX_GLOBAL_INSTRUCTIONS_LENGTH
+    then
+        error("Character instructions are too long.")
     end
     local hasSelectedProfile = type(selectedProfile) == "table"
     if hasSelectedProfile
@@ -409,6 +419,13 @@ function LLMPrompt.Build(
             .. ".",
         "",
         "YOUR JOB",
+        "MY CHARACTER INSTRUCTIONS",
+        "These saved instructions apply only to this character.",
+        "Do not ask a question that these instructions already answer.",
+        characterInstructions ~= ""
+                and characterInstructions
+            or "- None saved.",
+        "",
         "MY GLOBAL INSTRUCTIONS",
         "These saved instructions apply to every character.",
         "Do not ask a question that these instructions already answer.",
