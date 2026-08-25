@@ -106,6 +106,110 @@ Test.run("keeps every profile tab clickable", function()
     Test.equal(selectedID, 1)
 end)
 
+Test.run("describes character and global instruction scopes", function()
+    local character = namespace.UI.InstructionScopeDetails("character")
+    local global = namespace.UI.InstructionScopeDetails("global")
+
+    Test.equal(character.tab, "This Character")
+    Test.truthy(string.find(character.help, "this character", 1, true))
+    Test.equal(global.tab, "All Characters")
+    Test.truthy(string.find(global.help, "every character", 1, true))
+end)
+
+Test.run("loads instructions from the selected scope", function()
+    local database = { llmInstructions = "Character instructions" }
+    local globalDatabase = { llmInstructions = "Global instructions" }
+
+    Test.equal(
+        namespace.UI.InstructionText(
+            database,
+            globalDatabase,
+            "character"
+        ),
+        "Character instructions"
+    )
+    Test.equal(
+        namespace.UI.InstructionText(
+            database,
+            globalDatabase,
+            "global"
+        ),
+        "Global instructions"
+    )
+end)
+
+Test.run("saves instructions to the selected scope", function()
+    local database = { llmInstructions = "Old character text" }
+    local globalDatabase = { llmInstructions = "Old global text" }
+
+    namespace.UI.StoreInstructionText(
+        database,
+        globalDatabase,
+        "character",
+        "New character text"
+    )
+    Test.equal(database.llmInstructions, "New character text")
+    Test.equal(globalDatabase.llmInstructions, "Old global text")
+
+    namespace.UI.StoreInstructionText(
+        database,
+        globalDatabase,
+        "global",
+        "New global text"
+    )
+    Test.equal(database.llmInstructions, "New character text")
+    Test.equal(globalDatabase.llmInstructions, "New global text")
+end)
+
+Test.run("keeps an unsaved draft when instruction tabs change", function()
+    local selectedTab
+    local parent = {}
+    local editText = "Unsaved character text"
+    local helpText
+    local exampleText
+    local originalSetTab = PanelTemplates_SetTab
+    PanelTemplates_SetTab = function(_, id)
+        selectedTab = id
+    end
+
+    local view = setmetatable({
+        instructionScope = "character",
+        instructionDrafts = {},
+        database = { llmInstructions = "Saved character text" },
+        globalDatabase = { llmInstructions = "Saved global text" },
+        instructionTabs = {
+            character = {
+                GetID = function() return 1 end,
+                GetParent = function() return parent end,
+            },
+            global = {
+                GetID = function() return 2 end,
+                GetParent = function() return parent end,
+            },
+        },
+        instructionsText = {
+            GetText = function() return editText end,
+            SetText = function(_, value) editText = value end,
+        },
+        instructionsHelp = {
+            SetText = function(_, value) helpText = value end,
+        },
+        instructionsExample = {
+            SetText = function(_, value) exampleText = value end,
+        },
+        SetStatus = function() end,
+    }, { __index = namespace.UI })
+
+    view:SetInstructionScope("global")
+    PanelTemplates_SetTab = originalSetTab
+
+    Test.equal(view.instructionDrafts.character, "Unsaved character text")
+    Test.equal(editText, "Saved global text")
+    Test.truthy(string.find(helpText, "every character", 1, true))
+    Test.truthy(string.find(exampleText, "MMO mouse", 1, true))
+    Test.equal(selectedTab, 2)
+end)
+
 Test.run("builds beginner-facing profile details", function()
     local details = namespace.UI.ProfileDetails(profile)
 

@@ -30,7 +30,7 @@ AutoMod uses one window with three tabs:
 
 - **Profiles** shows your profiles and their main controls.
 - **Add Profile** lets you name a profile and paste its definition.
-- **Instructions** stores preferences that apply to every character.
+- **Instructions** stores preferences for this character or every character.
 
 The green check beside a profile means that profile is active. Selecting a
 different profile does not change your character.
@@ -59,21 +59,23 @@ AutoMod can prepare the instructions for an LLM. AutoMod does not contact the
 LLM or send information by itself.
 
 1. Open the **Instructions** tab.
-2. Enter preferences that apply to every character.
+2. Choose **This Character** and enter preferences for the current character.
 3. Choose **Save Instructions**.
-4. Open the **Add Profile** tab.
-5. Choose **Create LLM Instructions**.
-6. Choose **Select All Instructions**.
-7. Copy the selected text.
-8. Paste the text into your LLM.
-9. Answer the LLM questions.
-10. Approve the final plan.
-11. Copy the definition from the final code block.
-12. Return to AutoMod and paste the definition.
+4. Use **All Characters** for preferences that should apply everywhere.
+5. Save those instructions if you added any.
+6. Open the **Add Profile** tab.
+7. Choose **Create LLM Instructions**.
+8. Choose **Select All Instructions**.
+9. Copy the selected text.
+10. Paste the text into your LLM.
+11. Answer the LLM questions.
+12. Approve the final plan.
+13. Copy the definition from the final code block.
+14. Return to AutoMod and paste the definition.
 
 The LLM instructions include the current character, known abilities, action
-bar, keys, and saved preferences. They also include the selected profile when
-you update one.
+bar, keys, and both saved instruction sets. They also include the selected
+profile when you update one.
 
 The LLM returns `AUTOMOD_PROFILE_V2` definition text. This text does not
 contain the profile name or an internal identifier.

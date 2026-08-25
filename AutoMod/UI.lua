@@ -43,6 +43,23 @@ local BINDING_LABELS = {
     OPENALLBAGS = "Open All Bags",
 }
 
+local INSTRUCTION_SCOPES = {
+    character = {
+        id = "character",
+        tab = "This Character",
+        help = "Save preferences for this character. AutoMod adds them only to LLM instructions for this character.",
+        example = "Example: Use Q and E for emergency abilities. Keep this mage's controls close to the movement keys.",
+        saved = "Instructions saved for this character.",
+    },
+    global = {
+        id = "global",
+        tab = "All Characters",
+        help = "Save preferences that apply to every character. AutoMod adds them to every set of LLM instructions.",
+        example = "Example: I use an MMO mouse. Keep movement keys unchanged. Ask one question at a time.",
+        saved = "Instructions saved for every character.",
+    },
+}
+
 local function colorText(text, color)
     return {
         text = text,
@@ -175,6 +192,28 @@ end
 
 function UI.ScrollingEditHeight(viewHeight, textHeight)
     return math.max(viewHeight, (textHeight or 0) + 20)
+end
+
+function UI.InstructionScopeDetails(scope)
+    return INSTRUCTION_SCOPES[scope] or INSTRUCTION_SCOPES.character
+end
+
+function UI.InstructionText(database, globalDatabase, scope)
+    local source = scope == "global" and globalDatabase or database
+    if type(source) ~= "table" then
+        return ""
+    end
+    return tostring(source.llmInstructions or "")
+end
+
+function UI.StoreInstructionText(
+    database,
+    globalDatabase,
+    scope,
+    text
+)
+    local target = scope == "global" and globalDatabase or database
+    target.llmInstructions = text
 end
 
 function UI.ConfigureTabStates(
@@ -708,30 +747,67 @@ function UI:CreateInstructionsView()
     local heading = createLabel(panel, "INSTRUCTIONS", "GameFontNormalLarge")
     heading:SetPoint("TOPLEFT", 18, -16)
     setFontColor(heading, COLORS.gold)
-    local help = createLabel(
+
+    self.instructionTabs = {}
+    local previous
+    for index, scope in ipairs({ "character", "global" }) do
+        local scopeID = scope
+        local details = UI.InstructionScopeDetails(scopeID)
+        local tab = CreateFrame(
+            "Button",
+            "AutoModInstructionTab" .. index,
+            panel,
+            "CharacterFrameTabButtonTemplate"
+        )
+        tab:SetID(index)
+        tab:SetText(details.tab)
+        tab:SetFrameLevel(panel:GetFrameLevel() + 20)
+        if index == 1 then
+            tab:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, -38)
+        else
+            tab:SetPoint("LEFT", previous, "RIGHT", -16, 0)
+        end
+        if type(PanelTemplates_TabResize) == "function" then
+            PanelTemplates_TabResize(tab, 0, nil, 90, 150)
+        else
+            tab:SetWidth(150)
+        end
+        tab:SetScript("OnClick", function()
+            self:SetInstructionScope(scopeID)
+        end)
+        self.instructionTabs[scopeID] = tab
+        previous = tab
+    end
+    if type(PanelTemplates_SetNumTabs) == "function" then
+        PanelTemplates_SetNumTabs(panel, 2)
+    else
+        panel.numTabs = 2
+    end
+
+    self.instructionsHelp = createLabel(
         panel,
-        "Save preferences that apply to every character. AutoMod adds them to each set of LLM instructions.",
+        "",
         "GameFontHighlight"
     )
-    help:SetPoint("TOPLEFT", 18, -46)
-    help:SetWidth(self.contentWidth - 36)
-    help:SetNonSpaceWrap(true)
+    self.instructionsHelp:SetPoint("TOPLEFT", 18, -76)
+    self.instructionsHelp:SetWidth(self.contentWidth - 36)
+    self.instructionsHelp:SetNonSpaceWrap(true)
 
-    local example = createLabel(
+    self.instructionsExample = createLabel(
         panel,
-        "Example: I use an MMO mouse. Keep movement keys unchanged. Ask one question at a time.",
+        "",
         "GameFontHighlightSmall"
     )
-    example:SetPoint("TOPLEFT", 18, -78)
-    example:SetWidth(self.contentWidth - 36)
-    setFontColor(example, COLORS.muted)
+    self.instructionsExample:SetPoint("TOPLEFT", 18, -106)
+    self.instructionsExample:SetWidth(self.contentWidth - 36)
+    setFontColor(self.instructionsExample, COLORS.muted)
 
     self.instructionsScroll, self.instructionsText = createScrollingEdit(
         panel,
         self.contentWidth - 42,
-        self.contentHeight - 168
+        self.contentHeight - 194
     )
-    self.instructionsScroll:SetPoint("TOPLEFT", 18, -112)
+    self.instructionsScroll:SetPoint("TOPLEFT", 18, -138)
     self.instructionsText:SetMaxLetters(
         AutoMod.LLMPrompt.MAX_GLOBAL_INSTRUCTIONS_LENGTH
     )
@@ -739,7 +815,7 @@ function UI:CreateInstructionsView()
     self.instructionsSave = createButton(panel, "Save Instructions", 190, 28)
     self.instructionsSave:SetPoint("BOTTOMRIGHT", -18, 14)
     self.instructionsSave:SetScript("OnClick", function()
-        self:SaveGlobalInstructions()
+        self:SaveInstructions()
     end)
 end
 
@@ -865,6 +941,8 @@ function UI:Initialize(database, globalDatabase)
     self.frameHeight = frameHeight
     self.contentWidth = frameWidth - 24
     self.contentHeight = frameHeight - 104
+    self.instructionScope = "character"
+    self.instructionDrafts = {}
     frame:SetSize(frameWidth, frameHeight)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
@@ -921,6 +999,32 @@ function UI:SetStatus(text, color)
     setFontColor(self.status, color or COLORS.normal)
 end
 
+function UI:SetInstructionScope(scope, skipCapture)
+    local details = UI.InstructionScopeDetails(scope)
+    if not skipCapture
+        and self.instructionScope
+        and self.instructionsText
+    then
+        self.instructionDrafts[self.instructionScope] =
+            self.instructionsText:GetText()
+    end
+
+    self.instructionScope = details.id
+    self.instructionsHelp:SetText(details.help)
+    self.instructionsExample:SetText(details.example)
+    local text = self.instructionDrafts[details.id]
+    if text == nil then
+        text = UI.InstructionText(
+            self.database,
+            self.globalDatabase,
+            details.id
+        )
+    end
+    self.instructionsText:SetText(text)
+    UI.ConfigureTabStates(self.instructionTabs, details.id)
+    self:SetStatus("", COLORS.normal)
+end
+
 function UI:SetView(view)
     self.view = view
     for id, panel in pairs(self.views) do
@@ -935,12 +1039,9 @@ function UI:SetView(view)
     if view == "profiles" then
         self:RefreshProfiles()
     elseif view == "instructions" then
-        self.instructionsText:SetText(
-            tostring(self.globalDatabase.llmInstructions or "")
-        )
-        self:SetStatus(
-            "These instructions apply to every character.",
-            COLORS.normal
+        self:SetInstructionScope(
+            self.instructionScope or "character",
+            true
         )
     elseif view == "editor" then
         self:SetStatus(
@@ -1188,17 +1289,21 @@ function UI:SaveEditor()
     end
 end
 
-function UI:SaveGlobalInstructions()
+function UI:SaveInstructions()
     local text = self.instructionsText:GetText()
     if #text > AutoMod.LLMPrompt.MAX_GLOBAL_INSTRUCTIONS_LENGTH then
         self:SetStatus("The instructions are too long.", COLORS.red)
         return
     end
-    self.globalDatabase.llmInstructions = text
-    self:SetStatus(
-        "Instructions saved for every character.",
-        COLORS.green
+    local details = UI.InstructionScopeDetails(self.instructionScope)
+    UI.StoreInstructionText(
+        self.database,
+        self.globalDatabase,
+        details.id,
+        text
     )
+    self.instructionDrafts[details.id] = text
+    self:SetStatus(details.saved, COLORS.green)
 end
 
 function UI:ShowLLMPrompt()
@@ -1213,7 +1318,8 @@ function UI:ShowLLMPrompt()
         selectedText,
         selected,
         operation,
-        tostring(self.globalDatabase.llmInstructions or "")
+        tostring(self.globalDatabase.llmInstructions or ""),
+        tostring(self.database.llmInstructions or "")
     )
     if not ok then
         self:SetStatus(tostring(prompt), COLORS.red)
