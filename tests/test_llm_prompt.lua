@@ -188,6 +188,18 @@ Test.run("defines structured and free-form note tab records", function()
         1,
         true
     ))
+    Test.truthy(string.find(
+        prompt,
+        "Split notes into well-organized tabs by purpose, such as core controls, combat flow, defenses, buffs, and caveats.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Do not put all notes in one tab when the profile contains distinct topics.",
+        1,
+        true
+    ))
 end)
 
 Test.run("defines valid Classic Era binding slots", function()
