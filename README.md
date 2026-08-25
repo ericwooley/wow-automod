@@ -69,10 +69,12 @@ LLM or send information by itself.
 8. Choose **Select All Instructions**.
 9. Copy the selected text.
 10. Paste the text into your LLM.
-11. Answer the LLM questions.
-12. Approve the final plan.
-13. Copy the definition from the final code block.
-14. Return to AutoMod and paste the definition.
+11. If the LLM needs an essential detail, answer its short question.
+12. Copy the definition from the final code block.
+13. Return to AutoMod and paste the definition.
+
+When your request is clear, the LLM returns the complete profile at once. It
+asks a question only when an essential detail is missing.
 
 The LLM instructions include the current character, known abilities, action
 bar, keys, and both saved instruction sets. They also include the selected

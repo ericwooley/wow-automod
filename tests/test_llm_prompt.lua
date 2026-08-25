@@ -48,7 +48,7 @@ local selectedProfile = {
     cvars = {},
 }
 
-Test.run("builds a guided prompt for a new profile", function()
+Test.run("builds a direct prompt for a clear profile request", function()
     local selectedText = namespace.ProfileCodec.Export(selectedProfile)
     local prompt = namespace.LLMPrompt.Build(
         context,
@@ -59,13 +59,13 @@ Test.run("builds a guided prompt for a new profile", function()
 
     Test.truthy(string.find(
         prompt,
-        "Start with a concrete preliminary recommendation",
+        "If I give a clear create or update request, create or update the profile and return the complete raw profile.",
         1,
         true
     ))
     Test.truthy(string.find(
         prompt,
-        "Create a new definition.",
+        "Create a new profile.",
         1,
         true
     ))
@@ -243,7 +243,7 @@ Test.run("defines valid Classic Era binding slots", function()
     ))
 end)
 
-Test.run("asks placement preferences and approves the plan once", function()
+Test.run("updates a selected profile without a forced interview", function()
     local prompt = namespace.LLMPrompt.Build(
         context,
         namespace.ProfileCodec.Export(selectedProfile),
@@ -253,25 +253,43 @@ Test.run("asks placement preferences and approves the plan once", function()
 
     Test.truthy(string.find(
         prompt,
+        "For an update, preserve everything that I did not ask to change.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "If I ask for guidance, help me one decision at a time and make recommendations in plain language.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Ask one short question only when essential information is missing, my request is ambiguous, or two instructions conflict.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Use FINAL RESPONSE RULES only after you have enough information and are returning the finished profile.",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        prompt,
+        "What do you want this profile to help you do?",
+        1,
+        true
+    ))
+    Test.falsy(string.find(
+        prompt,
         "Ask once whether I have any additional preferences for action bars, macro positions, or key bindings.",
         1,
         true
     ))
-    Test.truthy(string.find(
-        prompt,
-        "When you ask, remind me that I can save recurring placement preferences in AutoMod's Instructions tab as global instructions.",
-        1,
-        true
-    ))
-    Test.truthy(string.find(
+    Test.falsy(string.find(
         prompt,
         "Show the complete final plan and request approval only once.",
-        1,
-        true
-    ))
-    Test.truthy(string.find(
-        prompt,
-        "For later fixes or tweaks, return the complete updated raw profile without another plan, recap, or approval request.",
         1,
         true
     ))

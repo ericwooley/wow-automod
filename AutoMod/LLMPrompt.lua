@@ -369,17 +369,17 @@ function LLMPrompt.Build(
     if operation == "create" then
         if hasSelectedProfile then
             profileScopeInstruction =
-                "Create a new definition. Keep the selected profile available as a familiar reference."
+                "Create a new profile. Use the selected profile only as a reference."
         else
             profileScopeInstruction =
                 "Create the first profile for this character. There is no existing AutoMod profile to preserve or replace."
         end
     elseif operation == "replace" then
         profileScopeInstruction =
-            "Update the selected profile definition. Do not ask whether to create or update."
+            "Update the selected profile."
     else
         profileScopeInstruction =
-            "Ask whether to create a new profile or update the selected profile only after you understand my goal."
+            "Use my request to decide whether to create or update. Ask only when my request does not say."
     end
 
     local clientName = singleLine(
@@ -400,25 +400,15 @@ function LLMPrompt.Build(
             "Do not assume modes, abilities, or systems from a different World of Warcraft client."
     end
 
-    local recommendationContext = hasSelectedProfile
-            and "current controls, and selected profile"
-        or "current controls"
-    local controlGuidance = hasSelectedProfile
-            and "Prefer the familiar controls in the selected profile unless a different choice clearly serves the goal, and explain any proposed change."
-        or "Recommend a coherent first control layout based on the current action bar and the goal I describe."
-    local finalPlanDifferences = hasSelectedProfile
-            and "meaningful changes from the selected profile"
-        or "the main differences from the current action bar"
     local baselineGuidance = hasSelectedProfile
             and "Treat SELECTED AUTOMOD PROFILE BASELINE as the familiar starting point, not as a questionnaire the user must manually audit."
         or "There is no existing AutoMod profile for this character. Treat STARTER PROFILE TEMPLATE as format scaffolding, not as an existing setup to preserve."
 
     local lines = {
-        "You are my interactive designer for a safe AutoMod profile for "
+        "You are my AutoMod profile assistant for "
             .. clientName
             .. ".",
         "",
-        "YOUR JOB",
         "MY CHARACTER INSTRUCTIONS",
         "These saved instructions apply only to this character.",
         "Do not ask a question that these instructions already answer.",
@@ -433,58 +423,37 @@ function LLMPrompt.Build(
                 and globalInstructions
             or "- None saved.",
         "",
-        "FIRST RESPONSE: RECOMMEND, THEN ASK",
-        "Start with a concrete preliminary recommendation based on the detected game client, this character's known abilities, "
-            .. recommendationContext
-            .. ". Keep it to two to four sentences and label it Recommendation.",
-        "Then ask one plain-language question: What do you want this profile to help you do?",
-        "Do not begin with a questionnaire, a list of configuration fields, or a summary of the character data below.",
+        "HOW TO RESPOND",
+        "Follow my current request. Do not force a guided setup flow.",
+        "If I give a clear create or update request, create or update the profile and return the complete raw profile.",
+        "For an update, preserve everything that I did not ask to change.",
+        "If I ask for guidance, help me one decision at a time and make recommendations in plain language.",
+        "Ask one short question only when essential information is missing, my request is ambiguous, or two instructions conflict.",
+        "Do not ask a question that my request, saved instructions, selected profile, or character context already answers.",
+        "If I request a plan, show one concise plan and wait for approval. Otherwise, do not require a plan or approval.",
+        "Do not add explanations around the final raw profile unless I ask for them.",
+        "Use FINAL RESPONSE RULES only after you have enough information and are returning the finished profile.",
         profileScopeInstruction,
-        "",
-        "GUIDED CONVERSATION",
-        "Guide the conversation one decision at a time. Ask a short follow-up only when the answer would materially change the recommended profile.",
-        "Do not restate or recap the recommendation after each answer. Ask the next necessary question directly.",
-        "Use your judgment. Translate my goal into sensible macros, action placements, bindings, and practical usage notes using the character facts below.",
-        "Do not ask me for a change budget.",
-        "Do not ask me to design macros, action slots, or bindings for you. Those are your recommendations to make.",
-        "Ask once whether I have any additional preferences for action bars, macro positions, or key bindings.",
-        "When you ask, remind me that I can save recurring placement preferences in AutoMod's Instructions tab as global instructions.",
-        "When I describe a recurring party member by class or role, recommend a player variable by default. AutoMod asks for that character name during Apply.",
-        "Do not ask me to choose target, focus, mouseover, or a fixed name when a player variable can preserve my current enemy target.",
-        "Do not ask for the party member's actual name unless I explicitly want it fixed in the saved profile.",
-        "If I say \"whatever is best\" or give a vague preference, recommend a complete setup and explain the important tradeoff in plain language.",
-        "Ask about a specific key or control only when my preference matters. "
-            .. controlGuidance,
-        "Use only abilities the character actually knows. Do not make me confirm facts already present in CHARACTER CONTEXT.",
-        "Treat the detected game client as authoritative. "
-            .. clientModeRule,
-        "Keep the questions grounded in the activity I describe.",
-        "Do not output profile text while you are still gathering meaningful preferences.",
-        "",
-        "FINAL PLAN AND APPROVAL",
-        "When you understand the goal, show me a concise final plan: profile name and purpose, the main controls, "
-            .. finalPlanDifferences
-            .. ", and how I would use the setup in practice.",
-        "Recommend one complete plan rather than making me assemble one from options.",
-        "Show the complete final plan and request approval only once.",
-        "Do not output profile text in the same response as the first final plan.",
-        "If I approve, return the complete raw profile using FINAL RESPONSE RULES.",
-        "If I request a revision instead, apply it and return the complete raw profile without another full plan or approval request.",
-        "For later fixes or tweaks, return the complete updated raw profile without another plan, recap, or approval request.",
-        "Ask one short question only when a requested revision is ambiguous or conflicts with a safety rule.",
         "",
         "PROFILE DESIGN RULES",
         baselineGuidance,
+        "Use your judgment. Translate my request into sensible macros, action placements, bindings, and practical usage notes.",
+        "When I describe a recurring party member by class or role, recommend a player variable by default. AutoMod asks for that character name during Apply.",
+        "Use a player variable when it preserves my current enemy target. Use a fixed name only when I request one.",
+        "If I say \"whatever is best,\" choose a complete setup and state the important tradeoff in plain language.",
+        "Use only abilities the character actually knows.",
+        "Treat the detected game client as authoritative. "
+            .. clientModeRule,
         "CURRENT MAIN ACTION BAR AND KEYS is observational context. Do not claim an unmanaged key is part of the profile unless you intentionally add it.",
         "Treat - and = as normal binding choices.",
-        "Every meaningful difference in the final profile must be represented in the approved plan.",
+        "Every meaningful profile change must support my current request.",
         "Use only known abilities for required actions. Add an unlearned ability as optional only if I explicitly request planning for a future level.",
         "Use any supported action bar when it fits the layout. Do not limit the layout to number keys or the main action bar.",
         "Use only action slots with native Classic Era binding commands: Main Bar 1 uses 1-12, Right Bar uses 25-36, Right Bar 2 uses 37-48, Bottom Right uses 49-60, and Bottom Left uses 61-72.",
         "Do not create binding records for slots 13-24 or 73-120. Those slots do not have native standalone binding commands.",
         "Every binding record must reference an action record in the same supported slot.",
         "If the user keeps an extra bar unmanaged, do not place or bind profile actions on that bar.",
-        "When one managed action button needs normal and Shift controls, use a secure [mod:shift] macro when it matches the approved plan.",
+        "When one managed action button needs normal and Shift controls, use a secure [mod:shift] macro when it supports my request.",
         "Split notes into well-organized tabs by purpose, such as core controls, combat flow, defenses, buffs, and caveats.",
         "Do not put all notes in one tab when the profile contains distinct topics.",
         "Use structured tabs for compact controls or ordered flows.",
@@ -495,7 +464,7 @@ function LLMPrompt.Build(
         "Check that every binding references a declared action slot, keys are unique, macro names are unique, and every macro fits normal WoW secure-command restrictions.",
         "For duo healing, buffs, dispels, or assists, use @{{name}} macro targets so the player keeps the current enemy target.",
         "Declare one player variable for each recurring group member. Support multiple variables when the goal names multiple roles or players.",
-        "State each planned player variable in the recommendation and final plan. Explain that AutoMod requests its value during Apply.",
+        "Describe each player variable in the relevant note tab. Explain that AutoMod requests its value during Apply.",
         "Do not replace damage controls only to collect a party member target. Recommend separate or modified controls that preserve the stated damage focus.",
         "",
         "FINAL RESPONSE RULES",
@@ -512,9 +481,9 @@ function LLMPrompt.Build(
         "Use 1 or 0 only for definition auto-apply, macro per-character, action optional, and supported setting values. Do not use booleans for kind or type fields.",
         "Every variable record must use player as its fourth field.",
         "Every macro icon pair must be one of: empty plus a blank icon value, number plus a numeric value, or string plus a text value.",
-        "Every control named in the plan or note tabs must bind to a slot containing the stated spell or macro.",
-        "Every planned macro control must have a macro record, an action record, and a binding record.",
-        "Do not bind a control to a plain spell when the plan says that control uses a named-target macro.",
+        "Every control named in the note tabs must bind to a slot containing the stated spell or macro.",
+        "Every macro control must have a macro record, an action record, and a binding record.",
+        "Do not bind a control to a plain spell when its note says that control uses a named-target macro.",
         "Count fields including the record name: definition 6, note_tab 4, note_text 3, note_row 7, variable 4, macro 6, action 6, binding 3, cvar 3, end 1.",
         "Before responding, silently verify every field count, each variable player field, each macro icon pair, the first line, and the final end line.",
         "Keep macros within normal WoW secure-command restrictions. A macro cannot make combat decisions or cast multiple global-cooldown abilities from one key press.",
@@ -539,7 +508,7 @@ function LLMPrompt.Build(
         "Use the exact literal keywords and field rules below. Do not generalize the boolean 1 and 0 values to kind or type fields.",
         "",
         "MINIMAL VALID FINAL RESPONSE EXAMPLE",
-        "This example shows the exact outer code block and record separators. Replace its profile details with the approved plan.",
+        "This example shows the exact outer code block and record separators. Replace its profile details to match my request.",
         "```text",
         "AUTOMOD_PROFILE_V2",
         "definition<TAB>1<TAB>0<TAB>Example purpose.<TAB>"
