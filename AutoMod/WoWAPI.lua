@@ -337,9 +337,292 @@ local function itemName(itemID)
     if C_Item and C_Item.GetItemNameByID then
         return C_Item.GetItemNameByID(itemID)
     end
-    if GetItemInfo then
+    if itemID and GetItemInfo then
         return GetItemInfo(itemID)
     end
+end
+
+local EQUIPMENT_SLOTS = {
+    { key = "HeadSlot", label = "Head" },
+    { key = "NeckSlot", label = "Neck" },
+    { key = "ShoulderSlot", label = "Shoulders" },
+    { key = "ShirtSlot", label = "Shirt" },
+    { key = "ChestSlot", label = "Chest" },
+    { key = "WaistSlot", label = "Waist" },
+    { key = "LegsSlot", label = "Legs" },
+    { key = "FeetSlot", label = "Feet" },
+    { key = "WristSlot", label = "Wrists" },
+    { key = "HandsSlot", label = "Hands" },
+    { key = "Finger0Slot", label = "Finger 1" },
+    { key = "Finger1Slot", label = "Finger 2" },
+    { key = "Trinket0Slot", label = "Trinket 1" },
+    { key = "Trinket1Slot", label = "Trinket 2" },
+    { key = "BackSlot", label = "Back" },
+    { key = "MainHandSlot", label = "Main Hand" },
+    { key = "SecondaryHandSlot", label = "Off Hand" },
+    { key = "RangedSlot", label = "Ranged" },
+    { key = "TabardSlot", label = "Tabard" },
+}
+
+local ACTION_BARS = {
+    {
+        name = "Main Bar",
+        first = 1,
+        last = 12,
+        bindingPrefix = "ACTIONBUTTON",
+    },
+    {
+        name = "Right Bar",
+        first = 25,
+        last = 36,
+        bindingPrefix = "MULTIACTIONBAR3BUTTON",
+    },
+    {
+        name = "Right Bar 2",
+        first = 37,
+        last = 48,
+        bindingPrefix = "MULTIACTIONBAR4BUTTON",
+    },
+    {
+        name = "Bottom Right",
+        first = 49,
+        last = 60,
+        bindingPrefix = "MULTIACTIONBAR2BUTTON",
+    },
+    {
+        name = "Bottom Left",
+        first = 61,
+        last = 72,
+        bindingPrefix = "MULTIACTIONBAR1BUTTON",
+    },
+}
+
+local REPUTATION_NAMES = {
+    [1] = "Hated",
+    [2] = "Hostile",
+    [3] = "Unfriendly",
+    [4] = "Neutral",
+    [5] = "Friendly",
+    [6] = "Honored",
+    [7] = "Revered",
+    [8] = "Exalted",
+}
+
+local function itemIDFromLink(link)
+    if type(link) ~= "string" then
+        return nil
+    end
+    return tonumber(string.match(link, "item:(%d+)"))
+end
+
+local function itemNameFromLink(link)
+    if type(link) ~= "string" then
+        return nil
+    end
+    return string.match(link, "%[([^%]]+)%]")
+end
+
+local function itemDetails(itemID, link)
+    itemID = itemID or itemIDFromLink(link)
+    local reference = link or itemID
+    local name,
+        _,
+        quality,
+        itemLevel,
+        minimumLevel,
+        itemType,
+        itemSubtype,
+        _,
+        equipLocation,
+        _,
+        sellPrice
+    if reference and GetItemInfo then
+        name,
+            _,
+            quality,
+            itemLevel,
+            minimumLevel,
+            itemType,
+            itemSubtype,
+            _,
+            equipLocation,
+            _,
+            sellPrice = GetItemInfo(reference)
+    end
+    name = name
+        or (itemID and itemName(itemID))
+        or itemNameFromLink(link)
+
+    if link and GetDetailedItemLevelInfo then
+        itemLevel = GetDetailedItemLevelInfo(link) or itemLevel
+    elseif link
+        and C_Item
+        and C_Item.GetDetailedItemLevelInfo
+    then
+        itemLevel = C_Item.GetDetailedItemLevelInfo(link) or itemLevel
+    end
+
+    return {
+        id = itemID,
+        name = name,
+        quality = quality,
+        itemLevel = itemLevel,
+        minimumLevel = minimumLevel,
+        itemType = itemType,
+        itemSubtype = itemSubtype,
+        equipLocation = equipLocation,
+        sellPrice = sellPrice,
+    }
+end
+
+local function containerNumSlots(bag)
+    if C_Container and C_Container.GetContainerNumSlots then
+        return C_Container.GetContainerNumSlots(bag) or 0
+    end
+    if GetContainerNumSlots then
+        return GetContainerNumSlots(bag) or 0
+    end
+    return 0
+end
+
+local function containerFreeSlots(bag)
+    if C_Container and C_Container.GetContainerNumFreeSlots then
+        return C_Container.GetContainerNumFreeSlots(bag)
+    end
+    if GetContainerNumFreeSlots then
+        return GetContainerNumFreeSlots(bag)
+    end
+end
+
+local function containerItemInfo(bag, slot)
+    if C_Container and C_Container.GetContainerItemInfo then
+        return C_Container.GetContainerItemInfo(bag, slot)
+    end
+    if not GetContainerItemInfo then
+        return nil
+    end
+
+    local _,
+        count,
+        _,
+        quality,
+        _,
+        _,
+        link,
+        _,
+        noValue,
+        itemID,
+        isBound = GetContainerItemInfo(bag, slot)
+    if not itemID and GetContainerItemID then
+        itemID = GetContainerItemID(bag, slot)
+    end
+    return {
+        stackCount = count,
+        quality = quality,
+        hyperlink = link,
+        hasNoValue = noValue,
+        itemID = itemID,
+        isBound = isBound,
+    }
+end
+
+local function questLogEntryCount()
+    if C_QuestLog and C_QuestLog.GetNumQuestLogEntries then
+        return C_QuestLog.GetNumQuestLogEntries() or 0
+    end
+    if GetNumQuestLogEntries then
+        return GetNumQuestLogEntries() or 0
+    end
+    return 0
+end
+
+local function questLogEntry(index)
+    if C_QuestLog and C_QuestLog.GetInfo then
+        return C_QuestLog.GetInfo(index)
+    end
+    if not GetQuestLogTitle then
+        return nil
+    end
+
+    local title,
+        level,
+        suggestedGroup,
+        isHeader,
+        isCollapsed,
+        isComplete,
+        frequency,
+        questID = GetQuestLogTitle(index)
+    if not title then
+        return nil
+    end
+    return {
+        title = title,
+        level = level,
+        suggestedGroup = suggestedGroup,
+        isHeader = isHeader,
+        isCollapsed = isCollapsed,
+        isComplete = isComplete,
+        frequency = frequency,
+        questID = questID,
+    }
+end
+
+local function questObjectives(questID, logIndex)
+    if questID
+        and C_QuestLog
+        and C_QuestLog.GetQuestObjectives
+    then
+        return C_QuestLog.GetQuestObjectives(questID) or {}
+    end
+
+    local objectives = {}
+    if not GetNumQuestLeaderBoards or not GetQuestLogLeaderBoard then
+        return objectives
+    end
+    for index = 1, GetNumQuestLeaderBoards(logIndex) do
+        local text, objectiveType, finished =
+            GetQuestLogLeaderBoard(index, logIndex)
+        if text then
+            objectives[#objectives + 1] = {
+                text = text,
+                type = objectiveType,
+                finished = finished,
+            }
+        end
+    end
+    return objectives
+end
+
+local function captureAuras(unitAura)
+    local auras = {}
+    if not unitAura then
+        return auras
+    end
+    for index = 1, 40 do
+        local name,
+            _,
+            count,
+            auraType,
+            duration,
+            expirationTime,
+            source,
+            _,
+            _,
+            spellID = unitAura("player", index)
+        if not name then
+            break
+        end
+        auras[#auras + 1] = {
+            name = name,
+            count = count or 0,
+            auraType = auraType,
+            duration = duration,
+            expirationTime = expirationTime,
+            source = source,
+            spellID = spellID,
+        }
+    end
+    return auras
 end
 
 function API:GetMainActionBarContext()
@@ -377,6 +660,401 @@ function API:GetMainActionBarContext()
     return actions
 end
 
+function API:GetProgressContext()
+    local guildName, guildRank
+    if GetGuildInfo then
+        guildName, guildRank = GetGuildInfo("player")
+    end
+    local restStateID, restStateName, restMultiplier
+    if GetRestState then
+        restStateID, restStateName, restMultiplier = GetRestState()
+    end
+
+    return {
+        xp = UnitXP and UnitXP("player") or nil,
+        xpMax = UnitXPMax and UnitXPMax("player") or nil,
+        restedXP = GetXPExhaustion and GetXPExhaustion() or nil,
+        restStateID = restStateID,
+        restStateName = restStateName,
+        restMultiplier = restMultiplier,
+        money = GetMoney and GetMoney() or nil,
+        guildName = guildName,
+        guildRank = guildRank,
+    }
+end
+
+function API:GetLocationContext()
+    local mapID, x, y
+    if C_Map and C_Map.GetBestMapForUnit then
+        mapID = C_Map.GetBestMapForUnit("player")
+        if mapID and C_Map.GetPlayerMapPosition then
+            local position = C_Map.GetPlayerMapPosition(mapID, "player")
+            if position then
+                if position.GetXY then
+                    x, y = position:GetXY()
+                else
+                    x, y = position.x, position.y
+                end
+            end
+        end
+    end
+    local pvpType, isSubZonePVP, factionName
+    if GetZonePVPInfo then
+        pvpType, isSubZonePVP, factionName = GetZonePVPInfo()
+    end
+
+    return {
+        zone = GetRealZoneText and GetRealZoneText() or nil,
+        area = GetZoneText and GetZoneText() or nil,
+        subzone = GetSubZoneText and GetSubZoneText() or nil,
+        minimapZone = GetMinimapZoneText and GetMinimapZoneText() or nil,
+        bindLocation = GetBindLocation and GetBindLocation() or nil,
+        mapID = mapID,
+        x = x,
+        y = y,
+        pvpType = pvpType,
+        isSubZonePVP = isSubZonePVP,
+        factionName = factionName,
+    }
+end
+
+function API:GetStatusContext()
+    local powerType, powerToken
+    if UnitPowerType then
+        powerType, powerToken = UnitPowerType("player")
+    end
+    local armorBase, armorEffective, armor, armorPositive, armorNegative
+    if UnitArmor then
+        armorBase,
+            armorEffective,
+            armor,
+            armorPositive,
+            armorNegative = UnitArmor("player")
+    end
+    local attackPowerBase, attackPowerPositive, attackPowerNegative
+    if UnitAttackPower then
+        attackPowerBase,
+            attackPowerPositive,
+            attackPowerNegative = UnitAttackPower("player")
+    end
+    local rangedPowerBase, rangedPowerPositive, rangedPowerNegative
+    if UnitRangedAttackPower then
+        rangedPowerBase,
+            rangedPowerPositive,
+            rangedPowerNegative = UnitRangedAttackPower("player")
+    end
+
+    local statNames = {
+        "Strength",
+        "Agility",
+        "Stamina",
+        "Intellect",
+        "Spirit",
+    }
+    local stats = {}
+    if UnitStat then
+        for index, name in ipairs(statNames) do
+            local base, effective, positive, negative =
+                UnitStat("player", index)
+            stats[#stats + 1] = {
+                name = name,
+                base = base,
+                effective = effective,
+                positive = positive,
+                negative = negative,
+            }
+        end
+    end
+
+    return {
+        health = UnitHealth and UnitHealth("player") or nil,
+        healthMax = UnitHealthMax and UnitHealthMax("player") or nil,
+        power = UnitPower and UnitPower("player") or nil,
+        powerMax = UnitPowerMax and UnitPowerMax("player") or nil,
+        powerType = powerType,
+        powerToken = powerToken,
+        armor = armor or armorEffective,
+        armorBase = armorBase,
+        armorPositive = armorPositive,
+        armorNegative = armorNegative,
+        attackPower = attackPowerBase,
+        attackPowerPositive = attackPowerPositive,
+        attackPowerNegative = attackPowerNegative,
+        rangedAttackPower = rangedPowerBase,
+        rangedAttackPowerPositive = rangedPowerPositive,
+        rangedAttackPowerNegative = rangedPowerNegative,
+        meleeCrit = GetCritChance and GetCritChance() or nil,
+        stats = stats,
+        inCombat = UnitAffectingCombat
+                and UnitAffectingCombat("player")
+            or false,
+        deadOrGhost = UnitIsDeadOrGhost
+                and UnitIsDeadOrGhost("player")
+            or false,
+        resting = IsResting and IsResting() or false,
+        mounted = IsMounted and IsMounted() or false,
+        swimming = IsSwimming and IsSwimming() or false,
+    }
+end
+
+function API:GetEquipmentContext()
+    local equipment = {}
+    if not GetInventorySlotInfo then
+        return equipment
+    end
+    for _, spec in ipairs(EQUIPMENT_SLOTS) do
+        local slotID = GetInventorySlotInfo(spec.key)
+        local itemID = slotID
+                and GetInventoryItemID
+                and GetInventoryItemID("player", slotID)
+            or nil
+        local link = slotID
+                and GetInventoryItemLink
+                and GetInventoryItemLink("player", slotID)
+            or nil
+        local details = itemDetails(itemID, link)
+        details.slot = spec.label
+        details.slotID = slotID
+        details.count = slotID
+                and GetInventoryItemCount
+                and GetInventoryItemCount("player", slotID)
+            or nil
+        if slotID and GetInventoryItemDurability then
+            details.durability, details.durabilityMax =
+                GetInventoryItemDurability(slotID)
+        end
+        equipment[#equipment + 1] = details
+    end
+    return equipment
+end
+
+function API:GetInventoryContext()
+    local bags = {}
+    local lastBag = tonumber(NUM_BAG_SLOTS) or 4
+    for bag = 0, lastBag do
+        local capacity = containerNumSlots(bag)
+        local freeSlots, bagType = containerFreeSlots(bag)
+        local items = {}
+        for slot = 1, capacity do
+            local info = containerItemInfo(bag, slot)
+            if info and (info.itemID or info.hyperlink) then
+                local details = itemDetails(info.itemID, info.hyperlink)
+                details.slot = slot
+                details.count = info.stackCount or 1
+                details.quality = info.quality or details.quality
+                details.bound = info.isBound
+                details.questItem = info.isQuestItem
+                details.questID = info.questID
+                details.noValue = info.hasNoValue
+                items[#items + 1] = details
+            end
+        end
+        if freeSlots == nil then
+            freeSlots = math.max(0, capacity - #items)
+        end
+        local name = bag == 0 and "Backpack" or nil
+        if not name and GetBagName then
+            name = GetBagName(bag)
+        end
+        bags[#bags + 1] = {
+            id = bag,
+            name = name or ("Bag " .. bag),
+            capacity = capacity,
+            freeSlots = freeSlots,
+            bagType = bagType,
+            items = items,
+        }
+    end
+    return bags
+end
+
+function API:GetQuestContext()
+    local quests = {}
+    local section = "Quest Log"
+    for logIndex = 1, questLogEntryCount() do
+        local info = questLogEntry(logIndex)
+        if info and info.isHeader then
+            section = info.title or section
+        elseif info and info.title then
+            local questID = info.questID
+            local complete = info.isComplete
+            if complete == nil
+                and questID
+                and C_QuestLog
+                and C_QuestLog.IsComplete
+            then
+                complete = C_QuestLog.IsComplete(questID)
+            end
+            quests[#quests + 1] = {
+                logIndex = logIndex,
+                id = questID,
+                section = section,
+                title = info.title,
+                level = info.level,
+                suggestedGroup = info.suggestedGroup,
+                frequency = info.frequency,
+                complete = complete == true or complete == 1,
+                failed = info.isFailed == true,
+                objectives = questObjectives(questID, logIndex),
+            }
+        end
+    end
+    return quests
+end
+
+function API:GetReputationContext()
+    local reputations = {}
+    if not GetNumFactions or not GetFactionInfo then
+        return reputations
+    end
+    local section = "Reputation"
+    for index = 1, GetNumFactions() do
+        local name,
+            description,
+            standingID,
+            barMin,
+            barMax,
+            barValue,
+            atWar,
+            _,
+            isHeader,
+            _,
+            hasReputation,
+            isWatched,
+            _,
+            factionID = GetFactionInfo(index)
+        if name and isHeader then
+            section = name
+        elseif name and (hasReputation or standingID) then
+            reputations[#reputations + 1] = {
+                id = factionID,
+                section = section,
+                name = name,
+                description = description,
+                standingID = standingID,
+                standing = REPUTATION_NAMES[standingID],
+                value = barValue,
+                minimum = barMin,
+                maximum = barMax,
+                atWar = atWar,
+                watched = isWatched,
+            }
+        end
+    end
+    return reputations
+end
+
+function API:GetActionBarContext()
+    local bars = {}
+    for _, spec in ipairs(ACTION_BARS) do
+        local actions = {}
+        for slot = spec.first, spec.last do
+            local action = self:GetAction(slot)
+            local name = action.name
+            if not name and action.kind == "item" then
+                name = itemName(action.id)
+            end
+            local keys = {}
+            if GetBindingKey then
+                local button = slot - spec.first + 1
+                local first, second = GetBindingKey(
+                    spec.bindingPrefix .. button
+                )
+                if first then
+                    keys[#keys + 1] = first
+                end
+                if second then
+                    keys[#keys + 1] = second
+                end
+            end
+            actions[#actions + 1] = {
+                slot = slot,
+                button = slot - spec.first + 1,
+                kind = action.kind or "empty",
+                name = name or "empty",
+                id = action.id,
+                keys = keys,
+            }
+        end
+        bars[#bars + 1] = {
+            name = spec.name,
+            actions = actions,
+        }
+    end
+    return bars
+end
+
+function API:GetBindingContext()
+    local bindings = {}
+    if not GetNumBindings or not GetBinding then
+        return bindings
+    end
+    for index = 1, GetNumBindings() do
+        local command, category, key1, key2, key3, key4 =
+            GetBinding(index)
+        local keys = {}
+        local reportedKeys = { key1, key2, key3, key4 }
+        for keyIndex = 1, 4 do
+            local key = reportedKeys[keyIndex]
+            if key then
+                keys[#keys + 1] = key
+            end
+        end
+        if command and #keys > 0 then
+            bindings[#bindings + 1] = {
+                command = command,
+                category = category,
+                keys = keys,
+            }
+        end
+    end
+    return bindings
+end
+
+function API:GetMacroContext()
+    local macros = {}
+    if not GetMacroInfo then
+        return macros
+    end
+    local accountCount, characterCount = 0, 0
+    if GetNumMacros then
+        accountCount, characterCount = GetNumMacros()
+    end
+    local accountLimit = tonumber(MAX_ACCOUNT_MACROS) or accountCount or 0
+    local characterLimit = tonumber(MAX_CHARACTER_MACROS)
+        or characterCount
+        or 0
+
+    local function captureRange(first, last, perCharacter)
+        for index = first, last do
+            local name, icon, body = GetMacroInfo(index)
+            if name then
+                macros[#macros + 1] = {
+                    index = index,
+                    name = name,
+                    icon = icon,
+                    body = body or "",
+                    perCharacter = perCharacter,
+                }
+            end
+        end
+    end
+    captureRange(1, accountLimit, false)
+    captureRange(
+        accountLimit + 1,
+        accountLimit + characterLimit,
+        true
+    )
+    return macros
+end
+
+function API:GetAuraContext()
+    return {
+        buffs = captureAuras(UnitBuff),
+        debuffs = captureAuras(UnitDebuff),
+    }
+end
+
 function API:CaptureCharacterContext()
     local name = UnitName and UnitName("player")
     local className, classToken
@@ -407,6 +1085,32 @@ function API:CaptureCharacterContext()
         talents = self:GetLearnedTalents(),
         actions = self:GetMainActionBarContext(),
     }
+end
+
+function API:CaptureCharacterExportContext()
+    local context = self:CaptureCharacterContext()
+    context.capturedAt = self:GetTimestamp()
+    if date then
+        context.capturedAtText = date(
+            "%Y-%m-%d %H:%M:%S",
+            context.capturedAt
+        )
+    end
+    if GetGameTime then
+        context.gameHour, context.gameMinute = GetGameTime()
+    end
+    context.progress = self:GetProgressContext()
+    context.location = self:GetLocationContext()
+    context.status = self:GetStatusContext()
+    context.equipment = self:GetEquipmentContext()
+    context.inventory = self:GetInventoryContext()
+    context.quests = self:GetQuestContext()
+    context.reputations = self:GetReputationContext()
+    context.actionBars = self:GetActionBarContext()
+    context.bindings = self:GetBindingContext()
+    context.macros = self:GetMacroContext()
+    context.auras = self:GetAuraContext()
+    return context
 end
 
 function API:CaptureState(preset)

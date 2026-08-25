@@ -456,4 +456,297 @@ Test.run("captures abilities through the modern Classic spellbook API", function
     Enum = nil
 end)
 
+Test.run("captures the expanded read-only character export context", function()
+    NUM_BAG_SLOTS = 1
+    MAX_CHARACTER_MACROS = 18
+    time = function()
+        return 1787662800
+    end
+    date = function()
+        return "2026-08-25 09:00:00"
+    end
+    GetGameTime = function()
+        return 10, 5
+    end
+    UnitXP = function()
+        return 4000
+    end
+    UnitXPMax = function()
+        return 8000
+    end
+    GetXPExhaustion = function()
+        return 2000
+    end
+    GetRestState = function()
+        return 1, "Rested", 2
+    end
+    GetMoney = function()
+        return 123456
+    end
+    GetGuildInfo = function()
+        return "Moon Guard", "Member"
+    end
+
+    C_Map = {
+        GetBestMapForUnit = function()
+            return 1429
+        end,
+        GetPlayerMapPosition = function()
+            return { x = 0.421, y = 0.652 }
+        end,
+    }
+    GetRealZoneText = function()
+        return "Elwynn Forest"
+    end
+    GetZoneText = function()
+        return "Elwynn Forest"
+    end
+    GetSubZoneText = function()
+        return "Goldshire"
+    end
+    GetMinimapZoneText = function()
+        return "Goldshire"
+    end
+    GetBindLocation = function()
+        return "Ironforge"
+    end
+    GetZonePVPInfo = function()
+        return "friendly", false, "Alliance"
+    end
+
+    UnitPowerType = function()
+        return 0, "MANA"
+    end
+    UnitHealth = function()
+        return 500
+    end
+    UnitHealthMax = function()
+        return 600
+    end
+    UnitPower = function()
+        return 800
+    end
+    UnitPowerMax = function()
+        return 1000
+    end
+    UnitArmor = function()
+        return 140, 150, 150, 10, 0
+    end
+    UnitAttackPower = function()
+        return 25, 5, 0
+    end
+    UnitRangedAttackPower = function()
+        return 0, 0, 0
+    end
+    GetCritChance = function()
+        return 4.5
+    end
+    UnitStat = function(_, index)
+        return 10 + index, 11 + index, 1, 0
+    end
+    UnitAffectingCombat = function()
+        return false
+    end
+    UnitIsDeadOrGhost = function()
+        return false
+    end
+    IsResting = function()
+        return true
+    end
+    IsMounted = function()
+        return false
+    end
+    IsSwimming = function()
+        return false
+    end
+
+    GetInventorySlotInfo = function(slot)
+        if slot == "HeadSlot" then
+            return 1
+        end
+    end
+    GetInventoryItemID = function(_, slot)
+        if slot == 1 then
+            return 1001
+        end
+    end
+    GetInventoryItemLink = function(_, slot)
+        if slot == 1 then
+            return "|cff1eff00|Hitem:1001|h[Apprentice Hat]|h|r"
+        end
+    end
+    GetInventoryItemCount = function()
+        return 1
+    end
+    GetInventoryItemDurability = function()
+        return 20, 25
+    end
+    GetDetailedItemLevelInfo = function()
+        return 11
+    end
+    GetItemInfo = function(value)
+        local itemID = tonumber(value)
+            or tonumber(string.match(tostring(value), "item:(%d+)"))
+        if itemID == 1001 then
+            return "Apprentice Hat",
+                nil,
+                2,
+                10,
+                5,
+                "Armor",
+                "Cloth",
+                1,
+                "INVTYPE_HEAD",
+                nil,
+                125
+        elseif itemID == 6948 then
+            return "Hearthstone",
+                nil,
+                1,
+                1,
+                1,
+                "Miscellaneous",
+                "Junk",
+                1,
+                "",
+                nil,
+                0
+        end
+    end
+
+    C_Container = {
+        GetContainerNumSlots = function(bag)
+            return bag == 0 and 2 or 1
+        end,
+        GetContainerNumFreeSlots = function()
+            return 1, 0
+        end,
+        GetContainerItemInfo = function(bag, slot)
+            if bag == 0 and slot == 1 then
+                return {
+                    stackCount = 1,
+                    quality = 1,
+                    hyperlink = "|cffffffff|Hitem:6948|h[Hearthstone]|h|r",
+                    itemID = 6948,
+                    isBound = true,
+                }
+            end
+        end,
+    }
+    GetBagName = function(bag)
+        return "Bag " .. bag
+    end
+
+    C_QuestLog = {
+        GetNumQuestLogEntries = function()
+            return 2
+        end,
+        GetInfo = function(index)
+            if index == 1 then
+                return {
+                    title = "Elwynn Forest",
+                    isHeader = true,
+                }
+            end
+            return {
+                title = "The Fargodeep Mine",
+                level = 7,
+                questID = 62,
+                isComplete = false,
+            }
+        end,
+        GetQuestObjectives = function()
+            return {
+                {
+                    text = "Explore the Fargodeep Mine",
+                    finished = false,
+                },
+            }
+        end,
+    }
+
+    GetNumFactions = function()
+        return 2
+    end
+    GetFactionInfo = function(index)
+        if index == 1 then
+            return "Alliance",
+                nil,
+                nil,
+                nil,
+                nil,
+                nil,
+                nil,
+                nil,
+                true
+        end
+        return "Stormwind",
+            "The human capital.",
+            5,
+            3000,
+            9000,
+            3500,
+            false,
+            false,
+            false,
+            false,
+            true,
+            true,
+            false,
+            72
+    end
+
+    GetNumBindings = function()
+        return 1
+    end
+    GetBinding = function()
+        return "ACTIONBUTTON1", "Action Bar", "1", "BUTTON5"
+    end
+    GetNumMacros = function()
+        return 1, 1
+    end
+    UnitBuff = function(_, index)
+        if index == 1 then
+            return "Arcane Intellect",
+                nil,
+                1,
+                nil,
+                600,
+                1000,
+                "player",
+                nil,
+                nil,
+                1459
+        end
+    end
+    UnitDebuff = function()
+        return nil
+    end
+
+    local context = namespace.API:CaptureCharacterExportContext()
+
+    Test.equal(context.capturedAt, 1787662800)
+    Test.equal(context.capturedAtText, "2026-08-25 09:00:00")
+    Test.equal(context.progress.xp, 4000)
+    Test.equal(context.progress.money, 123456)
+    Test.equal(context.location.subzone, "Goldshire")
+    Test.equal(context.location.mapID, 1429)
+    Test.equal(context.status.health, 500)
+    Test.equal(context.status.powerToken, "MANA")
+    Test.equal(context.equipment[1].name, "Apprentice Hat")
+    Test.equal(context.equipment[1].quality, 2)
+    Test.equal(context.equipment[1].itemLevel, 11)
+    Test.equal(context.equipment[1].durability, 20)
+    Test.equal(context.inventory[1].items[1].name, "Hearthstone")
+    Test.equal(context.inventory[1].items[1].bound, true)
+    Test.equal(context.quests[1].title, "The Fargodeep Mine")
+    Test.equal(context.quests[1].objectives[1].text, "Explore the Fargodeep Mine")
+    Test.equal(context.reputations[1].standing, "Friendly")
+    Test.equal(#context.actionBars, 5)
+    Test.equal(context.actionBars[1].actions[1].keys[1], "1")
+    Test.equal(context.bindings[1].command, "ACTIONBUTTON1")
+    Test.equal(context.macros[1].name, "SharedName")
+    Test.equal(context.auras.buffs[1].name, "Arcane Intellect")
+end)
+
 Test.finish()

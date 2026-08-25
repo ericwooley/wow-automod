@@ -13,6 +13,7 @@ WoWAPI.lua
 Profiles.lua
 ProfileCodec.lua
 LLMPrompt.lua
+CharacterExport.lua
 Reconciler.lua
 UI.lua
 Minimap.lua
