@@ -161,13 +161,12 @@ end)
 Test.run("organizes help by common tasks", function()
     local topics = namespace.UI.HelpTopicOrder()
 
-    Test.equal(#topics, 6)
+    Test.equal(#topics, 5)
     Test.equal(topics[1], "start")
     Test.equal(topics[2], "profiles")
     Test.equal(topics[3], "instructions")
     Test.equal(topics[4], "notes")
-    Test.equal(topics[5], "safety")
-    Test.equal(topics[6], "tips")
+    Test.equal(topics[5], "tips")
 end)
 
 Test.run("starts each help topic with its purpose", function()
@@ -180,8 +179,8 @@ end)
 
 Test.run("names the active help and instruction sections", function()
     Test.equal(
-        namespace.UI.SectionHeading("Help", "Safety"),
-        "HELP: SAFETY"
+        namespace.UI.SectionHeading("Help", "Tips"),
+        "HELP: TIPS"
     )
     Test.equal(
         namespace.UI.SectionHeading("Instructions", "All Characters"),
@@ -202,11 +201,10 @@ Test.run("explains the complete first profile flow", function()
     Test.truthy(string.find(text, "Apply Changes", 1, true))
 end)
 
-Test.run("explains profiles, instructions, notes, and safety", function()
+Test.run("explains profiles, instructions, and notes", function()
     local profiles = namespace.UI.HelpText("profiles")
     local instructions = namespace.UI.HelpText("instructions")
     local notes = namespace.UI.HelpText("notes")
-    local safety = namespace.UI.HelpText("safety")
 
     Test.truthy(string.find(profiles, "green check", 1, true))
     Test.truthy(string.find(profiles, "Update Profile", 1, true))
@@ -224,13 +222,6 @@ Test.run("explains profiles, instructions, notes, and safety", function()
     ))
     Test.truthy(string.find(notes, "Left-click", 1, true))
     Test.truthy(string.find(notes, "Lock", 1, true))
-    Test.truthy(string.find(safety, "combat", 1, true))
-    Test.truthy(string.find(
-        safety,
-        "Repair Previous Setup",
-        1,
-        true
-    ))
 end)
 
 Test.run("collects less visible features in Tips", function()

@@ -31,7 +31,7 @@ AutoMod uses one window with four tabs:
 - **Profiles** shows your profiles and their main controls.
 - **Add Profile** lets you name a profile and paste its definition.
 - **Instructions** stores preferences for this character or every character.
-- **Help** explains setup, profiles, instructions, notes, and repairs.
+- **Help** explains setup, profiles, instructions, notes, and useful shortcuts.
 
 The green check beside a profile means that profile is active. Selecting a
 different profile does not change your character.
@@ -118,8 +118,7 @@ accidental movement.
 ## Help Tab
 
 Open **Help** for task steps inside the game. Choose **Start**, **Profiles**,
-**Instructions**, **Notes**, **Safety**, or **Tips** to find the related
-instructions.
+**Instructions**, **Notes**, or **Tips** to find the related instructions.
 
 ## Commands
 

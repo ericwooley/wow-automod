@@ -65,7 +65,6 @@ local HELP_TOPIC_ORDER = {
     "profiles",
     "instructions",
     "notes",
-    "safety",
     "tips",
 }
 
@@ -197,42 +196,6 @@ local HELP_TOPICS = {
                     "1. Choose Unlock when the notes window is locked.",
                     "2. Drag the title bar to move the window.",
                     "3. Choose Lock to prevent accidental movement.",
-                },
-            },
-        },
-    },
-    safety = {
-        id = "safety",
-        tab = "Safety",
-        sections = {
-            {
-                heading = "WHY REVIEW CHANGES",
-                lines = {
-                    "• Confirm the planned bars, macros, keys, and settings before they change.",
-                    "• AutoMod can restore the previous setup when an apply operation fails.",
-                },
-            },
-            {
-                heading = "HOW TO APPLY CHANGES SAFELY",
-                lines = {
-                    "1. Choose Use This Profile, then review every planned change.",
-                    "2. Choose Apply Changes when the plan is correct.",
-                    "3. If combat starts, wait for AutoMod to continue after combat.",
-                },
-            },
-            {
-                heading = "HOW TO REPAIR A FAILED CHANGE",
-                lines = {
-                    "• AutoMod restores the previous setup when it can.",
-                    "• If AutoMod cannot finish, open Profiles outside combat.",
-                    "• Choose Repair Previous Setup before using another profile.",
-                },
-            },
-            {
-                heading = "HOW AUTOMOD CHECKS PASTED TEXT",
-                lines = {
-                    "• AutoMod reads profile text as data and validates it before use.",
-                    "• Validation blocks code-running commands and unsupported settings.",
                 },
             },
         },
@@ -1236,7 +1199,6 @@ function UI:CreateHelpView()
         profiles = 105,
         instructions = 125,
         notes = 90,
-        safety = 90,
         tips = 80,
     }
     for index, topicID in ipairs(UI.HelpTopicOrder()) do
