@@ -169,6 +169,17 @@ Test.run("organizes help by common tasks", function()
     Test.equal(topics[5], "safety")
 end)
 
+Test.run("names the active help and instruction sections", function()
+    Test.equal(
+        namespace.UI.SectionHeading("Help", "Safety"),
+        "HELP: SAFETY"
+    )
+    Test.equal(
+        namespace.UI.SectionHeading("Instructions", "All Characters"),
+        "INSTRUCTIONS: ALL CHARACTERS"
+    )
+end)
+
 Test.run("explains the complete first profile flow", function()
     local text = namespace.UI.HelpText("start")
 
@@ -281,7 +292,7 @@ Test.run("makes the selected instruction tab clear", function()
     Test.truthy(states.global.markerShown)
     Test.truthy(states.global.fillShown)
     Test.truthy(states.global.iconShown)
-    Test.equal(states.global.label, "ALL CHARACTERS")
+    Test.equal(states.global.label, "All Characters")
     Test.equal(states.global.color[1], 1)
     Test.equal(states.global.color[2], 0.82)
 end)

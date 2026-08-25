@@ -358,6 +358,12 @@ function UI.HelpText(topicID)
     return table.concat(lines, "\n")
 end
 
+function UI.SectionHeading(section, label)
+    return string.upper(tostring(section or ""))
+        .. ": "
+        .. string.upper(tostring(label or ""))
+end
+
 function UI.ProfileGuidance(location)
     if location == "empty" then
         return "No profiles yet. Choose Add Profile, copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod."
@@ -474,9 +480,7 @@ function UI.ConfigureInstructionTabStates(
             end
         end
         if tab.scopeText and tab.SetText then
-            tab:SetText(selected
-                    and string.upper(tab.scopeText)
-                or tab.scopeText)
+            tab:SetText(tab.scopeText)
         end
         local fontString = tab.GetFontString and tab:GetFontString()
         if fontString then
@@ -1065,6 +1069,7 @@ function UI:CreateInstructionsView()
     local heading = createLabel(panel, "INSTRUCTIONS", "GameFontNormalLarge")
     heading:SetPoint("TOPLEFT", 18, -16)
     setFontColor(heading, COLORS.gold)
+    self.instructionsHeading = heading
 
     self.instructionTabs = {}
     local previous
@@ -1141,6 +1146,7 @@ function UI:CreateHelpView()
     local heading = createLabel(panel, "HELP", "GameFontNormalLarge")
     heading:SetPoint("TOPLEFT", 18, -16)
     setFontColor(heading, COLORS.gold)
+    self.helpHeading = heading
 
     self.helpTabs = {}
     local previous
@@ -1393,6 +1399,12 @@ end
 
 function UI:SetInstructionScope(scope, skipCapture)
     local details = UI.InstructionScopeDetails(scope)
+    if self.instructionsHeading then
+        self.instructionsHeading:SetText(UI.SectionHeading(
+            "Instructions",
+            details.tab
+        ))
+    end
     if not skipCapture
         and self.instructionScope
         and self.instructionsText
@@ -1423,6 +1435,10 @@ end
 function UI:SetHelpTopic(topicID)
     local details = UI.HelpTopicDetails(topicID)
     self.helpTopic = details.id
+    self.helpHeading:SetText(UI.SectionHeading(
+        "Help",
+        details.tab
+    ))
     self.helpText:SetText(UI.HelpText(details.id))
     self.helpContent:SetHeight(math.max(
         self.helpViewportHeight,
