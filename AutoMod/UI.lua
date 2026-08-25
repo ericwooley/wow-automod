@@ -66,6 +66,7 @@ local HELP_TOPIC_ORDER = {
     "instructions",
     "notes",
     "safety",
+    "tips",
 }
 
 local HELP_TOPICS = {
@@ -74,26 +75,26 @@ local HELP_TOPICS = {
         tab = "Start",
         sections = {
             {
-                heading = "OPEN AUTOMOD",
+                heading = "WHY USE A PROFILE",
                 lines = {
-                    "1. Enter /automod in the WoW chat box.",
+                    "• A profile saves a complete control setup for one play style.",
+                    "• You can review every change before AutoMod applies it.",
                 },
             },
             {
-                heading = "CREATE YOUR FIRST PROFILE",
+                heading = "HOW TO CREATE YOUR FIRST PROFILE",
                 lines = {
-                    "1. Choose Add Profile.",
-                    "2. Choose Create LLM Instructions.",
-                    "3. Choose Select All Instructions, then copy the selected text.",
-                    "4. Paste the text into your LLM.",
-                    "5. Answer its questions and approve the final plan.",
-                    "6. Copy the profile definition from the final code block.",
-                    "7. Return to AutoMod, enter a profile name, and paste the definition.",
-                    "8. Choose Add Profile.",
+                    "1. Enter /automod in the WoW chat box, then choose Add Profile.",
+                    "2. Choose Create LLM Instructions, then choose Select All Instructions.",
+                    "3. Copy the selected text and paste it into your LLM.",
+                    "4. Answer its questions and approve the final plan.",
+                    "5. Copy the profile definition from the final code block.",
+                    "6. Return to AutoMod, enter a profile name, and paste the definition.",
+                    "7. Choose Add Profile.",
                 },
             },
             {
-                heading = "USE THE PROFILE",
+                heading = "HOW TO USE THE PROFILE",
                 lines = {
                     "1. Open Profiles and select the profile.",
                     "2. Choose Use This Profile.",
@@ -108,15 +109,22 @@ local HELP_TOPICS = {
         tab = "Profiles",
         sections = {
             {
-                heading = "SELECT AND USE A PROFILE",
+                heading = "WHY KEEP MORE THAN ONE PROFILE",
                 lines = {
-                    "• A green check marks the active profile.",
-                    "• Selecting a profile shows its details. It does not change your character.",
-                    "• Choose Use This Profile to review its changes.",
+                    "• Keep separate control setups for solo play, dungeons, or other needs.",
+                    "• Change setups without rebuilding your bars, macros, and keys by hand.",
                 },
             },
             {
-                heading = "UPDATE OR RENAME A PROFILE",
+                heading = "HOW TO SELECT AND USE A PROFILE",
+                lines = {
+                    "1. Select a profile to see its details. This does not change your character.",
+                    "2. Find the green check to identify the active profile.",
+                    "3. Choose Use This Profile to review and apply its changes.",
+                },
+            },
+            {
+                heading = "HOW TO UPDATE OR RENAME A PROFILE",
                 lines = {
                     "1. Select the profile, then choose Update Profile.",
                     "2. Keep or change the profile name.",
@@ -126,7 +134,7 @@ local HELP_TOPICS = {
                 },
             },
             {
-                heading = "PROFILE STORAGE",
+                heading = "HOW PROFILE STORAGE WORKS",
                 lines = {
                     "• Profiles belong to the current character.",
                     "• AutoMod shows profiles that match the character's class and race.",
@@ -139,7 +147,14 @@ local HELP_TOPICS = {
         tab = "Instructions",
         sections = {
             {
-                heading = "SAVE YOUR PREFERENCES",
+                heading = "WHY SAVE INSTRUCTIONS",
+                lines = {
+                    "• Tell the LLM about your keys, devices, and play preferences once.",
+                    "• AutoMod adds these details when you copy new LLM instructions.",
+                },
+            },
+            {
+                heading = "HOW TO SAVE YOUR PREFERENCES",
                 lines = {
                     "1. Open Instructions.",
                     "2. Choose This Character for character-only preferences.",
@@ -148,7 +163,7 @@ local HELP_TOPICS = {
                 },
             },
             {
-                heading = "USE THEM WITH AN LLM",
+                heading = "HOW TO USE THEM WITH AN LLM",
                 lines = {
                     "• Saved preferences appear in each set of LLM instructions.",
                     "• Your LLM receives information only when you copy and paste it.",
@@ -162,7 +177,14 @@ local HELP_TOPICS = {
         tab = "Notes",
         sections = {
             {
-                heading = "OPEN PROFILE NOTES",
+                heading = "WHY USE PROFILE NOTES",
+                lines = {
+                    "• Keep controls, pull steps, and reminders visible while you play.",
+                    "• Note tabs separate information so you can find it quickly.",
+                },
+            },
+            {
+                heading = "HOW TO OPEN PROFILE NOTES",
                 lines = {
                     "• Left-click the minimap button to open the active profile's notes.",
                     "• Choose a note tab to show another section.",
@@ -170,7 +192,7 @@ local HELP_TOPICS = {
                 },
             },
             {
-                heading = "MOVE OR LOCK NOTES",
+                heading = "HOW TO MOVE OR LOCK NOTES",
                 lines = {
                     "1. Choose Unlock when the notes window is locked.",
                     "2. Drag the title bar to move the window.",
@@ -184,15 +206,22 @@ local HELP_TOPICS = {
         tab = "Safety",
         sections = {
             {
-                heading = "BEFORE CHANGES",
+                heading = "WHY REVIEW CHANGES",
                 lines = {
-                    "• AutoMod shows Review Changes before it changes your setup.",
-                    "• You start every setup change yourself.",
-                    "• Setup changes wait until combat ends.",
+                    "• Confirm the planned bars, macros, keys, and settings before they change.",
+                    "• AutoMod can restore the previous setup when an apply operation fails.",
                 },
             },
             {
-                heading = "IF A CHANGE FAILS",
+                heading = "HOW TO APPLY CHANGES SAFELY",
+                lines = {
+                    "1. Choose Use This Profile, then review every planned change.",
+                    "2. Choose Apply Changes when the plan is correct.",
+                    "3. If combat starts, wait for AutoMod to continue after combat.",
+                },
+            },
+            {
+                heading = "HOW TO REPAIR A FAILED CHANGE",
                 lines = {
                     "• AutoMod restores the previous setup when it can.",
                     "• If AutoMod cannot finish, open Profiles outside combat.",
@@ -200,10 +229,62 @@ local HELP_TOPICS = {
                 },
             },
             {
-                heading = "PASTED PROFILE SAFETY",
+                heading = "HOW AUTOMOD CHECKS PASTED TEXT",
                 lines = {
                     "• AutoMod reads profile text as data and validates it before use.",
                     "• Validation blocks code-running commands and unsupported settings.",
+                },
+            },
+        },
+    },
+    tips = {
+        id = "tips",
+        tab = "Tips",
+        sections = {
+            {
+                heading = "WHY USE THESE TIPS",
+                lines = {
+                    "• These shortcuts keep AutoMod useful without covering your game.",
+                    "• Small status clues show what AutoMod will use before you make changes.",
+                },
+            },
+            {
+                heading = "HOW TO USE THE MINIMAP BUTTON",
+                lines = {
+                    "• Left-click to open the active profile's notes.",
+                    "• Right-click to open AutoMod.",
+                    "• Drag the button to move it around the minimap.",
+                },
+            },
+            {
+                heading = "HOW TO OPEN AUTOMOD FASTER",
+                lines = {
+                    "• Enter /automod to open or close the main window.",
+                    "• Enter /automod apply to start the active profile review.",
+                },
+            },
+            {
+                heading = "HOW TO READ PROFILE STATE",
+                lines = {
+                    "• The green check marks the active profile.",
+                    "• Selecting another profile only shows its details.",
+                    "• Choose Use This Profile when you want to review its changes.",
+                },
+            },
+            {
+                heading = "HOW TO ORGANIZE INSTRUCTIONS AND NOTES",
+                lines = {
+                    "• Use This Character for preferences that belong to one character.",
+                    "• Use All Characters for preferences that every character shares.",
+                    "• Use note tabs for short sections such as controls, pulls, or warnings.",
+                    "• Lock the notes window after you place it.",
+                },
+            },
+            {
+                heading = "HOW COMBAT AFFECTS CHANGES",
+                lines = {
+                    "• AutoMod waits until combat ends before it changes protected controls.",
+                    "• Finish combat, then AutoMod continues the pending change.",
                 },
             },
         },
@@ -1156,6 +1237,7 @@ function UI:CreateHelpView()
         instructions = 125,
         notes = 90,
         safety = 90,
+        tips = 80,
     }
     for index, topicID in ipairs(UI.HelpTopicOrder()) do
         local selectedTopicID = topicID

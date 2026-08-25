@@ -161,12 +161,21 @@ end)
 Test.run("organizes help by common tasks", function()
     local topics = namespace.UI.HelpTopicOrder()
 
-    Test.equal(#topics, 5)
+    Test.equal(#topics, 6)
     Test.equal(topics[1], "start")
     Test.equal(topics[2], "profiles")
     Test.equal(topics[3], "instructions")
     Test.equal(topics[4], "notes")
     Test.equal(topics[5], "safety")
+    Test.equal(topics[6], "tips")
+end)
+
+Test.run("starts each help topic with its purpose", function()
+    for _, topicID in ipairs(namespace.UI.HelpTopicOrder()) do
+        local details = namespace.UI.HelpTopicDetails(topicID)
+
+        Test.equal(string.sub(details.sections[1].heading, 1, 3), "WHY")
+    end
 end)
 
 Test.run("names the active help and instruction sections", function()
@@ -222,6 +231,16 @@ Test.run("explains profiles, instructions, notes, and safety", function()
         1,
         true
     ))
+end)
+
+Test.run("collects less visible features in Tips", function()
+    local tips = namespace.UI.HelpText("tips")
+
+    Test.truthy(string.find(tips, "minimap", 1, true))
+    Test.truthy(string.find(tips, "/automod apply", 1, true))
+    Test.truthy(string.find(tips, "green check", 1, true))
+    Test.truthy(string.find(tips, "This Character", 1, true))
+    Test.truthy(string.find(tips, "combat", 1, true))
 end)
 
 Test.run("describes character and global instruction scopes", function()

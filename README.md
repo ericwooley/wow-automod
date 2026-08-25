@@ -118,7 +118,8 @@ accidental movement.
 ## Help Tab
 
 Open **Help** for task steps inside the game. Choose **Start**, **Profiles**,
-**Instructions**, **Notes**, or **Safety** to find the related instructions.
+**Instructions**, **Notes**, **Safety**, or **Tips** to find the related
+instructions.
 
 ## Commands
 
