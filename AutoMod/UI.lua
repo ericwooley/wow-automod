@@ -142,6 +142,19 @@ function UI.ProfileIconCandidates(profile)
     return candidates
 end
 
+function UI.FrameSize(parentWidth, parentHeight)
+    return {
+        width = math.min(
+            1000,
+            math.max(820, (tonumber(parentWidth) or 1000) - 48)
+        ),
+        height = math.min(
+            600,
+            math.max(540, (tonumber(parentHeight) or 600) - 36)
+        ),
+    }
+end
+
 local function resolveProfileIcon(profile)
     local description = string.lower(tostring(profile.description or ""))
     if string.find(description, "dungeon", 1, true) then
@@ -375,13 +388,13 @@ end
 function UI:CreateTabs()
     self.tabs = {}
     local labels = {
-        { id = "profiles", text = "Profiles", width = 240 },
-        { id = "editor", text = "Add Profile", width = 240 },
-        { id = "instructions", text = "Instructions", width = 240 },
+        { id = "profiles", text = "Profiles", width = 190 },
+        { id = "editor", text = "Add Profile", width = 190 },
+        { id = "instructions", text = "Instructions", width = 190 },
     }
     local previous
     for _, spec in ipairs(labels) do
-        local button = createButton(self.frame, spec.text, spec.width, 36)
+        local button = createButton(self.frame, spec.text, spec.width, 30)
         button:SetPoint(
             "TOPLEFT",
             previous or self.frame,
@@ -395,7 +408,7 @@ function UI:CreateTabs()
         button.selection:SetBlendMode("ADD")
         button.selection:SetAlpha(0.32)
         button.selection:Hide()
-        setFontSize(button:GetFontString(), 16)
+        setFontSize(button:GetFontString(), 14)
         button:SetScript("OnClick", function()
             if spec.id == "editor" then
                 self:BeginAdd()
@@ -414,13 +427,17 @@ function UI:CreateProfilesView()
     local viewWidth = self.contentWidth
     local viewHeight = self.contentHeight
     local listWidth = viewWidth - 16
-    local detailHeight = math.max(344, viewHeight - 332)
+    local detailHeight = math.max(230, viewHeight - 252)
+    local innerWidth = listWidth - 36
+    local columnGap = 32
+    local columnWidth = math.floor((innerWidth - columnGap) / 2)
+    local rightColumnX = 18 + columnWidth + columnGap
 
     local helper = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
     helper:SetPoint("TOPLEFT", 8, -6)
-    helper:SetSize(listWidth, 48)
+    helper:SetSize(listWidth, 36)
     local helperIcon = helper:CreateTexture(nil, "ARTWORK")
-    helperIcon:SetSize(32, 32)
+    helperIcon:SetSize(24, 24)
     helperIcon:SetPoint("LEFT", 12, 0)
     helperIcon:SetTexture("Interface\\Icons\\INV_Scroll_03")
     local helperText = createLabel(
@@ -430,43 +447,43 @@ function UI:CreateProfilesView()
     )
     helperText:SetPoint("LEFT", helperIcon, "RIGHT", 10, 0)
     helperText:SetWidth(listWidth - 66)
-    setFontSize(helperText, 15)
+    setFontSize(helperText, 13)
 
     local leftHeader = createLabel(panel, "PROFILE", "GameFontNormalSmall")
-    leftHeader:SetPoint("TOPLEFT", 82, -66)
+    leftHeader:SetPoint("TOPLEFT", 66, -48)
     setFontColor(leftHeader, COLORS.gold)
-    setFontSize(leftHeader, 14)
+    setFontSize(leftHeader, 12)
     local bestHeader = createLabel(panel, "BEST FOR", "GameFontNormalSmall")
     bestHeader:SetPoint(
         "TOPLEFT",
         16 + math.floor((listWidth - 24) * 0.59),
-        -66
+        -48
     )
     setFontColor(bestHeader, COLORS.gold)
-    setFontSize(bestHeader, 14)
+    setFontSize(bestHeader, 12)
 
     local list = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
-    list:SetPoint("TOPLEFT", 8, -86)
-    list:SetSize(listWidth, 188)
+    list:SetPoint("TOPLEFT", 8, -64)
+    list:SetSize(listWidth, 130)
     self.profileList = list
 
     local details = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
-    details:SetPoint("TOPLEFT", 8, -282)
+    details:SetPoint("TOPLEFT", 8, -202)
     details:SetSize(listWidth, detailHeight)
     self.profileDetails = details
 
     self.detailIcon = details:CreateTexture(nil, "ARTWORK")
-    self.detailIcon:SetSize(56, 56)
-    self.detailIcon:SetPoint("TOPLEFT", 18, -14)
+    self.detailIcon:SetSize(44, 44)
+    self.detailIcon:SetPoint("TOPLEFT", 18, -10)
     self.detailIconBorder = details:CreateTexture(nil, "OVERLAY")
-    self.detailIconBorder:SetSize(70, 70)
+    self.detailIconBorder:SetSize(56, 56)
     self.detailIconBorder:SetPoint("CENTER", self.detailIcon, "CENTER", 0, 0)
     self.detailIconBorder:SetTexture("Interface\\Buttons\\UI-Quickslot2")
     self.detailTitle = createLabel(details, "", "GameFontNormalLarge")
-    self.detailTitle:SetPoint("LEFT", self.detailIcon, "RIGHT", 18, 0)
+    self.detailTitle:SetPoint("LEFT", self.detailIcon, "RIGHT", 14, 0)
     self.detailTitle:SetWidth(listWidth - 120)
     setFontColor(self.detailTitle, COLORS.gold)
-    setFontSize(self.detailTitle, 20)
+    setFontSize(self.detailTitle, 18)
 
     self.emptyText = createLabel(
         panel,
@@ -476,40 +493,40 @@ function UI:CreateProfilesView()
     self.emptyText:SetPoint("TOPLEFT", list, "TOPLEFT", 22, -30)
     self.emptyText:SetWidth(listWidth - 56)
     self.emptyText:SetNonSpaceWrap(true)
-    setFontSize(self.emptyText, 16)
+    setFontSize(self.emptyText, 14)
 
     self.purposeHeading = createLabel(details, "WHAT THIS PROFILE DOES", "GameFontNormalLarge")
-    self.purposeHeading:SetPoint("TOPLEFT", 18, -82)
+    self.purposeHeading:SetPoint("TOPLEFT", 18, -60)
     setFontColor(self.purposeHeading, COLORS.gold)
-    setFontSize(self.purposeHeading, 16)
+    setFontSize(self.purposeHeading, 14)
     self.purposeText = createLabel(details, "", "GameFontHighlightLarge")
-    self.purposeText:SetPoint("TOPLEFT", 18, -106)
+    self.purposeText:SetPoint("TOPLEFT", 18, -80)
     self.purposeText:SetWidth(listWidth - 36)
-    self.purposeText:SetHeight(42)
+    self.purposeText:SetHeight(34)
     self.purposeText:SetNonSpaceWrap(true)
-    setFontSize(self.purposeText, 16)
+    setFontSize(self.purposeText, 14)
 
     self.controlsHeading = createLabel(details, "MAIN CONTROLS", "GameFontNormalLarge")
-    self.controlsHeading:SetPoint("TOPLEFT", 18, -164)
+    self.controlsHeading:SetPoint("TOPLEFT", 18, -132)
     setFontColor(self.controlsHeading, COLORS.gold)
-    setFontSize(self.controlsHeading, 16)
+    setFontSize(self.controlsHeading, 14)
     self.controlsText = createLabel(details, "", "GameFontHighlightLarge")
-    self.controlsText:SetPoint("TOPLEFT", 18, -188)
-    self.controlsText:SetWidth(listWidth - 36)
-    self.controlsText:SetHeight(90)
+    self.controlsText:SetPoint("TOPLEFT", 18, -153)
+    self.controlsText:SetWidth(columnWidth)
+    self.controlsText:SetHeight(80)
     self.controlsText:SetNonSpaceWrap(true)
-    setFontSize(self.controlsText, 16)
+    setFontSize(self.controlsText, 13)
 
     self.notesHeading = createLabel(details, "HOW TO USE IT", "GameFontNormalLarge")
-    self.notesHeading:SetPoint("TOPLEFT", 18, -298)
+    self.notesHeading:SetPoint("TOPLEFT", rightColumnX, -132)
     setFontColor(self.notesHeading, COLORS.gold)
-    setFontSize(self.notesHeading, 16)
+    setFontSize(self.notesHeading, 14)
     self.notesText = createLabel(details, "", "GameFontHighlightLarge")
-    self.notesText:SetPoint("TOPLEFT", 18, -322)
-    self.notesText:SetWidth(listWidth - 36)
-    self.notesText:SetHeight(math.max(32, detailHeight - 330))
+    self.notesText:SetPoint("TOPLEFT", rightColumnX, -153)
+    self.notesText:SetWidth(columnWidth)
+    self.notesText:SetHeight(80)
     self.notesText:SetNonSpaceWrap(true)
-    setFontSize(self.notesText, 16)
+    setFontSize(self.notesText, 13)
 
     local purposeDivider = details:CreateTexture(nil, "ARTWORK")
     purposeDivider:SetColorTexture(
@@ -518,19 +535,19 @@ function UI:CreateProfilesView()
         COLORS.gold[3],
         0.22
     )
-    purposeDivider:SetPoint("TOPLEFT", 18, -154)
+    purposeDivider:SetPoint("TOPLEFT", 18, -120)
     purposeDivider:SetSize(listWidth - 36, 1)
-    local controlsDivider = details:CreateTexture(nil, "ARTWORK")
-    controlsDivider:SetColorTexture(
+    local columnDivider = details:CreateTexture(nil, "ARTWORK")
+    columnDivider:SetColorTexture(
         COLORS.gold[1],
         COLORS.gold[2],
         COLORS.gold[3],
         0.22
     )
-    controlsDivider:SetPoint("TOPLEFT", 18, -288)
-    controlsDivider:SetSize(listWidth - 36, 1)
+    columnDivider:SetPoint("TOPLEFT", rightColumnX - 16, -132)
+    columnDivider:SetSize(1, 100)
 
-    self.useButton = createButton(panel, "Use This Profile", 360, 42)
+    self.useButton = createButton(panel, "Use This Profile", 250, 34)
     self.useButton:SetPoint("BOTTOMLEFT", 8, 6)
     self.useButton:SetScript("OnClick", function()
         if AutoMod.Recovery.Get(self.database) then
@@ -539,13 +556,13 @@ function UI:CreateProfilesView()
             self:UseSelected()
         end
     end)
-    setFontSize(self.useButton:GetFontString(), 16)
-    self.updateButton = createButton(panel, "Update Profile", 250, 42)
+    setFontSize(self.useButton:GetFontString(), 14)
+    self.updateButton = createButton(panel, "Update Profile", 190, 34)
     self.updateButton:SetPoint("LEFT", self.useButton, "RIGHT", 10, 0)
     self.updateButton:SetScript("OnClick", function()
         self:BeginUpdate()
     end)
-    setFontSize(self.updateButton:GetFontString(), 16)
+    setFontSize(self.updateButton:GetFontString(), 14)
 end
 
 function UI:CreateEditorView()
@@ -754,14 +771,9 @@ function UI:Initialize(database, globalDatabase)
         "BasicFrameTemplateWithInset"
     )
     self.frame = frame
-    local frameWidth = math.max(
-        900,
-        math.min(1600, UIParent:GetWidth() - 48)
-    )
-    local frameHeight = math.max(
-        680,
-        math.min(840, UIParent:GetHeight() - 12)
-    )
+    local size = UI.FrameSize(UIParent:GetWidth(), UIParent:GetHeight())
+    local frameWidth = size.width
+    local frameHeight = size.height
     self.frameWidth = frameWidth
     self.frameHeight = frameHeight
     self.contentWidth = frameWidth - 24
@@ -779,7 +791,7 @@ function UI:Initialize(database, globalDatabase)
     if frame.TitleText then
         frame.TitleText:SetText("AutoMod")
         frame.TitleText:SetFontObject(GameFontNormalLarge)
-        setFontSize(frame.TitleText, 18)
+        setFontSize(frame.TitleText, 16)
         frame.TitleText:SetTextColor(
             COLORS.gold[1],
             COLORS.gold[2],
@@ -863,8 +875,8 @@ function UI:AcquireProfileRow(index)
     row = CreateFrame("Button", nil, self.profileList)
     local rowWidth = self.profileList:GetWidth() - 24
     local bestColumnX = math.floor(rowWidth * 0.59)
-    row:SetSize(rowWidth, 82)
-    row:SetPoint("TOPLEFT", 8, -8 - ((index - 1) * 83))
+    row:SetSize(rowWidth, 58)
+    row:SetPoint("TOPLEFT", 8, -7 - ((index - 1) * 59))
     row.highlight = row:CreateTexture(nil, "BACKGROUND")
     row.highlight:SetAllPoints()
     row.highlight:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
@@ -872,27 +884,27 @@ function UI:AcquireProfileRow(index)
     row.highlight:SetAlpha(0.35)
     row.highlight:Hide()
     row.check = row:CreateTexture(nil, "ARTWORK")
-    row.check:SetSize(24, 24)
-    row.check:SetPoint("LEFT", 8, 0)
+    row.check:SetSize(20, 20)
+    row.check:SetPoint("LEFT", 6, 0)
     row.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(64, 64)
-    row.icon:SetPoint("LEFT", 42, 0)
+    row.icon:SetSize(44, 44)
+    row.icon:SetPoint("LEFT", 34, 0)
     row.iconBorder = row:CreateTexture(nil, "OVERLAY")
-    row.iconBorder:SetSize(78, 78)
+    row.iconBorder:SetSize(56, 56)
     row.iconBorder:SetPoint("CENTER", row.icon, "CENTER", 0, 0)
     row.iconBorder:SetTexture("Interface\\Buttons\\UI-Quickslot2")
     row.name = createLabel(row, "", "GameFontHighlightLarge")
-    row.name:SetPoint("LEFT", 122, 0)
-    row.name:SetWidth(bestColumnX - 144)
+    row.name:SetPoint("LEFT", 94, 0)
+    row.name:SetWidth(bestColumnX - 112)
     row.name:SetWordWrap(false)
-    setFontSize(row.name, 18)
+    setFontSize(row.name, 16)
     row.bestFor = createLabel(row, "", "GameFontHighlight")
     row.bestFor:SetPoint("LEFT", bestColumnX, 0)
     row.bestFor:SetWidth(rowWidth - bestColumnX - 18)
-    row.bestFor:SetHeight(44)
+    row.bestFor:SetHeight(34)
     row.bestFor:SetNonSpaceWrap(true)
-    setFontSize(row.bestFor, 15)
+    setFontSize(row.bestFor, 13)
     row:SetScript("OnEnter", function(self)
         self.highlight:Show()
     end)
@@ -998,7 +1010,7 @@ function UI:RefreshProfiles()
             bulletList(details.controls, "No controls supplied.", 4)
         )
         self.notesText:SetText(
-            bulletList(details.notes, "No instructions supplied.", 3)
+            bulletList(details.notes, "No instructions supplied.", 2)
         )
     end
 end

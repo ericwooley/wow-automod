@@ -54,6 +54,13 @@ Test.run("uses a profile spell for its icon", function()
     Test.equal(candidates[1], "Frostbolt")
 end)
 
+Test.run("keeps the profile window compact", function()
+    local size = namespace.UI.FrameSize(2048, 900)
+
+    Test.equal(size.width, 1000)
+    Test.equal(size.height, 600)
+end)
+
 Test.run("builds beginner-facing profile details", function()
     local details = namespace.UI.ProfileDetails(profile)
 
