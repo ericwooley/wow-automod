@@ -1,5 +1,12 @@
 # Agent Instructions
 
+## User-Facing Copy
+
+- Write all user-facing copy for people who do not know AutoMod.
+- Assume the user is unfamiliar with the addon and its profile workflow.
+- Explain each action in plain language before using internal terms.
+- Do not expose implementation details when a familiar user term is available.
+
 ## Commit Messages
 
 - Use Conventional Commits for every authored commit.
