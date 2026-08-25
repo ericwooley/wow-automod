@@ -265,6 +265,11 @@ function UI.ConfigureInstructionTabStates(
                 tab.selectedIcon:Hide()
             end
         end
+        if tab.scopeText and tab.SetText then
+            tab:SetText(
+                (selected and "• " or "") .. tab.scopeText
+            )
+        end
         local fontString = tab.GetFontString and tab:GetFontString()
         if fontString then
             local color = selected and COLORS.gold or COLORS.muted
@@ -809,6 +814,7 @@ function UI:CreateInstructionsView()
             "CharacterFrameTabButtonTemplate"
         )
         tab:SetID(index)
+        tab.scopeText = details.tab
         tab:SetText(details.tab)
         tab:SetFrameLevel(panel:GetFrameLevel() + 20)
         tab.selectedFill = tab:CreateTexture(nil, "ARTWORK")

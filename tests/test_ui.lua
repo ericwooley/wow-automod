@@ -132,6 +132,7 @@ Test.run("makes the selected instruction tab clear", function()
             fillShown = false,
             iconShown = false,
             color = {},
+            label = "",
         }
         states[scope] = state
         tabs[scope] = {
@@ -144,6 +145,10 @@ Test.run("makes the selected instruction tab clear", function()
                     end,
                 }
             end,
+            SetText = function(_, value) state.label = value end,
+            scopeText = scope == "character"
+                    and "This Character"
+                or "All Characters",
             selectedMark = {
                 Show = function() state.markerShown = true end,
                 Hide = function() state.markerShown = false end,
@@ -169,10 +174,12 @@ Test.run("makes the selected instruction tab clear", function()
     Test.falsy(states.character.markerShown)
     Test.falsy(states.character.fillShown)
     Test.falsy(states.character.iconShown)
+    Test.equal(states.character.label, "This Character")
     Test.equal(states.character.color[1], 0.72)
     Test.truthy(states.global.markerShown)
     Test.truthy(states.global.fillShown)
     Test.truthy(states.global.iconShown)
+    Test.equal(states.global.label, "• All Characters")
     Test.equal(states.global.color[1], 1)
     Test.equal(states.global.color[2], 0.82)
 end)
