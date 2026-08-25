@@ -474,9 +474,9 @@ function UI.ConfigureInstructionTabStates(
             end
         end
         if tab.scopeText and tab.SetText then
-            tab:SetText(
-                (selected and "> " or "") .. tab.scopeText
-            )
+            tab:SetText(selected
+                    and string.upper(tab.scopeText)
+                or tab.scopeText)
         end
         local fontString = tab.GetFontString and tab:GetFontString()
         if fontString then
