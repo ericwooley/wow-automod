@@ -29,6 +29,19 @@ Test.run("creates notes with the main AutoMod frame trim", function()
     Test.equal(arguments[4], "BasicFrameTemplateWithInset")
 end)
 
+Test.run("keeps notes below the main AutoMod dialog", function()
+    local frameStrata
+    local frame = {
+        SetFrameStrata = function(_, value)
+            frameStrata = value
+        end,
+    }
+
+    namespace.Minimap.ConfigureNotesFrameLayer(frame)
+
+    Test.equal(frameStrata, "HIGH")
+end)
+
 Test.run("creates a native inset panel inside the note frame", function()
     local arguments
     local expected = {}

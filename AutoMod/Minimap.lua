@@ -10,6 +10,7 @@ local MinimapControl = {
     NOTE_TAB_OUTSET = 0,
     NOTE_TAB_CENTER_Y = 18,
     NOTES_CONTENT_TOP_INSET = 16,
+    NOTES_FRAME_STRATA = "HIGH",
     NOTES_INSET_BOTTOM = 40,
     NOTES_INSET_TOP = 28,
     NOTES_FRAME_TEMPLATE = "BasicFrameTemplateWithInset",
@@ -158,6 +159,10 @@ function MinimapControl.CreateNotesFrame(parent, createFrame)
         parent,
         MinimapControl.NOTES_FRAME_TEMPLATE
     )
+end
+
+function MinimapControl.ConfigureNotesFrameLayer(frame)
+    frame:SetFrameStrata(MinimapControl.NOTES_FRAME_STRATA)
 end
 
 function MinimapControl.CreateNotesInset(frame, createFrame)
@@ -838,7 +843,7 @@ function MinimapControl:CreateNotesWindow()
     )
     frame:SetSize(size.width, size.height)
     frame:SetClampedToScreen(true)
-    frame:SetFrameStrata("DIALOG")
+    self.ConfigureNotesFrameLayer(frame)
     frame:SetMovable(true)
     frame:SetResizable(true)
     local maxResizeWidth = math.min(720, UIParent:GetWidth())
