@@ -153,6 +153,9 @@ events:RegisterEvent("TRADE_SKILL_UPDATE")
 events:RegisterEvent("CRAFT_SHOW")
 events:RegisterEvent("CRAFT_UPDATE")
 events:RegisterEvent("TAXIMAP_OPENED")
+events:RegisterEvent("BANKFRAME_OPENED")
+events:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
+events:RegisterEvent("PLAYERBANKBAGSLOTS_CHANGED")
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         initialize()
@@ -163,6 +166,13 @@ events:SetScript("OnEvent", function(_, event)
             and type(AutoMod.API.UpdateFlightPathCache) == "function"
         then
             AutoMod.API:UpdateFlightPathCache(AutoModDB)
+        elseif event == "BANKFRAME_OPENED"
+            or event == "PLAYERBANKSLOTS_CHANGED"
+            or event == "PLAYERBANKBAGSLOTS_CHANGED"
+        then
+            if type(AutoMod.API.UpdateBankCache) == "function" then
+                AutoMod.API:UpdateBankCache(AutoModDB)
+            end
         elseif event == "TRADE_SKILL_SHOW"
             or event == "TRADE_SKILL_UPDATE"
         then

@@ -284,12 +284,8 @@ local function addEquipment(lines, context)
     end
 end
 
-local function addInventory(lines, context)
-    addSection(lines, "INVENTORY")
-    if addEmpty(lines, context.inventory) then
-        return
-    end
-    for _, bag in ipairs(context.inventory) do
+local function addBags(lines, bags)
+    for _, bag in ipairs(bags or {}) do
         local capacity = tonumber(bag.capacity) or 0
         local freeSlots = tonumber(bag.freeSlots) or 0
         lines[#lines + 1] = "["
@@ -310,6 +306,25 @@ local function addInventory(lines, context)
             end
         end
     end
+end
+
+local function addInventory(lines, context)
+    addSection(lines, "INVENTORY")
+    if addEmpty(lines, context.inventory) then
+        return
+    end
+    addBags(lines, context.inventory)
+end
+
+local function addBankInventory(lines, context)
+    addSection(lines, "BANK INVENTORY")
+    local bank = context.bankInventory or {}
+    if addEmpty(lines, bank.bags) then
+        return
+    end
+    lines[#lines + 1] = "- Last read: "
+        .. oneLine(bank.capturedAtText, bank.capturedAt)
+    addBags(lines, bank.bags)
 end
 
 local function addQuests(lines, context)
@@ -717,7 +732,7 @@ function CharacterExport.Build(context)
         "",
         "You are a World of Warcraft assistant.",
         "Use this snapshot as the full character context for any question that follows.",
-        "Give practical steps for this character's current state, location, flight paths, quests, equipment, inventory, abilities, professions, recipes, and controls.",
+        "Give practical steps for this character's current state, location, flight paths, quests, equipment, inventory, bank inventory, abilities, professions, recipes, and controls.",
         "Use general game knowledge, but do not invent character facts that this snapshot does not contain.",
         "State the missing fact when the snapshot does not support a specific answer.",
     }
@@ -729,6 +744,7 @@ function CharacterExport.Build(context)
     addStatus(lines, context)
     addEquipment(lines, context)
     addInventory(lines, context)
+    addBankInventory(lines, context)
     addQuests(lines, context)
     addAbilities(lines, context)
     addTalents(lines, context)

@@ -758,6 +758,91 @@ Test.run("keeps cached flight paths when the taxi map is closed", function()
     TaxiNodeGetType = nil
 end)
 
+Test.run("caches bank inventory while the bank is open", function()
+    BANK_CONTAINER = -1
+    NUM_BAG_SLOTS = 4
+    NUM_BANKBAGSLOTS = 2
+    time = function()
+        return 1787752800
+    end
+    date = function()
+        return "2026-08-26 10:00:00"
+    end
+    C_Container = {
+        GetContainerNumSlots = function(bag)
+            if bag == BANK_CONTAINER then
+                return 2
+            elseif bag == 5 then
+                return 1
+            end
+            return 0
+        end,
+        GetContainerNumFreeSlots = function(bag)
+            return bag == BANK_CONTAINER and 1 or 0, 0
+        end,
+        GetContainerItemInfo = function(bag, slot)
+            if bag == BANK_CONTAINER and slot == 1 then
+                return {
+                    stackCount = 1,
+                    quality = 1,
+                    hyperlink = "|cffffffff|Hitem:6948|h[Hearthstone]|h|r",
+                    itemID = 6948,
+                    isBound = true,
+                }
+            elseif bag == 5 and slot == 1 then
+                return {
+                    stackCount = 5,
+                    quality = 1,
+                    hyperlink = "|cffffffff|Hitem:117|h[Tough Jerky]|h|r",
+                    itemID = 117,
+                }
+            end
+        end,
+    }
+    GetBagName = function(bag)
+        return bag == 5 and "Traveler's Backpack" or nil
+    end
+    GetItemInfo = function(value)
+        local itemID = tonumber(value)
+            or tonumber(string.match(tostring(value), "item:(%d+)"))
+        if itemID == 6948 then
+            return "Hearthstone", nil, 1
+        elseif itemID == 117 then
+            return "Tough Jerky", nil, 1
+        end
+    end
+
+    local database = {}
+    local captured = namespace.API:UpdateBankCache(database)
+    local context = namespace.API:GetBankInventoryContext(database)
+
+    Test.equal(#captured.bags, 2)
+    Test.equal(captured.capturedAt, 1787752800)
+    Test.equal(captured.capturedAtText, "2026-08-26 10:00:00")
+    Test.equal(context.bags[1].name, "Bank")
+    Test.equal(context.bags[1].items[1].name, "Hearthstone")
+    Test.equal(context.bags[2].name, "Traveler's Backpack")
+    Test.equal(context.bags[2].items[1].count, 5)
+
+    C_Container.GetContainerNumSlots = function()
+        error("bank is closed")
+    end
+    Test.falsy(namespace.API:UpdateBankCache(database))
+    Test.equal(
+        namespace.API:GetBankInventoryContext(database).bags[1].items[1].name,
+        "Hearthstone"
+    )
+
+    BANK_CONTAINER = nil
+    NUM_BAG_SLOTS = nil
+    NUM_BANKBAGSLOTS = nil
+    time = nil
+    date = nil
+    C_Container = nil
+    GetBagName = nil
+    GetItemInfo = nil
+end)
+
 Test.run("captures the expanded read-only character export context", function()
     NUM_BAG_SLOTS = 1
     MAX_CHARACTER_MACROS = 18
@@ -918,7 +1003,12 @@ Test.run("captures the expanded read-only character export context", function()
 
     C_Container = {
         GetContainerNumSlots = function(bag)
-            return bag == 0 and 2 or 1
+            if bag == 0 then
+                return 2
+            elseif bag > 0 then
+                return 1
+            end
+            return 0
         end,
         GetContainerNumFreeSlots = function()
             return 1, 0
@@ -1026,6 +1116,21 @@ Test.run("captures the expanded read-only character export context", function()
     end
 
     local database = {
+        bankInventory = {
+            capturedAt = 1787662600,
+            capturedAtText = "2026-08-25 08:56:40",
+            bags = {
+                {
+                    id = -1,
+                    name = "Bank",
+                    capacity = 24,
+                    freeSlots = 23,
+                    items = {
+                        { slot = 1, id = 117, name = "Tough Jerky", count = 5 },
+                    },
+                },
+            },
+        },
         flightPaths = {
             ["Ironforge, Dun Morogh"] = {
                 name = "Ironforge, Dun Morogh",
@@ -1053,6 +1158,7 @@ Test.run("captures the expanded read-only character export context", function()
     Test.equal(context.location.subzone, "Goldshire")
     Test.equal(context.location.mapID, 1429)
     Test.equal(context.flightPaths[1].name, "Ironforge, Dun Morogh")
+    Test.equal(context.bankInventory.bags[1].items[1].name, "Tough Jerky")
     Test.equal(context.status.health, 500)
     Test.equal(context.status.powerToken, "MANA")
     Test.equal(context.equipment[1].name, "Apprentice Hat")

@@ -887,6 +887,41 @@ local function containerItemInfo(bag, slot)
     }
 end
 
+local function containerContext(bag, fixedName, fallbackName)
+    local capacity = containerNumSlots(bag)
+    local freeSlots, bagType = containerFreeSlots(bag)
+    local items = {}
+    for slot = 1, capacity do
+        local info = containerItemInfo(bag, slot)
+        if info and (info.itemID or info.hyperlink) then
+            local details = itemDetails(info.itemID, info.hyperlink)
+            details.slot = slot
+            details.count = info.stackCount or 1
+            details.quality = info.quality or details.quality
+            details.bound = info.isBound
+            details.questItem = info.isQuestItem
+            details.questID = info.questID
+            details.noValue = info.hasNoValue
+            items[#items + 1] = details
+        end
+    end
+    if freeSlots == nil then
+        freeSlots = math.max(0, capacity - #items)
+    end
+    local name = fixedName
+    if not name and GetBagName then
+        name = GetBagName(bag)
+    end
+    return {
+        id = bag,
+        name = name or fallbackName or ("Bag " .. bag),
+        capacity = capacity,
+        freeSlots = freeSlots,
+        bagType = bagType,
+        items = items,
+    }
+end
+
 local function questLogEntryCount()
     if C_QuestLog and C_QuestLog.GetNumQuestLogEntries then
         return C_QuestLog.GetNumQuestLogEntries() or 0
@@ -1193,40 +1228,71 @@ function API:GetInventoryContext()
     local bags = {}
     local lastBag = tonumber(NUM_BAG_SLOTS) or 4
     for bag = 0, lastBag do
-        local capacity = containerNumSlots(bag)
-        local freeSlots, bagType = containerFreeSlots(bag)
-        local items = {}
-        for slot = 1, capacity do
-            local info = containerItemInfo(bag, slot)
-            if info and (info.itemID or info.hyperlink) then
-                local details = itemDetails(info.itemID, info.hyperlink)
-                details.slot = slot
-                details.count = info.stackCount or 1
-                details.quality = info.quality or details.quality
-                details.bound = info.isBound
-                details.questItem = info.isQuestItem
-                details.questID = info.questID
-                details.noValue = info.hasNoValue
-                items[#items + 1] = details
-            end
-        end
-        if freeSlots == nil then
-            freeSlots = math.max(0, capacity - #items)
-        end
-        local name = bag == 0 and "Backpack" or nil
-        if not name and GetBagName then
-            name = GetBagName(bag)
-        end
-        bags[#bags + 1] = {
-            id = bag,
-            name = name or ("Bag " .. bag),
-            capacity = capacity,
-            freeSlots = freeSlots,
-            bagType = bagType,
-            items = items,
-        }
+        bags[#bags + 1] = containerContext(
+            bag,
+            bag == 0 and "Backpack" or nil,
+            "Bag " .. bag
+        )
     end
     return bags
+end
+
+function API:GetOpenBankContext()
+    local mainBag = tonumber(BANK_CONTAINER) or -1
+    local mainRead, main = pcall(containerContext, mainBag, "Bank")
+    if not mainRead or (tonumber(main.capacity) or 0) <= 0 then
+        return nil
+    end
+
+    local bags = { main }
+    local carriedBagCount = tonumber(NUM_BAG_SLOTS) or 4
+    local bankBagCount = tonumber(NUM_BANKBAGSLOTS) or 7
+    for bankBag = 1, bankBagCount do
+        local bagID = carriedBagCount + bankBag
+        local bagRead, bag = pcall(
+            containerContext,
+            bagID,
+            nil,
+            "Bank Bag " .. bankBag
+        )
+        if bagRead and (tonumber(bag.capacity) or 0) > 0 then
+            bags[#bags + 1] = bag
+        end
+    end
+    return bags
+end
+
+function API:UpdateBankCache(database)
+    if type(database) ~= "table" then
+        return nil
+    end
+
+    local bags = self:GetOpenBankContext()
+    if not bags then
+        return nil
+    end
+    local capturedAt = self:GetTimestamp()
+    local cache = {
+        capturedAt = capturedAt,
+        bags = bags,
+    }
+    if date then
+        cache.capturedAtText = date(
+            "%Y-%m-%d %H:%M:%S",
+            capturedAt
+        )
+    end
+    database.bankInventory = cache
+    return cache
+end
+
+function API:GetBankInventoryContext(database)
+    if type(database) ~= "table"
+        or type(database.bankInventory) ~= "table"
+    then
+        return nil
+    end
+    return database.bankInventory
 end
 
 function API:GetQuestContext()
@@ -1457,6 +1523,7 @@ function API:CaptureCharacterExportContext(database)
         context.skills
     )
     context.flightPaths = self:GetFlightPathContext(database)
+    context.bankInventory = self:GetBankInventoryContext(database)
     context.capturedAt = self:GetTimestamp()
     if date then
         context.capturedAtText = date(

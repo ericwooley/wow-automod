@@ -24,6 +24,10 @@ local flightPathCacheUpdates = {}
 namespace.API.UpdateFlightPathCache = function(_, database)
     flightPathCacheUpdates[#flightPathCacheUpdates + 1] = database
 end
+local bankCacheUpdates = {}
+namespace.API.UpdateBankCache = function(_, database)
+    bankCacheUpdates[#bankCacheUpdates + 1] = database
+end
 namespace.API.CaptureState = function(_, profile)
     return {
         profileID = profile.id,
@@ -226,15 +230,23 @@ Test.run("registers automatic character export cache events", function()
     Test.contains(registered, "CRAFT_SHOW")
     Test.contains(registered, "CRAFT_UPDATE")
     Test.contains(registered, "TAXIMAP_OPENED")
+    Test.contains(registered, "BANKFRAME_OPENED")
+    Test.contains(registered, "PLAYERBANKSLOTS_CHANGED")
+    Test.contains(registered, "PLAYERBANKBAGSLOTS_CHANGED")
 
     eventHandler(nil, "TRADE_SKILL_SHOW")
     eventHandler(nil, "CRAFT_SHOW")
     eventHandler(nil, "TAXIMAP_OPENED")
+    eventHandler(nil, "BANKFRAME_OPENED")
+    eventHandler(nil, "PLAYERBANKSLOTS_CHANGED")
+    eventHandler(nil, "PLAYERBANKBAGSLOTS_CHANGED")
 
     Test.equal(recipeCacheUpdates[1].database, AutoModDB)
     Test.equal(recipeCacheUpdates[1].source, "trade")
     Test.equal(recipeCacheUpdates[2].source, "craft")
     Test.equal(flightPathCacheUpdates[1], AutoModDB)
+    Test.equal(#bankCacheUpdates, 3)
+    Test.equal(bankCacheUpdates[1], AutoModDB)
 end)
 
 Test.run("opens profiles for unknown slash commands", function()

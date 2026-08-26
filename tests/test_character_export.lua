@@ -103,6 +103,26 @@ local context = {
             },
         },
     },
+    bankInventory = {
+        capturedAtText = "2026-08-25 08:56:40",
+        bags = {
+            {
+                id = -1,
+                name = "Bank",
+                capacity = 24,
+                freeSlots = 23,
+                items = {
+                    {
+                        slot = 1,
+                        id = 1710,
+                        name = "Greater Healing Potion",
+                        count = 3,
+                        quality = 1,
+                    },
+                },
+            },
+        },
+    },
     quests = {
         {
             id = 62,
@@ -236,6 +256,9 @@ Test.run("builds a standalone character snapshot", function()
     Test.truthy(string.find(text, "Training Staff", 1, true))
     Test.truthy(string.find(text, "INVENTORY", 1, true))
     Test.truthy(string.find(text, "Tough Jerky", 1, true))
+    Test.truthy(string.find(text, "BANK INVENTORY", 1, true))
+    Test.truthy(string.find(text, "Last read: 2026-08-25 08:56:40", 1, true))
+    Test.truthy(string.find(text, "Greater Healing Potion", 1, true))
     Test.truthy(string.find(text, "QUEST LOG", 1, true))
     Test.truthy(string.find(text, "The Fargodeep Mine", 1, true))
     Test.truthy(string.find(text, "KNOWN SPELLBOOK ABILITIES", 1, true))
