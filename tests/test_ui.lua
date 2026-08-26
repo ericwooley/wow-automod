@@ -487,6 +487,7 @@ Test.run("keeps an unsaved draft when instruction tabs change", function()
 end)
 
 Test.run("refreshes the standalone character export", function()
+    local professionCaptures = 0
     local captured = 0
     local exportedContext
     local displayedText
@@ -494,6 +495,10 @@ Test.run("refreshes the standalone character export", function()
     local scrollPosition
     local statusText
     namespace.API = {
+        CaptureMissingProfessionRecipes = function(_, database)
+            professionCaptures = professionCaptures + 1
+            Test.equal(database, "character database")
+        end,
         CaptureCharacterExportContext = function(_, database)
             captured = captured + 1
             Test.equal(database, "character database")
@@ -529,6 +534,7 @@ Test.run("refreshes the standalone character export", function()
 
     view:RefreshCharacterExport()
 
+    Test.equal(professionCaptures, 1)
     Test.equal(captured, 1)
     Test.equal(exportedContext.name, "Omamagadin")
     Test.equal(displayedText, "Standalone character snapshot")

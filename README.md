@@ -101,9 +101,8 @@ items, quests, spells, talents, skills, known profession recipes, reputation,
 active effects, action bars, keys, and macros. The text also tells the LLM how
 to use the snapshot.
 
-Open each profession once after you install AutoMod. AutoMod saves the known
-recipes when the profession window opens. It adds new recipes while you use the
-profession.
+AutoMod reads your known profession recipes when you open Character Export. It
+updates the saved recipe list when you learn or use recipes.
 
 ## Update a Profile
 

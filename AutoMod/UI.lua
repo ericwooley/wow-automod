@@ -218,14 +218,14 @@ local HELP_TOPICS = {
                 heading = "WHY EXPORT YOUR CHARACTER",
                 lines = {
                     "• Give an LLM the current character details it needs to answer specific questions.",
-                    "• Ask about your location, quests, equipment, inventory, abilities, controls, or next steps.",
+                    "• Ask about your location, quests, equipment, inventory, abilities, recipes, controls, or next steps.",
                 },
             },
             {
                 heading = "HOW TO COPY THE CHARACTER SNAPSHOT",
                 lines = {
                     "1. Open Character Export.",
-                    "2. AutoMod creates an export from the current character.",
+                    "2. AutoMod reads the character and known profession recipes.",
                     "3. Choose Select All, then copy the selected text.",
                     "4. Paste the text into your LLM and add your question.",
                 },
@@ -2055,6 +2055,11 @@ end
 
 function UI:RefreshCharacterExport()
     local ok, text = pcall(function()
+        if type(AutoMod.API.CaptureMissingProfessionRecipes)
+            == "function"
+        then
+            AutoMod.API:CaptureMissingProfessionRecipes(self.database)
+        end
         local context = AutoMod.API:CaptureCharacterExportContext(
             self.database
         )

@@ -558,6 +558,133 @@ Test.run("captures enchanting recipes from the craft window", function()
     GetCraftRecipeLink = nil
 end)
 
+Test.run("finds uncached professions that have recipe windows", function()
+    local database = {
+        professionRecipes = {
+            Enchanting = {
+                name = "Enchanting",
+                recipes = {
+                    { name = "Enchant Bracer - Minor Health" },
+                },
+            },
+        },
+    }
+    local missing = namespace.API:GetMissingRecipeProfessions(
+        database,
+        {
+            { name = "Alchemy", rank = 124 },
+            { name = "Enchanting", rank = 80 },
+            { name = "Herbalism", rank = 140 },
+            { name = "Mining", rank = 100 },
+        }
+    )
+
+    Test.equal(#missing, 2)
+    Test.equal(missing[1].name, "Alchemy")
+    Test.equal(missing[1].spellName, "Alchemy")
+    Test.equal(missing[1].source, "trade")
+    Test.equal(missing[2].name, "Mining")
+    Test.equal(missing[2].spellName, "Smelting")
+end)
+
+Test.run("captures missing profession recipes for an export tab click", function()
+    local activeProfession
+    local opened = {}
+    local tradeCloses = 0
+    local craftCloses = 0
+    CastSpellByName = function(spellName)
+        opened[#opened + 1] = spellName
+        activeProfession = spellName
+    end
+    GetTradeSkillLine = function()
+        if activeProfession == "Alchemy" then
+            return "Alchemy", 124, 150
+        end
+        return "UNKNOWN", 0, 0
+    end
+    GetNumTradeSkills = function()
+        return activeProfession == "Alchemy" and 2 or 0
+    end
+    GetTradeSkillInfo = function(index)
+        if index == 1 then
+            return "Consumable", "header"
+        end
+        return "Healing Potion", "optimal"
+    end
+    GetTradeSkillRecipeLink = function()
+        return "|cffffd000|Henchant:3447|h[Healing Potion]|h|r"
+    end
+    CloseTradeSkill = function()
+        tradeCloses = tradeCloses + 1
+        activeProfession = nil
+    end
+    GetCraftName = function()
+        if activeProfession == "Enchanting" then
+            return "Enchanting", 80, 150
+        end
+    end
+    GetNumCrafts = function()
+        return activeProfession == "Enchanting" and 1 or 0
+    end
+    GetCraftInfo = function()
+        return "Enchant Bracer - Minor Health", nil, "optimal"
+    end
+    GetCraftRecipeLink = function()
+        return "|cffffd000|Henchant:7418|h[Enchant Bracer - Minor Health]|h|r"
+    end
+    CloseCraft = function()
+        craftCloses = craftCloses + 1
+        activeProfession = nil
+    end
+    TradeSkillFrame = {
+        IsShown = function()
+            return false
+        end,
+    }
+    CraftFrame = {
+        IsShown = function()
+            return false
+        end,
+    }
+
+    local database = {}
+    local captured = namespace.API:CaptureMissingProfessionRecipes(
+        database,
+        {
+            { name = "Alchemy", rank = 124 },
+            { name = "Enchanting", rank = 80 },
+        }
+    )
+
+    Test.equal(captured, 2)
+    Test.equal(opened[1], "Alchemy")
+    Test.equal(opened[2], "Enchanting")
+    Test.equal(tradeCloses, 1)
+    Test.equal(craftCloses, 1)
+    Test.equal(
+        database.professionRecipes.Alchemy.recipes[1].name,
+        "Healing Potion"
+    )
+    Test.equal(
+        database.professionRecipes.Enchanting.recipes[1].name,
+        "Enchant Bracer - Minor Health"
+    )
+
+    CastSpellByName = nil
+    GetTradeSkillLine = nil
+    GetNumTradeSkills = nil
+    GetTradeSkillInfo = nil
+    GetTradeSkillRecipeLink = nil
+    CloseTradeSkill = nil
+    GetCraftName = nil
+    GetNumCrafts = nil
+    GetCraftInfo = nil
+    GetCraftRecipeLink = nil
+    CloseCraft = nil
+    TradeSkillFrame = nil
+    CraftFrame = nil
+end)
+
 Test.run("captures the expanded read-only character export context", function()
     NUM_BAG_SLOTS = 1
     MAX_CHARACTER_MACROS = 18

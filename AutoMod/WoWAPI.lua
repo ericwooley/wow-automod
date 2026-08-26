@@ -75,6 +75,25 @@ local function mergeProfessionRecipes(previous, current)
     }
 end
 
+local RECIPE_PROFESSIONS = {
+    Alchemy = { spellName = "Alchemy", source = "trade" },
+    Blacksmithing = { spellName = "Blacksmithing", source = "trade" },
+    Cooking = { spellName = "Cooking", source = "trade" },
+    Enchanting = { spellName = "Enchanting", source = "craft" },
+    Engineering = { spellName = "Engineering", source = "trade" },
+    ["First Aid"] = { spellName = "First Aid", source = "trade" },
+    Leatherworking = { spellName = "Leatherworking", source = "trade" },
+    Mining = { spellName = "Smelting", source = "trade" },
+    Poisons = { spellName = "Poisons", source = "trade" },
+    Tailoring = { spellName = "Tailoring", source = "trade" },
+}
+
+local function frameIsShown(frame)
+    return frame
+        and type(frame.IsShown) == "function"
+        and frame:IsShown()
+end
+
 local function captureTradeSkillRecipes(api)
     if type(GetTradeSkillLine) ~= "function"
         or type(GetNumTradeSkills) ~= "function"
@@ -85,7 +104,12 @@ local function captureTradeSkillRecipes(api)
 
     local name, rank, maxRank = GetTradeSkillLine()
     local count = tonumber(GetNumTradeSkills()) or 0
-    if not name or name == "" or count == 0 then
+    if not name
+        or name == ""
+        or name == "UNKNOWN"
+        or (UNKNOWN and name == UNKNOWN)
+        or count == 0
+    then
         return nil
     end
 
@@ -296,6 +320,79 @@ function API:GetProfessionRecipeContext(database, skills)
         return tostring(left.name or "") < tostring(right.name or "")
     end)
     return professions
+end
+
+function API:GetMissingRecipeProfessions(database, skills)
+    local cached = type(database) == "table"
+            and type(database.professionRecipes) == "table"
+            and database.professionRecipes
+        or {}
+    local missing = {}
+    for _, skill in ipairs(skills or {}) do
+        local definition = RECIPE_PROFESSIONS[skill.name]
+        local recipes = cached[skill.name]
+        local hasRecipes = type(recipes) == "table"
+            and #(recipes.recipes or {}) > 0
+        local rankIsCurrent = not hasRecipes
+            or recipes.rank == nil
+            or tonumber(recipes.rank) == tonumber(skill.rank)
+        if definition
+            and (tonumber(skill.rank) or 0) > 0
+            and (not hasRecipes or not rankIsCurrent)
+        then
+            missing[#missing + 1] = {
+                name = skill.name,
+                spellName = definition.spellName,
+                source = definition.source,
+            }
+        end
+    end
+    return missing
+end
+
+function API:CaptureMissingProfessionRecipes(database, skills)
+    if type(database) ~= "table"
+        or type(CastSpellByName) ~= "function"
+        or (type(InCombatLockdown) == "function" and InCombatLockdown())
+        or frameIsShown(TradeSkillFrame)
+        or frameIsShown(CraftFrame)
+    then
+        return 0
+    end
+
+    local capturedCount = 0
+    for _, profession in ipairs(
+        self:GetMissingRecipeProfessions(
+            database,
+            skills or self:GetSkillLines()
+        )
+    ) do
+        local opened = pcall(CastSpellByName, profession.spellName)
+        local captured
+        if opened then
+            captured = self:UpdateProfessionRecipeCache(
+                database,
+                profession.source
+            )
+        end
+        if captured then
+            if captured.name ~= profession.name then
+                database.professionRecipes[captured.name] = nil
+                captured.name = profession.name
+                database.professionRecipes[profession.name] = captured
+            end
+            capturedCount = capturedCount + 1
+        end
+
+        if profession.source == "craft" then
+            if type(CloseCraft) == "function" then
+                pcall(CloseCraft)
+            end
+        elseif type(CloseTradeSkill) == "function" then
+            pcall(CloseTradeSkill)
+        end
+    end
+    return capturedCount
 end
 
 function API:IsInCombat()
