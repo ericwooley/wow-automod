@@ -86,14 +86,15 @@ contain the profile name or an internal identifier.
 
 ## Export Your Current Character
 
-AutoMod can collect a current character snapshot for an LLM. AutoMod reads the
-data inside WoW and sends nothing by itself.
+AutoMod collects a current character export for an LLM. AutoMod shows the
+export inside a copyable text box.
 
 1. Open the **Character Export** tab.
-2. Choose **Refresh Export** after your character state changes.
-3. Choose **Select All**.
-4. Copy the selected text.
-5. Paste the text into your LLM and add your question.
+2. Choose **Select All**.
+3. Copy the selected text.
+4. Paste the text into your LLM and add your question.
+
+AutoMod creates a current export each time you open the tab.
 
 The snapshot includes your location, level, progress, stats, equipment, bag
 items, quests, spells, talents, skills, reputation, active effects, action

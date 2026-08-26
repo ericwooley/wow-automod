@@ -216,7 +216,7 @@ local HELP_TOPICS = {
                 heading = "HOW TO COPY THE CHARACTER SNAPSHOT",
                 lines = {
                     "1. Open Character Export.",
-                    "2. Choose Refresh Export when your character state changed.",
+                    "2. AutoMod creates an export from the current character.",
                     "3. Choose Select All, then copy the selected text.",
                     "4. Paste the text into your LLM and add your question.",
                 },
@@ -224,8 +224,8 @@ local HELP_TOPICS = {
             {
                 heading = "HOW YOUR DATA MOVES",
                 lines = {
-                    "• AutoMod reads the current character data inside WoW.",
-                    "• AutoMod does not send the snapshot anywhere.",
+                    "• AutoMod shows the current character data inside a copyable text box.",
+                    "• Copy the export when you decide to share it.",
                     "• Your LLM receives the snapshot only when you copy and paste it.",
                 },
             },
@@ -405,6 +405,10 @@ function UI.MainTabSpecs()
         { id = "export", text = "Character Export", width = 160 },
         { id = "help", text = "Help", width = 100 },
     }
+end
+
+function UI.CharacterExportGuidance()
+    return "Here is an export of your whole character. Give it to an LLM to get guidance. Use Create LLM Instructions in Add Profile to help create a profile."
 end
 
 function UI.HelpTopicOrder()
@@ -1229,7 +1233,7 @@ function UI:CreateCharacterExportView()
 
     local help = createLabel(
         panel,
-        "Refresh the snapshot, select all text, and copy it into your LLM. AutoMod reads your character but does not send anything.",
+        UI.CharacterExportGuidance(),
         "GameFontHighlight"
     )
     help:SetPoint("TOPLEFT", 18, -44)
@@ -1246,16 +1250,6 @@ function UI:CreateCharacterExportView()
         AutoMod.CharacterExport.MAX_TEXT_LENGTH
     )
 
-    self.refreshCharacterExportButton = createButton(
-        panel,
-        "Refresh Export",
-        190,
-        28
-    )
-    self.refreshCharacterExportButton:SetPoint("BOTTOMRIGHT", -214, 14)
-    self.refreshCharacterExportButton:SetScript("OnClick", function()
-        self:RefreshCharacterExport()
-    end)
     self.selectCharacterExportButton = createButton(
         panel,
         "Select All",
@@ -1263,11 +1257,9 @@ function UI:CreateCharacterExportView()
         28
     )
     self.selectCharacterExportButton:SetPoint(
-        "LEFT",
-        self.refreshCharacterExportButton,
-        "RIGHT",
-        10,
-        0
+        "BOTTOMRIGHT",
+        -18,
+        14
     )
     self.selectCharacterExportButton:SetScript("OnClick", function()
         self.characterExportText:SetFocus()
@@ -1912,7 +1904,7 @@ function UI:RefreshCharacterExport()
     end)
     if not ok then
         self:SetStatus(
-            "AutoMod could not read the current character. Choose Refresh Export to try again.",
+            "AutoMod could not read the current character. Open another tab, then reopen Character Export.",
             COLORS.red
         )
         return
@@ -1924,7 +1916,7 @@ function UI:RefreshCharacterExport()
     end
     self.characterExportScroll:SetVerticalScroll(0)
     self:SetStatus(
-        "The current character snapshot is ready to copy.",
+        "The character export is ready to copy.",
         COLORS.green
     )
 end

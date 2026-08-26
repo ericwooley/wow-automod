@@ -166,6 +166,13 @@ Test.run("adds character export and Help as main tabs", function()
     Test.equal(tabs[5].text, "Help")
 end)
 
+Test.run("explains the automatic character export", function()
+    Test.equal(
+        namespace.UI.CharacterExportGuidance(),
+        "Here is an export of your whole character. Give it to an LLM to get guidance. Use Create LLM Instructions in Add Profile to help create a profile."
+    )
+end)
+
 Test.run("organizes help by common tasks", function()
     local topics = namespace.UI.HelpTopicOrder()
 
@@ -234,7 +241,7 @@ Test.run("explains profiles, instructions, notes, and export", function()
     Test.truthy(string.find(notes, "Lock", 1, true))
     Test.truthy(string.find(export, "Character Export", 1, true))
     Test.truthy(string.find(export, "Select All", 1, true))
-    Test.truthy(string.find(export, "does not send", 1, true))
+    Test.truthy(string.find(export, "copy and paste", 1, true))
 end)
 
 Test.run("collects less visible features in Tips", function()
@@ -463,6 +470,39 @@ Test.run("refreshes the standalone character export", function()
     Test.truthy(string.find(statusText, "ready to copy", 1, true))
 end)
 
+Test.run("loads the character export when its tab opens", function()
+    local refreshed = 0
+    local originalSetTab = PanelTemplates_SetTab
+    PanelTemplates_SetTab = function() end
+    local parent = {}
+    local view = setmetatable({
+        views = {
+            export = {
+                Show = function() end,
+                Hide = function() end,
+            },
+        },
+        tabs = {
+            export = {
+                GetParent = function()
+                    return parent
+                end,
+                GetID = function()
+                    return 1
+                end,
+            },
+        },
+        RefreshCharacterExport = function()
+            refreshed = refreshed + 1
+        end,
+    }, { __index = namespace.UI })
+
+    view:SetView("export")
+    PanelTemplates_SetTab = originalSetTab
+
+    Test.equal(refreshed, 1)
+end)
+
 Test.run("shows a clear character export read error", function()
     local displayed = 0
     local statusText
@@ -493,7 +533,7 @@ Test.run("shows a clear character export read error", function()
     Test.equal(displayed, 0)
     Test.equal(
         statusText,
-        "AutoMod could not read the current character. Choose Refresh Export to try again."
+        "AutoMod could not read the current character. Open another tab, then reopen Character Export."
     )
 end)
 
