@@ -96,13 +96,16 @@ export inside a copyable text box.
 
 AutoMod creates a current export each time you open the tab.
 
-The snapshot includes your location, level, progress, stats, equipment, bag
-items, quests, spells, talents, skills, known profession recipes, reputation,
-active effects, action bars, keys, and macros. The text also tells the LLM how
-to use the snapshot.
+The snapshot includes your location, known flight paths, level, progress,
+stats, equipment, bag items, quests, spells, talents, skills, known profession
+recipes, reputation, active effects, action bars, keys, and macros. The text
+also tells the LLM how to use the snapshot.
 
 AutoMod reads your known profession recipes when you open Character Export. It
 updates the saved recipe list when you learn or use recipes.
+
+AutoMod reads known flight paths when you open a flight master's taxi map. It
+keeps those paths available for later character exports.
 
 ## Update a Profile
 

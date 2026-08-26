@@ -212,6 +212,22 @@ local function addLocation(lines, context)
     end
 end
 
+local function addFlightPaths(lines, context)
+    addSection(lines, "KNOWN FLIGHT PATHS")
+    local flightPaths = sortedCopy(
+        context.flightPaths,
+        function(left, right)
+            return oneLine(left.name) < oneLine(right.name)
+        end
+    )
+    if addEmpty(lines, flightPaths) then
+        return
+    end
+    for _, flightPath in ipairs(flightPaths) do
+        lines[#lines + 1] = "- " .. oneLine(flightPath.name)
+    end
+end
+
 local function addStatus(lines, context)
     addSection(lines, "CURRENT STATUS AND STATS")
     local status = context.status or {}
@@ -701,7 +717,7 @@ function CharacterExport.Build(context)
         "",
         "You are a World of Warcraft assistant.",
         "Use this snapshot as the full character context for any question that follows.",
-        "Give practical steps for this character's current state, location, quests, equipment, inventory, abilities, professions, recipes, and controls.",
+        "Give practical steps for this character's current state, location, flight paths, quests, equipment, inventory, abilities, professions, recipes, and controls.",
         "Use general game knowledge, but do not invent character facts that this snapshot does not contain.",
         "State the missing fact when the snapshot does not support a specific answer.",
     }
@@ -709,6 +725,7 @@ function CharacterExport.Build(context)
     addClient(lines, context)
     addIdentity(lines, context)
     addLocation(lines, context)
+    addFlightPaths(lines, context)
     addStatus(lines, context)
     addEquipment(lines, context)
     addInventory(lines, context)

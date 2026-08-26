@@ -218,16 +218,17 @@ local HELP_TOPICS = {
                 heading = "WHY EXPORT YOUR CHARACTER",
                 lines = {
                     "• Give an LLM the current character details it needs to answer specific questions.",
-                    "• Ask about your location, quests, equipment, inventory, abilities, recipes, controls, or next steps.",
+                    "• Ask about your location, flight paths, quests, equipment, inventory, abilities, recipes, controls, or next steps.",
                 },
             },
             {
                 heading = "HOW TO COPY THE CHARACTER SNAPSHOT",
                 lines = {
-                    "1. Open Character Export.",
-                    "2. AutoMod reads the character and known profession recipes.",
-                    "3. Choose Select All, then copy the selected text.",
-                    "4. Paste the text into your LLM and add your question.",
+                    "1. Open a flight master's taxi map to save known flight paths.",
+                    "2. Open Character Export.",
+                    "3. AutoMod reads the character, saved flight paths, and known profession recipes.",
+                    "4. Choose Select All, then copy the selected text.",
+                    "5. Paste the text into your LLM and add your question.",
                 },
             },
             {

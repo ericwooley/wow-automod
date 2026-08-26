@@ -42,6 +42,10 @@ local context = {
         y = 0.652,
         pvpType = "friendly",
     },
+    flightPaths = {
+        { name = "Stormwind, Elwynn" },
+        { name = "Ironforge, Dun Morogh" },
+    },
     status = {
         health = 500,
         healthMax = 600,
@@ -225,6 +229,9 @@ Test.run("builds a standalone character snapshot", function()
     Test.truthy(string.find(text, "CURRENT LOCATION", 1, true))
     Test.truthy(string.find(text, "Goldshire", 1, true))
     Test.truthy(string.find(text, "Map position: 42.1, 65.2", 1, true))
+    Test.truthy(string.find(text, "KNOWN FLIGHT PATHS", 1, true))
+    Test.truthy(string.find(text, "- Ironforge, Dun Morogh", 1, true))
+    Test.truthy(string.find(text, "- Stormwind, Elwynn", 1, true))
     Test.truthy(string.find(text, "EQUIPMENT", 1, true))
     Test.truthy(string.find(text, "Training Staff", 1, true))
     Test.truthy(string.find(text, "INVENTORY", 1, true))

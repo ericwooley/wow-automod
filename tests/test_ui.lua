@@ -238,6 +238,13 @@ Test.run("explains the automatic character export", function()
     )
 end)
 
+Test.run("explains flight paths in character export help", function()
+    local text = namespace.UI.HelpText("export")
+
+    Test.truthy(string.find(text, "flight paths", 1, true))
+    Test.truthy(string.find(text, "flight master's taxi map", 1, true))
+end)
+
 Test.run("organizes help by common tasks", function()
     local topics = namespace.UI.HelpTopicOrder()
 

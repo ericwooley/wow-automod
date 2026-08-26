@@ -88,6 +88,12 @@ local RECIPE_PROFESSIONS = {
     Tailoring = { spellName = "Tailoring", source = "trade" },
 }
 
+local KNOWN_TAXI_NODE_TYPES = {
+    CURRENT = true,
+    DISTANT = true,
+    REACHABLE = true,
+}
+
 local function frameIsShown(frame)
     return frame
         and type(frame.IsShown) == "function"
@@ -393,6 +399,66 @@ function API:CaptureMissingProfessionRecipes(database, skills)
         end
     end
     return capturedCount
+end
+
+function API:UpdateFlightPathCache(database)
+    if type(database) ~= "table" then
+        return 0
+    end
+
+    database.flightPaths = type(database.flightPaths) == "table"
+            and database.flightPaths
+        or {}
+    if type(NumTaxiNodes) ~= "function"
+        or type(TaxiNodeName) ~= "function"
+        or type(TaxiNodeGetType) ~= "function"
+    then
+        return 0
+    end
+
+    local countRead, count = pcall(NumTaxiNodes)
+    if not countRead then
+        return 0
+    end
+    local capturedAt = self:GetTimestamp()
+    local capturedCount = 0
+    for index = 1, tonumber(count) or 0 do
+        local typeRead, nodeType = pcall(TaxiNodeGetType, index)
+        local nameRead, name = pcall(TaxiNodeName, index)
+        if typeRead
+            and nameRead
+            and KNOWN_TAXI_NODE_TYPES[nodeType]
+            and type(name) == "string"
+            and name ~= ""
+        then
+            database.flightPaths[name] = {
+                name = name,
+                capturedAt = capturedAt,
+            }
+            capturedCount = capturedCount + 1
+        end
+    end
+    return capturedCount
+end
+
+function API:GetFlightPathContext(database)
+    if type(database) ~= "table"
+        or type(database.flightPaths) ~= "table"
+    then
+        return {}
+    end
+
+    local flightPaths = {}
+    for name, cached in pairs(database.flightPaths) do
+        flightPaths[#flightPaths + 1] = {
+            name = cached.name or name,
+            capturedAt = cached.capturedAt,
+        }
+    end
+    table.sort(flightPaths, function(left, right)
+        return tostring(left.name or "") < tostring(right.name or "")
+    end)
+    return flightPaths
 end
 
 function API:IsInCombat()
@@ -1385,10 +1451,12 @@ end
 function API:CaptureCharacterExportContext(database)
     local context = self:CaptureCharacterContext()
     self:UpdateProfessionRecipeCache(database)
+    self:UpdateFlightPathCache(database)
     context.professionRecipes = self:GetProfessionRecipeContext(
         database,
         context.skills
     )
+    context.flightPaths = self:GetFlightPathContext(database)
     context.capturedAt = self:GetTimestamp()
     if date then
         context.capturedAtText = date(

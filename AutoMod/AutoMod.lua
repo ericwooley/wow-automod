@@ -93,6 +93,9 @@ local function initialize()
     if type(AutoModDB.professionRecipes) ~= "table" then
         AutoModDB.professionRecipes = {}
     end
+    if type(AutoModDB.flightPaths) ~= "table" then
+        AutoModDB.flightPaths = {}
+    end
     if type(AutoModGlobalDB) ~= "table" then
         AutoModGlobalDB = {}
     end
@@ -149,20 +152,27 @@ events:RegisterEvent("TRADE_SKILL_SHOW")
 events:RegisterEvent("TRADE_SKILL_UPDATE")
 events:RegisterEvent("CRAFT_SHOW")
 events:RegisterEvent("CRAFT_UPDATE")
+events:RegisterEvent("TAXIMAP_OPENED")
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         initialize()
     elseif event == "PLAYER_REGEN_ENABLED" and startupPending then
         C_Timer.After(0.1, reconcileProfile)
-    elseif type(AutoModDB) == "table"
-        and type(AutoMod.API.UpdateProfessionRecipeCache) == "function"
-    then
-        if event == "TRADE_SKILL_SHOW"
+    elseif type(AutoModDB) == "table" then
+        if event == "TAXIMAP_OPENED"
+            and type(AutoMod.API.UpdateFlightPathCache) == "function"
+        then
+            AutoMod.API:UpdateFlightPathCache(AutoModDB)
+        elseif event == "TRADE_SKILL_SHOW"
             or event == "TRADE_SKILL_UPDATE"
         then
-            AutoMod.API:UpdateProfessionRecipeCache(AutoModDB, "trade")
+            if type(AutoMod.API.UpdateProfessionRecipeCache) == "function" then
+                AutoMod.API:UpdateProfessionRecipeCache(AutoModDB, "trade")
+            end
         elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
-            AutoMod.API:UpdateProfessionRecipeCache(AutoModDB, "craft")
+            if type(AutoMod.API.UpdateProfessionRecipeCache) == "function" then
+                AutoMod.API:UpdateProfessionRecipeCache(AutoModDB, "craft")
+            end
         end
     end
 end)

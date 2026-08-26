@@ -685,6 +685,79 @@ Test.run("captures missing profession recipes for an export tab click", function
     CraftFrame = nil
 end)
 
+Test.run("caches known flight paths from the taxi map", function()
+    time = function()
+        return 1787749200
+    end
+    NumTaxiNodes = function()
+        return 4
+    end
+    TaxiNodeName = function(index)
+        return ({
+            "Stormwind, Elwynn",
+            "Ironforge, Dun Morogh",
+            "Booty Bay, Stranglethorn",
+            "Undiscovered Camp",
+        })[index]
+    end
+    TaxiNodeGetType = function(index)
+        return ({ "CURRENT", "REACHABLE", "DISTANT", "NONE" })[index]
+    end
+
+    local database = {
+        flightPaths = {
+            ["Menethil Harbor, Wetlands"] = {
+                name = "Menethil Harbor, Wetlands",
+                capturedAt = 1787662800,
+            },
+        },
+    }
+    local captured = namespace.API:UpdateFlightPathCache(database)
+    local context = namespace.API:GetFlightPathContext(database)
+
+    Test.equal(captured, 3)
+    Test.equal(#context, 4)
+    Test.equal(context[1].name, "Booty Bay, Stranglethorn")
+    Test.equal(context[2].name, "Ironforge, Dun Morogh")
+    Test.equal(context[3].name, "Menethil Harbor, Wetlands")
+    Test.equal(context[4].name, "Stormwind, Elwynn")
+    Test.equal(context[4].capturedAt, 1787749200)
+    Test.falsy(database.flightPaths["Undiscovered Camp"])
+
+    time = nil
+    NumTaxiNodes = nil
+    TaxiNodeName = nil
+    TaxiNodeGetType = nil
+end)
+
+Test.run("keeps cached flight paths when the taxi map is closed", function()
+    NumTaxiNodes = function()
+        error("taxi map is closed")
+    end
+    TaxiNodeName = function()
+        return nil
+    end
+    TaxiNodeGetType = function()
+        return nil
+    end
+    local database = {
+        flightPaths = {
+            ["Ironforge, Dun Morogh"] = {
+                name = "Ironforge, Dun Morogh",
+            },
+        },
+    }
+
+    local captured = namespace.API:UpdateFlightPathCache(database)
+
+    Test.equal(captured, 0)
+    Test.truthy(database.flightPaths["Ironforge, Dun Morogh"])
+
+    NumTaxiNodes = nil
+    TaxiNodeName = nil
+    TaxiNodeGetType = nil
+end)
+
 Test.run("captures the expanded read-only character export context", function()
     NUM_BAG_SLOTS = 1
     MAX_CHARACTER_MACROS = 18
@@ -953,6 +1026,12 @@ Test.run("captures the expanded read-only character export context", function()
     end
 
     local database = {
+        flightPaths = {
+            ["Ironforge, Dun Morogh"] = {
+                name = "Ironforge, Dun Morogh",
+                capturedAt = 1787662700,
+            },
+        },
         professionRecipes = {
             Tailoring = {
                 name = "Tailoring",
@@ -973,6 +1052,7 @@ Test.run("captures the expanded read-only character export context", function()
     Test.equal(context.progress.money, 123456)
     Test.equal(context.location.subzone, "Goldshire")
     Test.equal(context.location.mapID, 1429)
+    Test.equal(context.flightPaths[1].name, "Ironforge, Dun Morogh")
     Test.equal(context.status.health, 500)
     Test.equal(context.status.powerToken, "MANA")
     Test.equal(context.equipment[1].name, "Apprentice Hat")
