@@ -409,45 +409,6 @@ function API:UpdateFlightPathCache(database)
     database.flightPaths = type(database.flightPaths) == "table"
             and database.flightPaths
         or {}
-    local capturedCount = 0
-
-    if type(C_Map) == "table"
-        and type(C_Map.GetBestMapForUnit) == "function"
-        and type(C_TaxiMap) == "table"
-        and type(C_TaxiMap.GetTaxiNodesForMap) == "function"
-    then
-        local mapRead, mapID = pcall(C_Map.GetBestMapForUnit, "player")
-        local nodesRead, nodes = false, nil
-        if mapRead and mapID then
-            nodesRead, nodes = pcall(
-                C_TaxiMap.GetTaxiNodesForMap,
-                mapID
-            )
-        end
-        if nodesRead and type(nodes) == "table" then
-            local capturedAt = self:GetTimestamp()
-            for _, node in ipairs(nodes) do
-                local isNode = type(node) == "table"
-                local name = isNode and node.name or nil
-                if isNode
-                    and node.isUndiscovered ~= true
-                    and type(name) == "string"
-                    and name ~= ""
-                then
-                    database.flightPaths[name] = {
-                        name = name,
-                        capturedAt = capturedAt,
-                    }
-                    capturedCount = capturedCount + 1
-                end
-            end
-        end
-    end
-
-    if capturedCount > 0 then
-        return capturedCount
-    end
-
     if type(NumTaxiNodes) ~= "function"
         or type(TaxiNodeName) ~= "function"
         or type(TaxiNodeGetType) ~= "function"
@@ -460,6 +421,7 @@ function API:UpdateFlightPathCache(database)
         return 0
     end
     local capturedAt = self:GetTimestamp()
+    local capturedCount = 0
     for index = 1, tonumber(count) or 0 do
         local typeRead, nodeType = pcall(TaxiNodeGetType, index)
         local nameRead, name = pcall(TaxiNodeName, index)

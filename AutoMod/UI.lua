@@ -224,11 +224,12 @@ local HELP_TOPICS = {
             {
                 heading = "HOW TO COPY THE CHARACTER SNAPSHOT",
                 lines = {
-                    "1. Open your bank window to save its current inventory.",
-                    "2. Open Character Export.",
-                    "3. AutoMod reads the character, known flight paths, saved bank data, and known profession recipes.",
-                    "4. Choose Select All, then copy the selected text.",
-                    "5. Paste the text into your LLM and add your question.",
+                    "1. Open a flight master's taxi map to save known flight paths.",
+                    "2. Open your bank window to save its current inventory.",
+                    "3. Open Character Export.",
+                    "4. AutoMod reads the character, saved travel and bank data, and known profession recipes.",
+                    "5. Choose Select All, then copy the selected text.",
+                    "6. Paste the text into your LLM and add your question.",
                 },
             },
             {

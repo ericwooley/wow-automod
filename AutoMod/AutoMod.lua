@@ -166,6 +166,11 @@ events:SetScript("OnEvent", function(_, event)
             and type(AutoMod.API.UpdateFlightPathCache) == "function"
         then
             AutoMod.API:UpdateFlightPathCache(AutoModDB)
+            C_Timer.After(0.1, function()
+                if type(AutoModDB) == "table" then
+                    AutoMod.API:UpdateFlightPathCache(AutoModDB)
+                end
+            end)
         elseif event == "BANKFRAME_OPENED"
             or event == "PLAYERBANKSLOTS_CHANGED"
             or event == "PLAYERBANKBAGSLOTS_CHANGED"
