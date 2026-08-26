@@ -242,7 +242,7 @@ Test.run("explains flight paths in character export help", function()
     local text = namespace.UI.HelpText("export")
 
     Test.truthy(string.find(text, "flight paths", 1, true))
-    Test.truthy(string.find(text, "flight master's taxi map", 1, true))
+    Test.truthy(string.find(text, "Open Character Export", 1, true))
 end)
 
 Test.run("explains bank data in character export help", function()

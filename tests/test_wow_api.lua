@@ -730,6 +730,59 @@ Test.run("caches known flight paths from the taxi map", function()
     TaxiNodeGetType = nil
 end)
 
+Test.run("caches known flight paths from the current map", function()
+    time = function()
+        return 1787749200
+    end
+    NumTaxiNodes = function()
+        return 0
+    end
+    TaxiNodeName = function()
+        return nil
+    end
+    TaxiNodeGetType = function()
+        return nil
+    end
+    C_Map = {
+        GetBestMapForUnit = function(unit)
+            Test.equal(unit, "player")
+            return 1431
+        end,
+    }
+    C_TaxiMap = {
+        GetTaxiNodesForMap = function(mapID)
+            Test.equal(mapID, 1431)
+            return {
+                {
+                    name = "Stormwind, Elwynn",
+                    isUndiscovered = false,
+                },
+                {
+                    name = "Undiscovered Camp",
+                    isUndiscovered = true,
+                },
+            }
+        end,
+    }
+
+    local database = {}
+    local captured = namespace.API:UpdateFlightPathCache(database)
+    local context = namespace.API:GetFlightPathContext(database)
+
+    Test.equal(captured, 1)
+    Test.equal(#context, 1)
+    Test.equal(context[1].name, "Stormwind, Elwynn")
+    Test.equal(context[1].capturedAt, 1787749200)
+    Test.falsy(database.flightPaths["Undiscovered Camp"])
+
+    time = nil
+    NumTaxiNodes = nil
+    TaxiNodeName = nil
+    TaxiNodeGetType = nil
+    C_Map = nil
+    C_TaxiMap = nil
+end)
+
 Test.run("keeps cached flight paths when the taxi map is closed", function()
     NumTaxiNodes = function()
         error("taxi map is closed")

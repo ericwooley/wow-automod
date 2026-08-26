@@ -104,8 +104,7 @@ keys, and macros. The text also tells the LLM how to use the snapshot.
 AutoMod reads your known profession recipes when you open Character Export. It
 updates the saved recipe list when you learn or use recipes.
 
-AutoMod reads known flight paths when you open a flight master's taxi map. It
-keeps those paths available for later character exports.
+AutoMod reads known flight paths each time you open Character Export.
 
 AutoMod reads bank inventory while the bank window is open. It keeps the latest
 bank snapshot available for later character exports.
