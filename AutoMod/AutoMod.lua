@@ -90,6 +90,9 @@ local function initialize()
     if type(AutoModDB.llmInstructions) ~= "string" then
         AutoModDB.llmInstructions = ""
     end
+    if type(AutoModDB.professionRecipes) ~= "table" then
+        AutoModDB.professionRecipes = {}
+    end
     if type(AutoModGlobalDB) ~= "table" then
         AutoModGlobalDB = {}
     end
@@ -142,10 +145,24 @@ end
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("TRADE_SKILL_SHOW")
+events:RegisterEvent("TRADE_SKILL_UPDATE")
+events:RegisterEvent("CRAFT_SHOW")
+events:RegisterEvent("CRAFT_UPDATE")
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         initialize()
     elseif event == "PLAYER_REGEN_ENABLED" and startupPending then
         C_Timer.After(0.1, reconcileProfile)
+    elseif type(AutoModDB) == "table"
+        and type(AutoMod.API.UpdateProfessionRecipeCache) == "function"
+    then
+        if event == "TRADE_SKILL_SHOW"
+            or event == "TRADE_SKILL_UPDATE"
+        then
+            AutoMod.API:UpdateProfessionRecipeCache(AutoModDB, "trade")
+        elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
+            AutoMod.API:UpdateProfessionRecipeCache(AutoModDB, "craft")
+        end
     end
 end)

@@ -452,6 +452,50 @@ local function addSkills(lines, context)
     end
 end
 
+local function addProfessionRecipes(lines, context)
+    addSection(lines, "KNOWN PROFESSION RECIPES")
+    local professions = sortedCopy(
+        context.professionRecipes,
+        function(left, right)
+            return oneLine(left.name) < oneLine(right.name)
+        end
+    )
+    if addEmpty(lines, professions) then
+        return
+    end
+
+    for _, profession in ipairs(professions) do
+        local heading = "[" .. oneLine(profession.name)
+        if profession.rank ~= nil or profession.maxRank ~= nil then
+            heading = heading
+                .. ": "
+                .. ratio(profession.rank, profession.maxRank)
+        end
+        lines[#lines + 1] = heading .. "]"
+
+        local recipes = sortedCopy(
+            profession.recipes,
+            function(left, right)
+                return oneLine(left.name) < oneLine(right.name)
+            end
+        )
+        if #recipes == 0 then
+            lines[#lines + 1] = "- None reported."
+        else
+            for _, recipe in ipairs(recipes) do
+                local text = "- " .. oneLine(recipe.name)
+                if recipe.recipeID then
+                    text = text
+                        .. " (recipe ID "
+                        .. tostring(recipe.recipeID)
+                        .. ")"
+                end
+                lines[#lines + 1] = text
+            end
+        end
+    end
+end
+
 local function addActionBars(lines, context)
     addSection(lines, "ACTION BARS AND KEYS")
     if addEmpty(lines, context.actionBars) then
@@ -657,7 +701,7 @@ function CharacterExport.Build(context)
         "",
         "You are a World of Warcraft assistant.",
         "Use this snapshot as the full character context for any question that follows.",
-        "Give practical steps for this character's current state, location, quests, equipment, inventory, abilities, and controls.",
+        "Give practical steps for this character's current state, location, quests, equipment, inventory, abilities, professions, recipes, and controls.",
         "Use general game knowledge, but do not invent character facts that this snapshot does not contain.",
         "State the missing fact when the snapshot does not support a specific answer.",
     }
@@ -672,6 +716,7 @@ function CharacterExport.Build(context)
     addAbilities(lines, context)
     addTalents(lines, context)
     addSkills(lines, context)
+    addProfessionRecipes(lines, context)
     addActionBars(lines, context)
     addReputations(lines, context)
     addAuras(lines, context)

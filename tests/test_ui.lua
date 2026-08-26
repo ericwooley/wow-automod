@@ -429,8 +429,9 @@ Test.run("refreshes the standalone character export", function()
     local scrollPosition
     local statusText
     namespace.API = {
-        CaptureCharacterExportContext = function()
+        CaptureCharacterExportContext = function(_, database)
             captured = captured + 1
+            Test.equal(database, "character database")
             return { name = "Omamagadin" }
         end,
     }
@@ -442,6 +443,7 @@ Test.run("refreshes the standalone character export", function()
     }
 
     local view = setmetatable({
+        database = "character database",
         characterExportText = {
             SetText = function(_, value)
                 displayedText = value

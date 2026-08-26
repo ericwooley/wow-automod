@@ -1899,7 +1899,9 @@ end
 
 function UI:RefreshCharacterExport()
     local ok, text = pcall(function()
-        local context = AutoMod.API:CaptureCharacterExportContext()
+        local context = AutoMod.API:CaptureCharacterExportContext(
+            self.database
+        )
         return AutoMod.CharacterExport.Build(context)
     end)
     if not ok then

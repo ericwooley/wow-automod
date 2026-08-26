@@ -145,6 +145,23 @@ local context = {
             modifier = 3,
         },
     },
+    professionRecipes = {
+        {
+            name = "Tailoring",
+            rank = 42,
+            maxRank = 75,
+            recipes = {
+                {
+                    name = "Brown Linen Robe",
+                    recipeID = 7623,
+                },
+                {
+                    name = "Linen Bag",
+                    recipeID = 3755,
+                },
+            },
+        },
+    },
     actionBars = {
         {
             name = "Main Bar",
@@ -217,6 +234,9 @@ Test.run("builds a standalone character snapshot", function()
     Test.truthy(string.find(text, "KNOWN SPELLBOOK ABILITIES", 1, true))
     Test.truthy(string.find(text, "Improved Frostbolt: 2/5", 1, true))
     Test.truthy(string.find(text, "Tailoring: 42/75", 1, true))
+    Test.truthy(string.find(text, "KNOWN PROFESSION RECIPES", 1, true))
+    Test.truthy(string.find(text, "[Tailoring: 42/75]", 1, true))
+    Test.truthy(string.find(text, "Linen Bag (recipe ID 3755)", 1, true))
     Test.truthy(string.find(text, "Stormwind: Friendly", 1, true))
     Test.truthy(string.find(text, "ACTIONBUTTON1: 1, BUTTON5", 1, true))
     Test.truthy(string.find(text, "/target player", 1, true))

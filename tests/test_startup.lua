@@ -13,6 +13,13 @@ local namespace = {
     Planner = {},
     Engine = {},
 }
+local recipeCacheUpdates = {}
+namespace.API.UpdateProfessionRecipeCache = function(_, database, source)
+    recipeCacheUpdates[#recipeCacheUpdates + 1] = {
+        database = database,
+        source = source,
+    }
+end
 namespace.API.CaptureState = function(_, profile)
     return {
         profileID = profile.id,
@@ -175,6 +182,7 @@ Test.run("retries a combat-deferred startup profile after combat", function()
     Test.equal(initializedGlobalDatabase.schemaVersion, 1)
     Test.equal(initializedGlobalDatabase.llmInstructions, "")
     Test.equal(initializedDatabase.llmInstructions, "")
+    Test.truthy(initializedDatabase.professionRecipes)
     Test.equal(minimapInitializedDatabase, initializedDatabase)
     Test.equal(importedProfilesLoaded, 1)
     Test.equal(profilesInitialized, 1)
@@ -205,9 +213,20 @@ Test.run("retries a combat-deferred startup profile after combat", function()
     Test.equal(shown, 0)
 end)
 
-Test.run("registers login and out-of-combat events", function()
+Test.run("registers startup and profession recipe events", function()
     Test.contains(registered, "PLAYER_LOGIN")
     Test.contains(registered, "PLAYER_REGEN_ENABLED")
+    Test.contains(registered, "TRADE_SKILL_SHOW")
+    Test.contains(registered, "TRADE_SKILL_UPDATE")
+    Test.contains(registered, "CRAFT_SHOW")
+    Test.contains(registered, "CRAFT_UPDATE")
+
+    eventHandler(nil, "TRADE_SKILL_SHOW")
+    eventHandler(nil, "CRAFT_SHOW")
+
+    Test.equal(recipeCacheUpdates[1].database, AutoModDB)
+    Test.equal(recipeCacheUpdates[1].source, "trade")
+    Test.equal(recipeCacheUpdates[2].source, "craft")
 end)
 
 Test.run("opens profiles for unknown slash commands", function()

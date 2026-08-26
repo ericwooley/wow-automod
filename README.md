@@ -97,8 +97,13 @@ export inside a copyable text box.
 AutoMod creates a current export each time you open the tab.
 
 The snapshot includes your location, level, progress, stats, equipment, bag
-items, quests, spells, talents, skills, reputation, active effects, action
-bars, keys, and macros. The text also tells the LLM how to use the snapshot.
+items, quests, spells, talents, skills, known profession recipes, reputation,
+active effects, action bars, keys, and macros. The text also tells the LLM how
+to use the snapshot.
+
+Open each profession once after you install AutoMod. AutoMod saves the known
+recipes when the profession window opens. It adds new recipes while you use the
+profession.
 
 ## Update a Profile
 

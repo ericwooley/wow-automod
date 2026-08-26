@@ -26,6 +26,137 @@ local function spellName(spellID)
     return nil
 end
 
+local function recipeIDFromLink(link)
+    if type(link) ~= "string" then
+        return nil
+    end
+
+    return tonumber(string.match(link, "|H%a+:(%d+)"))
+end
+
+local function recipeKey(recipe)
+    if recipe.recipeID then
+        return "id:" .. tostring(recipe.recipeID)
+    end
+    return "name:" .. tostring(recipe.name or "")
+end
+
+local function mergeProfessionRecipes(previous, current)
+    if previous
+        and tonumber(previous.rank)
+        and tonumber(current.rank)
+        and tonumber(current.rank) < tonumber(previous.rank)
+    then
+        previous = nil
+    end
+
+    local byKey = {}
+    for _, recipe in ipairs((previous and previous.recipes) or {}) do
+        byKey[recipeKey(recipe)] = recipe
+    end
+    for _, recipe in ipairs(current.recipes or {}) do
+        byKey[recipeKey(recipe)] = recipe
+    end
+
+    local recipes = {}
+    for _, recipe in pairs(byKey) do
+        recipes[#recipes + 1] = recipe
+    end
+    table.sort(recipes, function(left, right)
+        return tostring(left.name or "") < tostring(right.name or "")
+    end)
+
+    return {
+        name = current.name,
+        rank = current.rank or (previous and previous.rank),
+        maxRank = current.maxRank or (previous and previous.maxRank),
+        capturedAt = current.capturedAt,
+        recipes = recipes,
+    }
+end
+
+local function captureTradeSkillRecipes(api)
+    if type(GetTradeSkillLine) ~= "function"
+        or type(GetNumTradeSkills) ~= "function"
+        or type(GetTradeSkillInfo) ~= "function"
+    then
+        return nil
+    end
+
+    local name, rank, maxRank = GetTradeSkillLine()
+    local count = tonumber(GetNumTradeSkills()) or 0
+    if not name or name == "" or count == 0 then
+        return nil
+    end
+
+    local recipes = {}
+    for index = 1, count do
+        local recipeName, recipeType = GetTradeSkillInfo(index)
+        if recipeName and recipeType ~= "header" then
+            local link
+            if type(GetTradeSkillRecipeLink) == "function" then
+                link = GetTradeSkillRecipeLink(index)
+            end
+            recipes[#recipes + 1] = {
+                name = recipeName,
+                recipeID = recipeIDFromLink(link),
+            }
+        end
+    end
+    if #recipes == 0 then
+        return nil
+    end
+
+    return {
+        name = name,
+        rank = rank,
+        maxRank = maxRank,
+        capturedAt = api:GetTimestamp(),
+        recipes = recipes,
+    }
+end
+
+local function captureCraftRecipes(api)
+    if type(GetCraftName) ~= "function"
+        or type(GetNumCrafts) ~= "function"
+        or type(GetCraftInfo) ~= "function"
+    then
+        return nil
+    end
+
+    local name, rank, maxRank = GetCraftName()
+    local count = tonumber(GetNumCrafts()) or 0
+    if not name or name == "" or count == 0 then
+        return nil
+    end
+
+    local recipes = {}
+    for index = 1, count do
+        local recipeName, _, recipeType = GetCraftInfo(index)
+        if recipeName and recipeType ~= "header" then
+            local link
+            if type(GetCraftRecipeLink) == "function" then
+                link = GetCraftRecipeLink(index)
+            end
+            recipes[#recipes + 1] = {
+                name = recipeName,
+                recipeID = recipeIDFromLink(link),
+            }
+        end
+    end
+    if #recipes == 0 then
+        return nil
+    end
+
+    return {
+        name = name,
+        rank = rank,
+        maxRank = maxRank,
+        capturedAt = api:GetTimestamp(),
+        recipes = recipes,
+    }
+end
+
 local function actionMatches(actual, desired)
     if actual.kind ~= desired.kind then
         return false
@@ -98,6 +229,73 @@ function API:GetClientContext()
         build = build,
         interfaceVersion = interfaceVersion,
     }
+end
+
+function API:UpdateProfessionRecipeCache(database, source)
+    if type(database) ~= "table" then
+        return nil
+    end
+
+    database.professionRecipes =
+        type(database.professionRecipes) == "table"
+            and database.professionRecipes
+        or {}
+
+    local captured
+    if source == "trade" then
+        captured = captureTradeSkillRecipes(self)
+    elseif source == "craft" then
+        captured = captureCraftRecipes(self)
+    else
+        captured = captureTradeSkillRecipes(self)
+            or captureCraftRecipes(self)
+    end
+    if not captured then
+        return nil
+    end
+
+    local previous = database.professionRecipes[captured.name]
+    local merged = mergeProfessionRecipes(previous, captured)
+    database.professionRecipes[captured.name] = merged
+    return merged
+end
+
+function API:GetProfessionRecipeContext(database, skills)
+    if type(database) ~= "table"
+        or type(database.professionRecipes) ~= "table"
+    then
+        return {}
+    end
+
+    local skillsByName = {}
+    for _, skill in ipairs(skills or {}) do
+        if skill.name then
+            skillsByName[skill.name] = skill
+        end
+    end
+    local hasSkills = next(skillsByName) ~= nil
+
+    local professions = {}
+    for name, cached in pairs(database.professionRecipes) do
+        local skill = skillsByName[name]
+        local cacheIsCurrent = not skill
+            or not tonumber(cached.rank)
+            or not tonumber(skill.rank)
+            or tonumber(cached.rank) <= tonumber(skill.rank)
+        if (not hasSkills or skill) and cacheIsCurrent then
+            professions[#professions + 1] = {
+                name = cached.name or name,
+                rank = skill and skill.rank or cached.rank,
+                maxRank = skill and skill.maxRank or cached.maxRank,
+                capturedAt = cached.capturedAt,
+                recipes = cached.recipes or {},
+            }
+        end
+    end
+    table.sort(professions, function(left, right)
+        return tostring(left.name or "") < tostring(right.name or "")
+    end)
+    return professions
 end
 
 function API:IsInCombat()
@@ -1087,8 +1285,13 @@ function API:CaptureCharacterContext()
     }
 end
 
-function API:CaptureCharacterExportContext()
+function API:CaptureCharacterExportContext(database)
     local context = self:CaptureCharacterContext()
+    self:UpdateProfessionRecipeCache(database)
+    context.professionRecipes = self:GetProfessionRecipeContext(
+        database,
+        context.skills
+    )
     context.capturedAt = self:GetTimestamp()
     if date then
         context.capturedAtText = date(

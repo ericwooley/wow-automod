@@ -456,6 +456,108 @@ Test.run("captures abilities through the modern Classic spellbook API", function
     Enum = nil
 end)
 
+Test.run("captures and caches trade skill recipes", function()
+    time = function()
+        return 1787662800
+    end
+    GetTradeSkillLine = function()
+        return "Tailoring", 42, 75
+    end
+    GetNumTradeSkills = function()
+        return 3
+    end
+    GetTradeSkillInfo = function(index)
+        if index == 1 then
+            return "Materials", "header"
+        elseif index == 2 then
+            return "Linen Bag", "optimal"
+        end
+        return "Brown Linen Robe", "medium"
+    end
+    GetTradeSkillRecipeLink = function(index)
+        if index == 2 then
+            return "|cffffd000|Henchant:3755|h[Linen Bag]|h|r"
+        end
+        return "|cffffd000|Henchant:7623|h[Brown Linen Robe]|h|r"
+    end
+
+    local database = {
+        professionRecipes = {
+            Alchemy = {
+                name = "Alchemy",
+                rank = 15,
+                maxRank = 75,
+                recipes = {
+                    { name = "Minor Healing Potion", recipeID = 2330 },
+                },
+            },
+            Tailoring = {
+                name = "Tailoring",
+                rank = 41,
+                maxRank = 75,
+                recipes = {
+                    { name = "Red Linen Shirt", recipeID = 2392 },
+                },
+            },
+        },
+    }
+    local captured = namespace.API:UpdateProfessionRecipeCache(
+        database,
+        "trade"
+    )
+
+    Test.equal(captured.name, "Tailoring")
+    Test.equal(captured.rank, 42)
+    Test.equal(captured.maxRank, 75)
+    Test.equal(#captured.recipes, 3)
+    Test.equal(captured.recipes[1].name, "Brown Linen Robe")
+    Test.equal(captured.recipes[1].recipeID, 7623)
+    Test.equal(captured.recipes[2].name, "Linen Bag")
+    Test.equal(captured.recipes[2].recipeID, 3755)
+    Test.equal(captured.recipes[3].name, "Red Linen Shirt")
+    Test.equal(captured.recipes[3].recipeID, 2392)
+    Test.equal(database.professionRecipes.Alchemy.name, "Alchemy")
+    Test.equal(database.professionRecipes.Tailoring.capturedAt, 1787662800)
+
+    GetTradeSkillLine = nil
+    GetNumTradeSkills = nil
+    GetTradeSkillInfo = nil
+    GetTradeSkillRecipeLink = nil
+end)
+
+Test.run("captures enchanting recipes from the craft window", function()
+    GetCraftName = function()
+        return "Enchanting", 60, 75
+    end
+    GetNumCrafts = function()
+        return 2
+    end
+    GetCraftInfo = function(index)
+        if index == 1 then
+            return "Boot Enchants", nil, "header"
+        end
+        return "Enchant Boots - Minor Speed", nil, "optimal"
+    end
+    GetCraftRecipeLink = function()
+        return "|cffffd000|Henchant:13890|h[Enchant Boots - Minor Speed]|h|r"
+    end
+
+    local database = {}
+    local captured = namespace.API:UpdateProfessionRecipeCache(
+        database,
+        "craft"
+    )
+
+    Test.equal(captured.name, "Enchanting")
+    Test.equal(#captured.recipes, 1)
+    Test.equal(captured.recipes[1].recipeID, 13890)
+
+    GetCraftName = nil
+    GetNumCrafts = nil
+    GetCraftInfo = nil
+    GetCraftRecipeLink = nil
+end)
+
 Test.run("captures the expanded read-only character export context", function()
     NUM_BAG_SLOTS = 1
     MAX_CHARACTER_MACROS = 18
@@ -723,7 +825,20 @@ Test.run("captures the expanded read-only character export context", function()
         return nil
     end
 
-    local context = namespace.API:CaptureCharacterExportContext()
+    local database = {
+        professionRecipes = {
+            Tailoring = {
+                name = "Tailoring",
+                rank = 42,
+                maxRank = 75,
+                capturedAt = 1787662700,
+                recipes = {
+                    { name = "Linen Bag", recipeID = 3755 },
+                },
+            },
+        },
+    }
+    local context = namespace.API:CaptureCharacterExportContext(database)
 
     Test.equal(context.capturedAt, 1787662800)
     Test.equal(context.capturedAtText, "2026-08-25 09:00:00")
@@ -747,6 +862,8 @@ Test.run("captures the expanded read-only character export context", function()
     Test.equal(context.bindings[1].command, "ACTIONBUTTON1")
     Test.equal(context.macros[1].name, "SharedName")
     Test.equal(context.auras.buffs[1].name, "Arcane Intellect")
+    Test.equal(context.professionRecipes[1].name, "Tailoring")
+    Test.equal(context.professionRecipes[1].recipes[1].name, "Linen Bag")
 end)
 
 Test.finish()
