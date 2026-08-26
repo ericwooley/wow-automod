@@ -58,6 +58,8 @@ function Reconciler.MarkAppliedRevision(profile, database)
     database.lastAppliedPresetID = profile.id
     database.lastAppliedPresetVersion = profile.version
     database.currentControlNotes = joinedUsageNotes(profile)
+    database.autoApplySuppressedPresetID = nil
+    database.autoApplySuppressedPresetVersion = nil
 end
 
 function Reconciler.Reconcile(profile, database, dependencies)
@@ -101,6 +103,17 @@ function Reconciler.Reconcile(profile, database, dependencies)
     if profile.autoApply ~= true then
         return {
             status = "disabled",
+        }
+    end
+
+    if sameRevision(
+        database,
+        "autoApplySuppressedPresetID",
+        "autoApplySuppressedPresetVersion",
+        profile
+    ) then
+        return {
+            status = "suppressed",
         }
     end
 

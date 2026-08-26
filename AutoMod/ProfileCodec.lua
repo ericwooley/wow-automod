@@ -898,6 +898,16 @@ local function storeImported(database, profile)
     database.importedProfiles = storedProfiles
 end
 
+local function removeImported(database, profileID)
+    local storedProfiles = {}
+    for _, imported in ipairs(database.importedProfiles or {}) do
+        if imported.id ~= profileID then
+            storedProfiles[#storedProfiles + 1] = imported
+        end
+    end
+    database.importedProfiles = storedProfiles
+end
+
 function Codec.Import(name, text, database, registry, planner)
     database = database or {}
     local normalizedName, nameError = Codec.NormalizeName(name)
@@ -1005,6 +1015,64 @@ function Codec.Rename(profileID, name, database, registry)
         ok = true,
         profile = profile,
         renamed = true,
+    }
+end
+
+function Codec.Delete(profileID, database, registry)
+    database = database or {}
+    if type(registry) ~= "table"
+        or type(registry.Get) ~= "function"
+        or type(registry.Remove) ~= "function"
+    then
+        return failure("Profile list is unavailable.")
+    end
+
+    local profile = registry:Get(profileID)
+    if not profile then
+        return failure("Select a profile before you delete it.")
+    end
+
+    local wasActive = database.activeProfileID == profileID
+    local wasSelected = database.selectedProfileID == profileID
+    local removed = registry:Remove(profileID)
+    if not removed.ok then
+        return removed
+    end
+
+    removeImported(database, profileID)
+    if type(database.profileVariables) == "table" then
+        database.profileVariables[profileID] = nil
+    end
+    if database.lastAppliedPresetID == profileID then
+        database.lastAppliedPresetID = nil
+        database.lastAppliedPresetVersion = nil
+    end
+    if database.autoApplySuppressedPresetID == profileID then
+        database.autoApplySuppressedPresetID = nil
+        database.autoApplySuppressedPresetVersion = nil
+    end
+
+    local active = registry:GetAvailable(database.activeProfileID)
+    if wasActive or not active then
+        active = removed.selected or registry:Default()
+        database.activeProfileID = active and active.id or nil
+        database.activeProfileTitle = active and active.title or nil
+        database.currentControlNotes = nil
+        database.autoApplySuppressedPresetID = active and active.id or nil
+        database.autoApplySuppressedPresetVersion =
+            active and active.version or nil
+    end
+
+    local selected = registry:GetAvailable(database.selectedProfileID)
+    if wasSelected or not selected then
+        selected = removed.selected or active or registry:Default()
+        database.selectedProfileID = selected and selected.id or nil
+    end
+
+    return {
+        ok = true,
+        profile = profile,
+        selected = selected,
     }
 end
 

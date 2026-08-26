@@ -128,6 +128,16 @@ active.
 
 Renaming does not change the profile definition or your character setup.
 
+## Delete a Profile
+
+1. Open the **Profiles** tab.
+2. Select the profile.
+3. Choose **Delete Profile**.
+4. Confirm the deletion.
+
+Deleting a profile removes it from the current character. It does not change
+your current action bars, macros, keys, or game settings.
+
 ## Minimap Button
 
 AutoMod adds a button near the minimap.

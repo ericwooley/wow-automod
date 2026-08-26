@@ -167,6 +167,73 @@ Test.run("loads saved profiles without shipped profiles", function()
     Test.equal(freshRegistry:All()[1].title, "Solo Leveling")
 end)
 
+Test.run("deletes a saved profile without changing game controls", function()
+    local database, registry = newState()
+    local leveling = Codec.Import(
+        "Solo Leveling",
+        definition,
+        database,
+        registry,
+        namespace.Planner
+    ).profile
+    local dungeons = Codec.Import(
+        "Dungeons",
+        definition,
+        database,
+        registry,
+        namespace.Planner
+    ).profile
+    database.activeProfileID = leveling.id
+    database.activeProfileTitle = leveling.title
+    database.selectedProfileID = leveling.id
+    database.lastAppliedPresetID = leveling.id
+    database.lastAppliedPresetVersion = leveling.version
+    database.currentControlNotes = "Current controls remain in game."
+    database.profileVariables = {
+        [leveling.id] = { "Tank" },
+    }
+
+    local result = Codec.Delete(leveling.id, database, registry)
+
+    Test.truthy(result.ok, result.error)
+    Test.equal(result.profile, leveling)
+    Test.equal(result.selected, dungeons)
+    Test.falsy(registry:Get(leveling.id))
+    Test.equal(#database.importedProfiles, 1)
+    Test.equal(database.importedProfiles[1], dungeons)
+    Test.equal(database.activeProfileID, dungeons.id)
+    Test.equal(database.selectedProfileID, dungeons.id)
+    Test.falsy(database.lastAppliedPresetID)
+    Test.falsy(database.currentControlNotes)
+    Test.falsy(database.profileVariables[leveling.id])
+    Test.equal(database.autoApplySuppressedPresetID, dungeons.id)
+    Test.equal(
+        database.autoApplySuppressedPresetVersion,
+        dungeons.version
+    )
+end)
+
+Test.run("deletes the last saved profile", function()
+    local database, registry = newState()
+    local leveling = Codec.Import(
+        "Solo Leveling",
+        definition,
+        database,
+        registry,
+        namespace.Planner
+    ).profile
+    database.activeProfileID = leveling.id
+    database.selectedProfileID = leveling.id
+
+    local result = Codec.Delete(leveling.id, database, registry)
+
+    Test.truthy(result.ok, result.error)
+    Test.falsy(result.selected)
+    Test.falsy(database.activeProfileID)
+    Test.falsy(database.selectedProfileID)
+    Test.equal(#database.importedProfiles, 0)
+end)
+
 Test.run("rejects old profile text", function()
     local database, registry = newState()
     local result = Codec.Import(

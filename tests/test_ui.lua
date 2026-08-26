@@ -100,6 +100,71 @@ Test.run("shows profile guidance only for the empty state", function()
     Test.equal(populated.detailHeight, empty.detailHeight + 40)
 end)
 
+Test.run("allows a selected profile to be deleted outside recovery", function()
+    local actions = namespace.UI.ProfileActionSpecs()
+    local available = namespace.UI.ProfileDeleteAvailability(profile, nil)
+    local missing = namespace.UI.ProfileDeleteAvailability(nil, nil)
+    local recovery = namespace.UI.ProfileDeleteAvailability(
+        profile,
+        { entries = {} }
+    )
+
+    Test.equal(actions.delete.text, "Delete Profile")
+    Test.truthy(available.enabled)
+    Test.falsy(missing.enabled)
+    Test.truthy(string.find(missing.reason, "Select", 1, true))
+    Test.falsy(recovery.enabled)
+    Test.truthy(string.find(recovery.reason, "Repair", 1, true))
+end)
+
+Test.run("registers a clear profile deletion confirmation", function()
+    local previousDialogs = StaticPopupDialogs
+    StaticPopupDialogs = {}
+
+    namespace.UI.RegisterProfileDialogs()
+
+    local dialog = StaticPopupDialogs.AUTOMOD_DELETE_PROFILE
+    StaticPopupDialogs = previousDialogs
+    Test.truthy(dialog)
+    Test.equal(dialog.button1, "Delete Profile")
+    Test.truthy(string.find(dialog.text, "controls stay unchanged", 1, true))
+end)
+
+Test.run("requests confirmation for the selected profile", function()
+    local previousProfiles = namespace.Profiles
+    local previousRecovery = namespace.Recovery
+    local previousPopup = StaticPopup_Show
+    local shownDialog
+    local shownTitle
+    namespace.Profiles = {
+        Selected = function()
+            return profile
+        end,
+    }
+    namespace.Recovery = {
+        Get = function()
+            return nil
+        end,
+    }
+    StaticPopup_Show = function(dialog, title)
+        shownDialog = dialog
+        shownTitle = title
+    end
+    local view = setmetatable({
+        database = {},
+        SetStatus = function() end,
+    }, { __index = namespace.UI })
+
+    view:RequestDeleteProfile()
+
+    namespace.Profiles = previousProfiles
+    namespace.Recovery = previousRecovery
+    StaticPopup_Show = previousPopup
+    Test.equal(view.pendingProfileDeletionID, profile.id)
+    Test.equal(shownDialog, "AUTOMOD_DELETE_PROFILE")
+    Test.equal(shownTitle, profile.title)
+end)
+
 Test.run("fits three dense profile rows without overlap", function()
     local first = namespace.UI.ProfileRowLayout(1)
     local third = namespace.UI.ProfileRowLayout(3)

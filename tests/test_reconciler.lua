@@ -49,13 +49,18 @@ end
 
 Test.run("applies a new active profile revision", function()
     local deps = dependencies()
-    local database = {}
+    local database = {
+        autoApplySuppressedPresetID = "mage-leveling",
+        autoApplySuppressedPresetVersion = 1,
+    }
     local result = Reconciler.Reconcile(profile(), database, deps)
 
     Test.equal(result.status, "applied")
     Test.equal(database.activeProfileID, "mage-leveling")
     Test.equal(database.lastAppliedPresetVersion, 2)
     Test.equal(database.currentControlNotes, "Press 1 for Frostbolt.")
+    Test.falsy(database.autoApplySuppressedPresetID)
+    Test.falsy(database.autoApplySuppressedPresetVersion)
 end)
 
 Test.run("stores note tab content with the applied profile", function()
@@ -102,6 +107,18 @@ Test.run("does not apply the same revision twice", function()
 
     Test.equal(result.status, "current")
     Test.falsy(result.plan)
+end)
+
+Test.run("does not auto apply a fallback after profile deletion", function()
+    local deps = dependencies()
+    local database = {
+        autoApplySuppressedPresetID = "mage-leveling",
+        autoApplySuppressedPresetVersion = 2,
+    }
+    local result = Reconciler.Reconcile(profile(), database, deps)
+
+    Test.equal(result.status, "suppressed")
+    Test.equal(deps.calls[#deps.calls], "validate")
 end)
 
 Test.run("defers all reads during combat", function()

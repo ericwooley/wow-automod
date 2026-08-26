@@ -100,4 +100,36 @@ Test.run("updates a profile without changing its place", function()
     Test.equal(registry:All()[2], dungeons)
 end)
 
+Test.run("removes a profile and selects the next profile", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("leveling", "Leveling")
+    local dungeons = profile("dungeons", "Dungeons")
+    local farming = profile("farming", "Farming")
+    registry:Register(leveling)
+    registry:Register(dungeons)
+    registry:Register(farming)
+
+    local result = registry:Remove(dungeons.id)
+
+    Test.truthy(result.ok)
+    Test.equal(result.profile, dungeons)
+    Test.equal(result.selected, farming)
+    Test.falsy(registry:Get(dungeons.id))
+    Test.equal(registry:All()[1], leveling)
+    Test.equal(registry:All()[2], farming)
+end)
+
+Test.run("removes the last profile safely", function()
+    local registry = namespace.Profiles.New()
+    local leveling = profile("leveling", "Leveling")
+    registry:Register(leveling)
+
+    local result = registry:Remove(leveling.id)
+
+    Test.truthy(result.ok)
+    Test.falsy(result.selected)
+    Test.falsy(registry:Default())
+    Test.equal(#registry:All(), 0)
+end)
+
 Test.finish()

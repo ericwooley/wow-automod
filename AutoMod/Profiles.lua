@@ -149,6 +149,52 @@ function Registry:Replace(profile, replacedProfileID)
     }
 end
 
+function Registry:Remove(profileID)
+    local profile = self.byID[profileID]
+    if not profile then
+        return invalidRegistration(
+            string.format('Unknown profile "%s".', tostring(profileID))
+        )
+    end
+
+    local removedIndex
+    for index, registered in ipairs(self.ordered) do
+        if registered.id == profileID then
+            table.remove(self.ordered, index)
+            removedIndex = index
+            break
+        end
+    end
+    self.byID[profileID] = nil
+    if self.defaultID == profileID then
+        self.defaultID = self.ordered[1]
+                and self.ordered[1].id
+            or nil
+    end
+
+    local selected
+    for index = removedIndex or 1, #self.ordered do
+        if self:IsAvailable(self.ordered[index]) then
+            selected = self.ordered[index]
+            break
+        end
+    end
+    if not selected then
+        for index = math.min((removedIndex or 1) - 1, #self.ordered), 1, -1 do
+            if self:IsAvailable(self.ordered[index]) then
+                selected = self.ordered[index]
+                break
+            end
+        end
+    end
+
+    return {
+        ok = true,
+        profile = profile,
+        selected = selected,
+    }
+end
+
 function Registry:Get(profileID)
     return self.byID[profileID]
 end

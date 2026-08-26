@@ -134,6 +134,15 @@ local HELP_TOPICS = {
                 },
             },
             {
+                heading = "HOW TO DELETE A PROFILE",
+                lines = {
+                    "1. Select the profile in the Profiles tab.",
+                    "2. Choose Delete Profile.",
+                    "3. Confirm the deletion.",
+                    "• Your current game controls stay unchanged.",
+                },
+            },
+            {
                 heading = "HOW PROFILE STORAGE WORKS",
                 lines = {
                     "• Profiles belong to the current character.",
@@ -449,6 +458,56 @@ function UI.ProfileGuidance(location)
         return "No profiles yet. Choose Add Profile, copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod."
     end
     return "Copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod."
+end
+
+function UI.ProfileActionSpecs()
+    return {
+        use = { text = "Use This Profile", width = 250 },
+        update = { text = "Update Profile", width = 190 },
+        delete = { text = "Delete Profile", width = 190 },
+    }
+end
+
+function UI.ProfileDeleteAvailability(profile, recovery)
+    if type(profile) ~= "table" then
+        return {
+            enabled = false,
+            reason = "Select a profile first.",
+        }
+    end
+    if recovery then
+        return {
+            enabled = false,
+            reason = "Repair the previous setup before you delete a profile.",
+        }
+    end
+    return {
+        enabled = true,
+        reason = "",
+    }
+end
+
+function UI.RegisterProfileDialogs()
+    if type(StaticPopupDialogs) ~= "table" then
+        return false
+    end
+
+    StaticPopupDialogs.AUTOMOD_DELETE_PROFILE = {
+        text = "Delete \"%s\"?\n\nThis removes the profile from this character. Your current game controls stay unchanged.",
+        button1 = "Delete Profile",
+        button2 = "Cancel",
+        OnAccept = function()
+            AutoMod.UI:ConfirmDeleteProfile()
+        end,
+        OnCancel = function()
+            AutoMod.UI.pendingProfileDeletionID = nil
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+    }
+    return true
 end
 
 function UI.ProfileViewLayout(profileCount, viewHeight)
@@ -1075,7 +1134,13 @@ function UI:CreateProfilesView()
     columnDivider:SetPoint("TOPLEFT", rightColumnX - 16, -132)
     columnDivider:SetSize(1, 100)
 
-    self.useButton = createButton(panel, "Use This Profile", 250, 34)
+    local actionSpecs = UI.ProfileActionSpecs()
+    self.useButton = createButton(
+        panel,
+        actionSpecs.use.text,
+        actionSpecs.use.width,
+        34
+    )
     self.useButton:SetPoint("BOTTOMLEFT", 8, 6)
     self.useButton:SetScript("OnClick", function()
         if AutoMod.Recovery.Get(self.database) then
@@ -1085,12 +1150,28 @@ function UI:CreateProfilesView()
         end
     end)
     setFontSize(self.useButton:GetFontString(), 14)
-    self.updateButton = createButton(panel, "Update Profile", 190, 34)
+    self.updateButton = createButton(
+        panel,
+        actionSpecs.update.text,
+        actionSpecs.update.width,
+        34
+    )
     self.updateButton:SetPoint("LEFT", self.useButton, "RIGHT", 10, 0)
     self.updateButton:SetScript("OnClick", function()
         self:BeginUpdate()
     end)
     setFontSize(self.updateButton:GetFontString(), 14)
+    self.deleteButton = createButton(
+        panel,
+        actionSpecs.delete.text,
+        actionSpecs.delete.width,
+        34
+    )
+    self.deleteButton:SetPoint("LEFT", self.updateButton, "RIGHT", 10, 0)
+    self.deleteButton:SetScript("OnClick", function()
+        self:RequestDeleteProfile()
+    end)
+    setFontSize(self.deleteButton:GetFontString(), 14)
 end
 
 function UI:CreateEditorView()
@@ -1451,6 +1532,7 @@ function UI:Initialize(database, globalDatabase)
         llmInstructions = "",
     }
     AutoMod.Recovery.Initialize(database)
+    UI.RegisterProfileDialogs()
 
     local frame = CreateFrame(
         "Frame",
@@ -1766,6 +1848,11 @@ function UI:RefreshProfiles()
     setButtonEnabled(self.updateButton, selected ~= nil)
 
     local recovery = AutoMod.Recovery.Get(self.database)
+    local deleteAvailability = UI.ProfileDeleteAvailability(
+        selected,
+        recovery
+    )
+    setButtonEnabled(self.deleteButton, deleteAvailability.enabled)
     if recovery then
         self.useButton:SetText("Repair Previous Setup")
         setButtonEnabled(self.useButton, not AutoMod.API:IsInCombat())
@@ -1839,6 +1926,75 @@ function UI:BeginUpdate()
     self.editorName:SetText(selected.title)
     self.editorText:SetText(AutoMod.ProfileCodec.Export(selected))
     self:SetView("editor")
+end
+
+function UI:RequestDeleteProfile()
+    local selected = AutoMod.Profiles:Selected(self.database)
+    local availability = UI.ProfileDeleteAvailability(
+        selected,
+        AutoMod.Recovery.Get(self.database)
+    )
+    if not availability.enabled then
+        self:SetStatus(availability.reason, COLORS.red)
+        return
+    end
+    if type(StaticPopup_Show) ~= "function" then
+        self:SetStatus(
+            "Delete confirmation is unavailable. Nothing changed.",
+            COLORS.red
+        )
+        return
+    end
+
+    self.pendingProfileDeletionID = selected.id
+    StaticPopup_Show("AUTOMOD_DELETE_PROFILE", selected.title)
+end
+
+function UI:ConfirmDeleteProfile()
+    local profileID = self.pendingProfileDeletionID
+    self.pendingProfileDeletionID = nil
+    if not profileID then
+        self:SetStatus(
+            "No profile is waiting for deletion.",
+            COLORS.red
+        )
+        return
+    end
+
+    local deleted, result = pcall(
+        AutoMod.ProfileCodec.Delete,
+        profileID,
+        self.database,
+        AutoMod.Profiles
+    )
+    if not deleted then
+        self:SetStatus(
+            "AutoMod could not delete the profile. Nothing changed.",
+            COLORS.red
+        )
+        return
+    end
+    if not result.ok then
+        self:SetStatus(result.error, COLORS.red)
+        return
+    end
+
+    AutoMod.Preset = result.selected
+    if result.selected then
+        self.notice = colorText(
+            "Profile deleted. "
+                .. result.selected.title
+                .. " is now selected. Your current game controls did not change.",
+            COLORS.green
+        )
+    else
+        self.notice = colorText(
+            "Profile deleted. You have no profiles. Your current game controls did not change.",
+            COLORS.green
+        )
+    end
+    self:RefreshProfiles()
+    self:RefreshProfileNotes()
 end
 
 function UI:SaveEditor()
