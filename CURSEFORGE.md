@@ -95,28 +95,34 @@ The GitHub `release` environment must contain this secret:
 - `CURSEFORGE_API_TOKEN`: A CurseForge API token with access to project
   `1672419`.
 
-The workflow uploads version tags to these CurseForge channels:
+Every push to `main` uploads a beta file. The workflow calculates its version
+from commits after the latest stable `vX.Y.Z` tag. The GitHub beta build number
+makes each beta version unique.
 
-- `v0.16.0-beta.1` uploads a beta file.
-- `v0.16.0` uploads a stable release file.
+The release rules follow
+[Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/):
 
-Update `## Version` in `AutoMod/AutoMod.toc` before you create either tag. The
-tag base version must match the TOC version. Routine pushes to `main` continue
-to publish the existing GitHub zip release without uploading to CurseForge.
+- A breaking change selects the next major version.
+- A `feat:` commit selects the next minor version.
+- All other allowed commit types select the next patch version.
 
-Push a beta tag:
+Run this command to see the next stable version:
 
 ```sh
-git tag v0.16.0-beta.1
-git push origin v0.16.0-beta.1
+./scripts/next_release_version.sh --next
 ```
 
-Push a stable tag:
+Create and push the matching stable tag:
 
 ```sh
 git tag v0.16.0
 git push origin v0.16.0
 ```
+
+Open **Actions**, select **Release AutoMod AI Profiles**, and select **Run
+workflow**. Enter the existing tag in the `tag` field. The workflow rejects a
+tag that does not match the calculated version. Pushing the tag alone does not
+upload a stable file.
 
 ## Author Checks
 

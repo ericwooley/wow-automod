@@ -258,6 +258,11 @@ AutoMod AI Profiles uses the [MIT License](LICENSE).
 
 ## Development
 
+Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
+for every commit. Use `feat:` for a minor version, `fix:` for a patch version,
+and `!` or `BREAKING CHANGE:` for a major version. Other allowed types select a
+patch version so every `main` push can produce a beta build.
+
 Run all tests and validation:
 
 ```sh

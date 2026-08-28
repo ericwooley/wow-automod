@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 ./scripts/test.sh
 ./tests/test_package.sh
 ./tests/test_curseforge_release.sh
+./tests/test_release_version.sh
 
 lua_runtime="${LUA_RUNTIME:-luajit}"
 

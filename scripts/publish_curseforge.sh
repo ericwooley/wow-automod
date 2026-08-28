@@ -6,38 +6,32 @@ dry_run=false
 
 if [[ ${1:-} == "--dry-run" ]]; then
     dry_run=true
-    tag=${2:-}
-else
-    tag=${1:-${GITHUB_REF_NAME:-}}
+    shift
 fi
 
-if [[ -z $tag ]]; then
-    printf 'Provide a stable or beta version tag.\n' >&2
-    exit 1
-fi
+release_type=${1:-}
+version=${2:-}
 
-if [[ $tag =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-    base_version=${BASH_REMATCH[1]}
-    version=$base_version
-    release_type=release
-elif [[ $tag =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-beta\.([0-9]+)$ ]]; then
-    base_version=${BASH_REMATCH[1]}
-    version=${tag#v}
-    release_type=beta
-else
-    printf 'Unsupported release tag: %s\n' "$tag" >&2
-    printf 'Use vX.Y.Z for stable or vX.Y.Z-beta.N for beta.\n' >&2
-    exit 1
-fi
+case "$release_type" in
+    beta)
+        if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
+            printf 'Provide a beta version in X.Y.Z-beta.N format.\n' >&2
+            exit 1
+        fi
+        ;;
+    release)
+        if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            printf 'Provide a stable version in X.Y.Z format.\n' >&2
+            exit 1
+        fi
+        ;;
+    *)
+        printf 'Release type must be beta or release.\n' >&2
+        exit 1
+        ;;
+esac
 
 toc_path="$project_dir/AutoMod/AutoMod.toc"
-toc_version=$(awk -F': ' '$1 == "## Version" { print $2; exit }' "$toc_path" | tr -d '\r')
-
-if [[ $toc_version != "$base_version" ]]; then
-    printf 'Tag version %s does not match TOC version %s.\n' "$base_version" "$toc_version" >&2
-    exit 1
-fi
-
 interface_value=$(awk -F': ' '$1 == "## Interface" { print $2; exit }' "$toc_path" | tr -d '\r')
 interface_value=${interface_value%%,*}
 interface_value=${interface_value//[[:space:]]/}
@@ -74,6 +68,13 @@ fi
 archive_path=${AUTOMOD_ARCHIVE:-"$project_dir/dist/AutoMod.zip"}
 if [[ ! -f $archive_path ]]; then
     printf 'Package not found: %s\n' "$archive_path" >&2
+    exit 1
+fi
+
+archive_version=$(unzip -p "$archive_path" AutoMod/AutoMod.toc |
+    awk -F': ' '$1 == "## Version" { print $2; exit }' | tr -d '\r')
+if [[ $archive_version != "$version" ]]; then
+    printf 'Package version %s does not match upload version %s.\n' "$archive_version" "$version" >&2
     exit 1
 fi
 
