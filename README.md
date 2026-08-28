@@ -1,15 +1,16 @@
-# AutoMod
+# AutoMod AI Profiles
 
-AutoMod helps you save and apply a World of Warcraft Classic Era control setup.
-A profile can manage macros, action-bar slots, keys, and two safe game settings.
+AutoMod AI Profiles helps you save and apply a World of Warcraft Classic Era
+control setup. A profile can manage macros, action-bar slots, keys, and two safe
+game settings.
 
-AutoMod does not include profiles. You add each profile by copying and pasting
-a profile definition.
+AutoMod AI Profiles does not include profiles. You add each profile by copying
+and pasting a profile definition.
 
-AutoMod never casts combat abilities or controls your character. It does not
-apply changes during combat.
+AutoMod AI Profiles never casts combat abilities or controls your character. It
+does not apply changes during combat.
 
-## Install AutoMod
+## Install AutoMod AI Profiles
 
 1. Exit World of Warcraft Classic Era.
 2. Download [`AutoMod.zip`](https://github.com/ericwooley/wow-automod/releases/latest/download/AutoMod.zip).
@@ -17,16 +18,16 @@ apply changes during combat.
 4. Open `/Applications/World of Warcraft/_classic_era_/Interface/AddOns`.
 5. Move the current `AutoMod` folder to a safe backup location.
 6. Copy the new `AutoMod` folder into `AddOns`.
-7. Start WoW and enable AutoMod in the AddOns list.
+7. Start WoW and enable AutoMod AI Profiles in the AddOns list.
 
 The latest release page is
 [github.com/ericwooley/wow-automod/releases/latest](https://github.com/ericwooley/wow-automod/releases/latest).
 
-## Open AutoMod
+## Open AutoMod AI Profiles
 
 Enter `/automod` in the WoW chat box.
 
-AutoMod uses one window with five tabs:
+AutoMod AI Profiles uses one window with five tabs:
 
 - **Profiles** shows your profiles and their main controls.
 - **Add Profile** lets you name a profile and paste its definition.
@@ -39,7 +40,7 @@ different profile does not change your character.
 
 ## Add Your First Profile
 
-1. Open AutoMod with `/automod`.
+1. Open AutoMod AI Profiles with `/automod`.
 2. Choose **Add Profile**.
 3. Enter a short profile name.
 4. Paste the complete profile definition.
@@ -49,16 +50,16 @@ different profile does not change your character.
 8. Review the changes.
 9. Choose **Apply Changes**.
 
-The name belongs to AutoMod. The pasted text contains only the profile
-definition. You can rename a profile without changing its definition.
+The name belongs to AutoMod AI Profiles. The pasted text contains only the
+profile definition. You can rename a profile without changing its definition.
 
-AutoMod saves profiles for the current character. A profile appears only when
-its class and race match that character.
+AutoMod AI Profiles saves profiles for the current character. A profile appears
+only when its class and race match that character.
 
 ## Create a Profile With an LLM
 
-AutoMod can prepare the instructions for an LLM. AutoMod does not contact the
-LLM or send information by itself.
+AutoMod AI Profiles can prepare instructions for an AI assistant or LLM. You
+choose where to copy and share those instructions.
 
 1. Open the **Instructions** tab.
 2. Choose **This Character** and enter preferences for the current character.
@@ -72,7 +73,7 @@ LLM or send information by itself.
 10. Paste the text into your LLM.
 11. If the LLM needs an essential detail, answer its short question.
 12. Copy the definition from the final code block.
-13. Return to AutoMod and paste the definition.
+13. Return to AutoMod AI Profiles and paste the definition.
 
 When your request is clear, the LLM returns the complete profile at once. It
 asks a question only when an essential detail is missing.
@@ -86,30 +87,31 @@ contain the profile name or an internal identifier.
 
 ## Export Your Current Character
 
-AutoMod collects a current character export for an LLM. AutoMod shows the
-export inside a copyable text box.
+AutoMod AI Profiles collects a current character export for an AI assistant or
+LLM. The addon shows the export inside a copyable text box.
 
 1. Open the **Character Export** tab.
 2. Choose **Select All**.
 3. Copy the selected text.
 4. Paste the text into your LLM and add your question.
 
-AutoMod creates a current export each time you open the tab.
+AutoMod AI Profiles creates a current export each time you open the tab.
 
 The snapshot includes your location, known flight paths, level, progress,
 stats, equipment, bag items, saved bank inventory, quests, spells, talents,
 skills, known profession recipes, reputation, active effects, action bars,
 keys, and macros. The text also tells the LLM how to use the snapshot.
 
-AutoMod reads your known profession recipes when you open Character Export. It
-updates the saved recipe list when you learn or use recipes. Character Export
-can briefly open and close profession windows to refresh missing recipe data.
+AutoMod AI Profiles reads your known profession recipes when you open Character
+Export. It updates the saved recipe list when you learn or use recipes.
+Character Export can briefly open and close profession windows to refresh
+missing recipe data.
 
-AutoMod reads known flight paths when you open a flight master's taxi map. It
-keeps those paths available for later character exports.
+AutoMod AI Profiles reads known flight paths when you open a flight master's
+taxi map. It keeps those paths available for later character exports.
 
-AutoMod reads bank inventory while the bank window is open. It keeps the latest
-bank snapshot available for later character exports.
+AutoMod AI Profiles reads bank inventory while the bank window is open. It keeps
+the latest bank snapshot available for later character exports.
 
 ## Update a Profile
 
@@ -121,9 +123,9 @@ bank snapshot available for later character exports.
 6. Choose **Save Update**.
 7. Choose **Use This Profile** when you want to apply the changes.
 
-AutoMod increases the profile version when the definition changes. A new
-version can apply automatically after login or `/reload` when the profile is
-active.
+AutoMod AI Profiles increases the profile version when the definition changes.
+A new version can apply automatically after login or `/reload` when the profile
+is active.
 
 ## Rename a Profile
 
@@ -146,9 +148,9 @@ your current action bars, macros, keys, or game settings.
 
 ## Minimap Button
 
-AutoMod adds a button near the minimap.
+AutoMod AI Profiles adds a button near the minimap.
 
-- Right-click the button to open AutoMod.
+- Right-click the button to open AutoMod AI Profiles.
 - Left-click the button to show the selected profile instructions.
 - Drag the button to move it around the minimap.
 
@@ -163,27 +165,28 @@ instructions.
 
 ## Commands
 
-- `/automod` opens or closes AutoMod.
-- `/automod apply` opens AutoMod and starts the selected profile review.
-- `/automod status` opens AutoMod.
+- `/automod` opens or closes AutoMod AI Profiles.
+- `/automod apply` opens AutoMod AI Profiles and starts the selected profile
+  review.
+- `/automod status` opens AutoMod AI Profiles.
 - `/automod help` shows command help.
 
 ## Safety
 
-AutoMod parses pasted definitions as data. It never executes pasted text as
-Lua code.
+AutoMod AI Profiles parses pasted definitions as data. It never executes pasted
+text as Lua code.
 
-AutoMod checks the complete definition before it changes the character. It
-rejects unsafe macro commands, unsupported settings, duplicate keys, and
-actions that it cannot safely replace.
+AutoMod AI Profiles checks the complete definition before it changes the
+character. It rejects unsafe macro commands, unsupported settings, duplicate
+keys, and actions that it cannot safely replace.
 
-Before AutoMod changes a managed setting, it saves the previous value
-internally. If an apply operation fails, AutoMod restores the previous setup.
-If that repair cannot finish, the **Profiles** tab shows **Repair Previous
-Setup**.
+Before AutoMod AI Profiles changes a managed setting, it saves the previous
+value internally. If an apply operation fails, the addon restores the previous
+setup. If that repair cannot finish, the **Profiles** tab shows **Repair
+Previous Setup**.
 
-AutoMod accepts only `alwaysShowActionBars` and `autoLootDefault` as game
-settings. It rejects imported macros that use `/run`, `/script`, `/dump`,
+AutoMod AI Profiles accepts only `alwaysShowActionBars` and `autoLootDefault` as
+game settings. It rejects imported macros that use `/run`, `/script`, `/dump`,
 `/console`, or `/click`.
 
 ## Profile Definition Format
@@ -215,8 +218,8 @@ note_text<TAB>caveats<TAB>Important information for the player.
 ```
 
 Every new profile starts with a brief, freeform **Overview** tab. Use separate
-tabs for controls, combat flows, and caveats. AutoMod still reads old `note`
-records.
+tabs for controls, combat flows, and caveats. AutoMod AI Profiles still reads
+old `note` records.
 
 Key bindings can use these Classic Era action slots:
 
@@ -227,11 +230,12 @@ Key bindings can use these Classic Era action slots:
 - Bottom Left uses slots 61-72.
 
 Slots 13-24 and 73-120 do not have native standalone binding commands.
-AutoMod can place actions there, but a profile cannot bind keys to them.
+AutoMod AI Profiles can place actions there, but a profile cannot bind keys to
+them.
 
-The visible `<TAB>` token separates fields. AutoMod converts each token during
-validation. The LLM instructions contain the complete record rules and a valid
-example.
+The visible `<TAB>` token separates fields. AutoMod AI Profiles converts each
+token during validation. The LLM instructions contain the complete record rules
+and a valid example.
 
 ## Development
 

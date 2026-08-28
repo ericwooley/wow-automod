@@ -1,4 +1,4 @@
-name: Release AutoMod
+name: Release AutoMod AI Profiles
 
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Package AutoMod
+      - name: Package AutoMod AI Profiles
         shell: bash
         run: |
           mkdir -p dist/package
@@ -35,13 +35,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="automod-${GITHUB_SHA::12}"
-          title="AutoMod ${GITHUB_SHA::7}"
+          title="AutoMod AI Profiles ${GITHUB_SHA::7}"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/AutoMod.zip --clobber
           else
             gh release create "$tag" dist/AutoMod.zip \
               --target "$GITHUB_SHA" \
               --title "$title" \
-              --notes "Automated release for commit \`$GITHUB_SHA\`." \
+              --notes "Automated AutoMod AI Profiles release for commit \`$GITHUB_SHA\`." \
               --latest
           fi

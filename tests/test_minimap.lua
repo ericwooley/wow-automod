@@ -10,7 +10,7 @@ local namespace = {
 
 assert(loadfile("AutoMod/Minimap.lua"))("AutoMod", namespace)
 
-Test.run("creates notes with the main AutoMod frame trim", function()
+Test.run("creates notes with the main AutoMod AI Profiles frame trim", function()
     local arguments
     local expected = {}
     local parent = {}
@@ -29,7 +29,7 @@ Test.run("creates notes with the main AutoMod frame trim", function()
     Test.equal(arguments[4], "BasicFrameTemplateWithInset")
 end)
 
-Test.run("keeps notes below the main AutoMod dialog", function()
+Test.run("keeps notes below the main AutoMod AI Profiles dialog", function()
     local frameStrata
     local frame = {
         SetFrameStrata = function(_, value)

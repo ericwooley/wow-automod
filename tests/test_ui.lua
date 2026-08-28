@@ -620,7 +620,7 @@ Test.run("shows a clear character export read error", function()
     Test.equal(displayed, 0)
     Test.equal(
         statusText,
-        "AutoMod could not read the current character. Open another tab, then reopen Character Export."
+        "AutoMod AI Profiles could not read the current character. Open another tab, then reopen Character Export."
     )
 end)
 

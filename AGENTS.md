@@ -6,7 +6,7 @@
 
 ## User-Facing Copy
 
-- Write all user-facing copy for people who do not know AutoMod.
+- Write all user-facing copy for people who do not know AutoMod AI Profiles.
 - Assume the user is unfamiliar with the addon and its profile workflow.
 - Explain each action in plain language before using internal terms.
 - Do not expose implementation details when a familiar user term is available.
@@ -22,5 +22,5 @@
 
 ## Releases
 
-- Every push to `main`, including each merged pull request, must publish an AutoMod zip release.
+- Every push to `main`, including each merged pull request, must publish an AutoMod AI Profiles zip release.
 - Package the complete `AutoMod` directory as `AutoMod.zip`.

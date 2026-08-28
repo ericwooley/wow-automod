@@ -2,7 +2,7 @@
 
 ## Project Name
 
-AutoMod
+AutoMod AI Profiles
 
 ## Summary
 
@@ -16,10 +16,11 @@ Copy this section into the CurseForge project description.
 ### Keep Your Controls Consistent
 
 Stop rebuilding macros, action bars, and key bindings for each control setup.
-AutoMod saves these choices as profiles that you can review and apply.
+AutoMod AI Profiles saves these choices as profiles that you can review and
+apply.
 
-AutoMod supports World of Warcraft Classic Era. Each character keeps its own
-profiles. A profile can:
+AutoMod AI Profiles supports World of Warcraft Classic Era. Each character
+keeps its own profiles. A profile can:
 
 - Create or update macros.
 - Place known spells and managed macros on supported action-bar slots.
@@ -27,16 +28,16 @@ profiles. A profile can:
 - Set Always Show Action Bars and Auto Loot.
 - Include notes that explain the controls and their use.
 
-Enter `/automod` to open AutoMod. Add a profile, select it, and review every
-proposed change. Choose **Use This Profile**, review the plan, and choose
-**Apply Changes** when you are ready.
+Enter `/automod` to open AutoMod AI Profiles. Add a profile, select it, and
+review every proposed change. Choose **Use This Profile**, review the plan, and
+choose **Apply Changes** when you are ready.
 
 ### Create Profiles With an AI Assistant
 
-AutoMod prepares instructions that you can copy to the AI assistant of your
-choice. The instructions include the current character, known abilities,
-action bar, keys, and saved preferences. You copy the final profile definition
-back into AutoMod for review.
+AutoMod AI Profiles prepares instructions that you can copy to the AI assistant
+of your choice. The instructions include the current character, known
+abilities, action bar, keys, and saved preferences. You copy the final profile
+definition back into AutoMod AI Profiles for review.
 
 The Character Export tab creates a copyable snapshot for questions about your
 character. It can include character progress, equipment, inventory, quests,
@@ -45,13 +46,14 @@ macros.
 
 ### Review and Recovery
 
-AutoMod applies profile changes outside combat. It saves affected values before
-each apply operation and restores them when an operation fails. If the restore
-cannot finish, AutoMod keeps the remaining repair steps available.
+AutoMod AI Profiles applies profile changes outside combat. It saves affected
+values before each apply operation and restores them when an operation fails.
+If the restore cannot finish, AutoMod AI Profiles keeps the remaining repair
+steps available.
 
-AutoMod parses profile definitions as data and validates them before use. It
-rejects unsupported settings, duplicate keys, unsafe replacements, and macros
-that use `/run`, `/script`, `/dump`, `/console`, or `/click`.
+AutoMod AI Profiles parses profile definitions as data and validates them before
+use. It rejects unsupported settings, duplicate keys, unsafe replacements, and
+macros that use `/run`, `/script`, `/dump`, `/console`, or `/click`.
 
 Character Export can briefly open and close profession windows to refresh
 missing recipe data. It does not cast combat abilities or control your
@@ -65,16 +67,16 @@ interface.
 ### Support and Source
 
 Report problems or request features through the
-[AutoMod issue tracker](https://github.com/ericwooley/wow-automod/issues).
+[AutoMod AI Profiles issue tracker](https://github.com/ericwooley/wow-automod/issues).
 
 View the source code in the
-[AutoMod repository](https://github.com/ericwooley/wow-automod).
+[AutoMod AI Profiles repository](https://github.com/ericwooley/wow-automod).
 
 ## Submission Files
 
 - Project avatar: `assets/automod-avatar-400.png`
 - Addon file: `dist/AutoMod.zip`
-- Project name: `AutoMod`
+- Project name: `AutoMod AI Profiles`
 - Release type: `Release`
 - Game version: Select the Classic Era version that matches the interface value
   in `AutoMod/AutoMod.toc`.

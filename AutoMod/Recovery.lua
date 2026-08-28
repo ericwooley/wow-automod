@@ -24,7 +24,7 @@ function Recovery.Initialize(database)
         database.recoveryErrors = {
             {
                 category = "setup",
-                message = "A previous AutoMod operation was interrupted.",
+                message = "A previous AutoMod AI Profiles operation was interrupted.",
             },
         }
     elseif database.pendingSnapshot then
@@ -33,7 +33,7 @@ function Recovery.Initialize(database)
         database.recoveryErrors = {
             {
                 category = "setup",
-                message = "A previous AutoMod operation was interrupted.",
+                message = "A previous AutoMod AI Profiles operation was interrupted.",
             },
         }
     end

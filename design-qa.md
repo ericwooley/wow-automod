@@ -1,4 +1,4 @@
-# AutoMod Notes and Navigation Design QA
+# AutoMod AI Profiles Notes and Navigation Design QA
 
 ## Sources
 
@@ -42,7 +42,7 @@
 - Spacing: Compact insets and row heights maximize information density without overlap.
 - Colors: Native dark panels, gold trim, red controls, and green active states remain consistent.
 - Images: Profile and spell icons use native World of Warcraft textures.
-- Copy: Each main view explains its task for a user who does not know AutoMod.
+- Copy: Each main view explains its task for a user who does not know AutoMod AI Profiles.
 
 ## Interaction checks
 
@@ -53,7 +53,7 @@
 - Resize keeps the inset, content, tabs, and controls connected.
 - Instructions accepts multiline content without a Classic Era API error.
 - Selecting the third profile updates the details panel without overlap.
-- AutoMod produced no script error after the final reload.
+- AutoMod AI Profiles produced no script error after the final reload.
 - Peddler produced an unrelated error during clicks while script errors were visible.
 
 ## Comparison history

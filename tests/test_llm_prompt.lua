@@ -120,7 +120,7 @@ Test.run("builds a first-profile prompt without shipped profiles", function()
 
     Test.truthy(string.find(
         prompt,
-        "There is no existing AutoMod profile for this character.",
+        "There is no existing profile in AutoMod AI Profiles for this character.",
         1,
         true
     ))

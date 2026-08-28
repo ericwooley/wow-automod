@@ -19,7 +19,7 @@ if wow_classic_is_running; then
 fi
 
 if [ ! -f "$source_dir/AutoMod.toc" ]; then
-    printf 'AutoMod source is missing: %s\n' "$source_dir" >&2
+    printf 'AutoMod AI Profiles source is missing: %s\n' "$source_dir" >&2
     exit 1
 fi
 
@@ -59,7 +59,7 @@ if ! cp -R "$source_dir" "$target_dir"; then
     exit 1
 fi
 
-printf 'Installed AutoMod to %s\n' "$target_dir"
+printf 'Installed AutoMod AI Profiles to %s\n' "$target_dir"
 if [ "$had_existing" -eq 1 ]; then
     printf 'Previous installation moved to %s\n' "$backup_dir"
 fi

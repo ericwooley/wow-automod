@@ -1,6 +1,6 @@
 ## Interface: 11509
-## Title: AutoMod
-## Notes: Add and use profiles for macros, action bars, bindings, and safe settings.
+## Title: AutoMod AI Profiles
+## Notes: Create and apply AI-assisted profiles for macros, action bars, key bindings, and selected settings.
 ## Author: Eric Wooley
 ## Version: 0.15.0
 ## SavedVariables: AutoModGlobalDB

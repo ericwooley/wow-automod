@@ -707,7 +707,7 @@ local function limitText(text)
     local suffix = table.concat({
         "",
         "EXPORT NOTICE",
-        "- AutoMod shortened this snapshot because it exceeded the copy limit.",
+        "- AutoMod AI Profiles shortened this snapshot because it exceeded the copy limit.",
         "- Refresh the export after you remove unused macros or bag items if you need the omitted data.",
     }, "\n")
     local prefix = string.sub(

@@ -262,7 +262,7 @@ function MinimapControl.NotesContent(profile)
                 freeformTab(
                     "notes",
                     "Notes",
-                    { "Select a profile from the AutoMod menu." }
+                    { "Select a profile from the AutoMod AI Profiles menu." }
                 ),
             },
         }
@@ -730,7 +730,7 @@ end
 function MinimapControl:RefreshNotes()
     local profile = AutoMod.Profiles:Selected(self.database)
     local content = self.NotesContent(profile)
-    self.notesTitle:SetText("AutoMod Notes · " .. content.title)
+    self.notesTitle:SetText("AutoMod AI Profiles Notes · " .. content.title)
     if self.noteProfileID ~= content.profileID then
         self.activeNoteTab = 1
     end
@@ -806,9 +806,9 @@ function MinimapControl:CreateButton()
 
     button:SetScript("OnEnter", function()
         GameTooltip:SetOwner(button, "ANCHOR_LEFT")
-        GameTooltip:AddLine("AutoMod")
+        GameTooltip:AddLine("AutoMod AI Profiles")
         GameTooltip:AddLine("Left-click: Show profile notes", 1, 1, 1)
-        GameTooltip:AddLine("Right-click: Open AutoMod", 1, 1, 1)
+        GameTooltip:AddLine("Right-click: Open AutoMod AI Profiles", 1, 1, 1)
         GameTooltip:AddLine("Drag: Move around the minimap", 1, 1, 1)
         GameTooltip:Show()
     end)

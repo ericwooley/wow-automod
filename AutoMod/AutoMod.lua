@@ -4,7 +4,7 @@ local startupPending = false
 
 local function printMessage(message)
     DEFAULT_CHAT_FRAME:AddMessage(
-        "|cffebc86fAutoMod:|r " .. message
+        "|cffebc86fAutoMod AI Profiles:|r " .. message
     )
 end
 
@@ -66,7 +66,7 @@ local function reconcileProfile()
         )
     elseif result.status == "recovery" then
         showStartupProblem(
-            "AutoMod could not apply the profile safely. Open AutoMod for details."
+            "AutoMod AI Profiles could not apply the profile safely. Open AutoMod AI Profiles for details."
         )
     elseif result.status == "failed" then
         if result.rolledBack then

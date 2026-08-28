@@ -47,14 +47,14 @@ local INSTRUCTION_SCOPES = {
     character = {
         id = "character",
         tab = "This Character",
-        help = "Save preferences for this character. AutoMod adds them only to LLM instructions for this character.",
+        help = "Save preferences for this character. AutoMod AI Profiles adds them only to LLM instructions for this character.",
         example = "Example: Use Q and E for emergency abilities. Keep this mage's controls close to the movement keys.",
         saved = "Instructions saved for this character.",
     },
     global = {
         id = "global",
         tab = "All Characters",
-        help = "Save preferences that apply to every character. AutoMod adds them to every set of LLM instructions.",
+        help = "Save preferences that apply to every character. AutoMod AI Profiles adds them to every set of LLM instructions.",
         example = "Example: I use an MMO mouse. Keep movement keys unchanged. Ask one question at a time.",
         saved = "Instructions saved for every character.",
     },
@@ -78,7 +78,7 @@ local HELP_TOPICS = {
                 heading = "WHY USE A PROFILE",
                 lines = {
                     "• A profile saves a complete control setup for one play style.",
-                    "• You can review every change before AutoMod applies it.",
+                    "• You can review every change before AutoMod AI Profiles applies it.",
                 },
             },
             {
@@ -89,7 +89,7 @@ local HELP_TOPICS = {
                     "3. Copy the selected text and paste it into your LLM.",
                     "4. Answer its questions and approve the final plan.",
                     "5. Copy the profile definition from the final code block.",
-                    "6. Return to AutoMod, enter a profile name, and paste the definition.",
+                    "6. Return to AutoMod AI Profiles, enter a profile name, and paste the definition.",
                     "7. Choose Add Profile.",
                 },
             },
@@ -146,7 +146,7 @@ local HELP_TOPICS = {
                 heading = "HOW PROFILE STORAGE WORKS",
                 lines = {
                     "• Profiles belong to the current character.",
-                    "• AutoMod shows profiles that match the character's class and race.",
+                    "• AutoMod AI Profiles shows profiles that match the character's class and race.",
                 },
             },
         },
@@ -159,7 +159,7 @@ local HELP_TOPICS = {
                 heading = "WHY SAVE INSTRUCTIONS",
                 lines = {
                     "• Tell the LLM about your keys, devices, and play preferences once.",
-                    "• AutoMod adds these details when you copy new LLM instructions.",
+                    "• AutoMod AI Profiles adds these details when you copy new LLM instructions.",
                 },
             },
             {
@@ -197,7 +197,7 @@ local HELP_TOPICS = {
                 lines = {
                     "• Left-click the minimap button to open the active profile's notes.",
                     "• Choose a note tab to show another section.",
-                    "• Right-click the minimap button to open AutoMod.",
+                    "• Right-click the minimap button to open AutoMod AI Profiles.",
                 },
             },
             {
@@ -227,7 +227,7 @@ local HELP_TOPICS = {
                     "1. Open a flight master's taxi map to save known flight paths.",
                     "2. Open your bank window to save its current inventory.",
                     "3. Open Character Export.",
-                    "4. AutoMod reads the character, saved travel and bank data, and known profession recipes.",
+                    "4. AutoMod AI Profiles reads the character, saved travel and bank data, and known profession recipes.",
                     "5. Choose Select All, then copy the selected text.",
                     "6. Paste the text into your LLM and add your question.",
                 },
@@ -235,7 +235,7 @@ local HELP_TOPICS = {
             {
                 heading = "HOW YOUR DATA MOVES",
                 lines = {
-                    "• AutoMod shows the current character data inside a copyable text box.",
+                    "• AutoMod AI Profiles shows the current character data inside a copyable text box.",
                     "• Copy the export when you decide to share it.",
                     "• Your LLM receives the snapshot only when you copy and paste it.",
                 },
@@ -249,15 +249,15 @@ local HELP_TOPICS = {
             {
                 heading = "WHY USE THESE TIPS",
                 lines = {
-                    "• These shortcuts keep AutoMod useful without covering your game.",
-                    "• Small status clues show what AutoMod will use before you make changes.",
+                    "• These shortcuts keep AutoMod AI Profiles useful without covering your game.",
+                    "• Small status clues show what AutoMod AI Profiles will use before you make changes.",
                 },
             },
             {
                 heading = "HOW TO USE THE MINIMAP BUTTON",
                 lines = {
                     "• Left-click to open the active profile's notes.",
-                    "• Right-click to open AutoMod.",
+                    "• Right-click to open AutoMod AI Profiles.",
                     "• Drag the button to move it around the minimap.",
                 },
             },
@@ -288,8 +288,8 @@ local HELP_TOPICS = {
             {
                 heading = "HOW COMBAT AFFECTS CHANGES",
                 lines = {
-                    "• AutoMod waits until combat ends before it changes protected controls.",
-                    "• Finish combat, then AutoMod continues the pending change.",
+                    "• AutoMod AI Profiles waits until combat ends before it changes protected controls.",
+                    "• Finish combat, then AutoMod AI Profiles continues the pending change.",
                 },
             },
         },
@@ -457,9 +457,9 @@ end
 
 function UI.ProfileGuidance(location)
     if location == "empty" then
-        return "No profiles yet. Choose Add Profile, copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod."
+        return "No profiles yet. Choose Add Profile, copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod AI Profiles."
     end
-    return "Copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod."
+    return "Copy the instructions, paste them into your LLM, then paste the finished profile into AutoMod AI Profiles."
 end
 
 function UI.ProfileActionSpecs()
@@ -743,11 +743,11 @@ end
 function UI.PlanPreview(profile, plan)
     local lines = {
         profile.title,
-        "Review these changes before AutoMod applies them.",
+        "Review these changes before AutoMod AI Profiles applies them.",
         "",
     }
     if #(plan.errors or {}) > 0 then
-        lines[#lines + 1] = "AutoMod found a problem:"
+        lines[#lines + 1] = "AutoMod AI Profiles found a problem:"
         for _, message in ipairs(plan.errors) do
             lines[#lines + 1] = "• " .. tostring(message)
         end
@@ -1495,7 +1495,7 @@ function UI:CreateVariablesView()
     setFontColor(heading, COLORS.gold)
     local help = createLabel(
         panel,
-        "Enter the player names this profile needs. AutoMod uses these names in its macros.",
+        "Enter the player names this profile needs. AutoMod AI Profiles uses these names in its macros.",
         "GameFontHighlight"
     )
     help:SetPoint("TOPLEFT", 18, -46)
@@ -1564,7 +1564,7 @@ function UI:Initialize(database, globalDatabase)
     frame:Hide()
 
     if frame.TitleText then
-        frame.TitleText:SetText("AutoMod")
+        frame.TitleText:SetText("AutoMod AI Profiles")
         frame.TitleText:SetFontObject(GameFontNormalLarge)
         setFontSize(frame.TitleText, 16)
         frame.TitleText:SetTextColor(
@@ -1691,7 +1691,7 @@ function UI:SetView(view)
         self:SetHelpTopic(self.helpTopic or "start")
     elseif view == "editor" then
         self:SetStatus(
-            "The profile name stays in AutoMod. Paste only the definition text below.",
+            "The profile name stays in AutoMod AI Profiles. Paste only the definition text below.",
             COLORS.normal
         )
     end
@@ -1860,7 +1860,7 @@ function UI:RefreshProfiles()
         setButtonEnabled(self.useButton, not AutoMod.API:IsInCombat())
         setButtonEnabled(self.updateButton, false)
         self:SetStatus(
-            "AutoMod could not restore every setting. Choose Repair Previous Setup outside combat.",
+            "AutoMod AI Profiles could not restore every setting. Choose Repair Previous Setup outside combat.",
             COLORS.red
         )
     else
@@ -1971,7 +1971,7 @@ function UI:ConfirmDeleteProfile()
     )
     if not deleted then
         self:SetStatus(
-            "AutoMod could not delete the profile. Nothing changed.",
+            "AutoMod AI Profiles could not delete the profile. Nothing changed.",
             COLORS.red
         )
         return
@@ -2069,7 +2069,7 @@ function UI:RefreshCharacterExport()
     end)
     if not ok then
         self:SetStatus(
-            "AutoMod could not read the current character. Open another tab, then reopen Character Export.",
+            "AutoMod AI Profiles could not read the current character. Open another tab, then reopen Character Export.",
             COLORS.red
         )
         return
@@ -2254,18 +2254,18 @@ function UI:ApplyPreview()
         )
     elseif result.rolledBack then
         self.notice = colorText(
-            "AutoMod stopped safely and restored your previous setup: "
+            "AutoMod AI Profiles stopped safely and restored your previous setup: "
                 .. tostring(result.error),
             COLORS.orange
         )
     elseif result.rollbackErrors and #result.rollbackErrors > 0 then
         self.notice = colorText(
-            "AutoMod could not restore every changed setting. Use Repair Previous Setup.",
+            "AutoMod AI Profiles could not restore every changed setting. Use Repair Previous Setup.",
             COLORS.red
         )
     else
         self.notice = colorText(
-            "AutoMod could not apply this profile: " .. tostring(result.error),
+            "AutoMod AI Profiles could not apply this profile: " .. tostring(result.error),
             COLORS.red
         )
     end
@@ -2275,7 +2275,7 @@ end
 function UI:RepairSetup()
     if AutoMod.API:IsInCombat() then
         self.notice = colorText(
-            "Finish combat before AutoMod repairs the previous setup.",
+            "Finish combat before AutoMod AI Profiles repairs the previous setup.",
             COLORS.orange
         )
         self:RefreshProfiles()
@@ -2284,12 +2284,12 @@ function UI:RepairSetup()
     local result = AutoMod.Engine.Recover(AutoMod.API, self.database)
     if result.ok then
         self.notice = colorText(
-            "AutoMod restored the previous setup.",
+            "AutoMod AI Profiles restored the previous setup.",
             COLORS.green
         )
     else
         self.notice = colorText(
-            "AutoMod could not restore every setting: " .. tostring(result.error),
+            "AutoMod AI Profiles could not restore every setting: " .. tostring(result.error),
             COLORS.red
         )
     end

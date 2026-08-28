@@ -372,7 +372,7 @@ function LLMPrompt.Build(
                 "Create a new profile. Use the selected profile only as a reference."
         else
             profileScopeInstruction =
-                "Create the first profile for this character. There is no existing AutoMod profile to preserve or replace."
+                "Create the first profile for this character. There is no existing profile in AutoMod AI Profiles to preserve or replace."
         end
     elseif operation == "replace" then
         profileScopeInstruction =
@@ -402,10 +402,10 @@ function LLMPrompt.Build(
 
     local baselineGuidance = hasSelectedProfile
             and "Treat SELECTED AUTOMOD PROFILE BASELINE as the familiar starting point, not as a questionnaire the user must manually audit."
-        or "There is no existing AutoMod profile for this character. Treat STARTER PROFILE TEMPLATE as format scaffolding, not as an existing setup to preserve."
+        or "There is no existing profile in AutoMod AI Profiles for this character. Treat STARTER PROFILE TEMPLATE as format scaffolding, not as an existing setup to preserve."
 
     local lines = {
-        "You are my AutoMod profile assistant for "
+        "You are my AutoMod AI Profiles assistant for "
             .. clientName
             .. ".",
         "",
@@ -438,7 +438,7 @@ function LLMPrompt.Build(
         "PROFILE DESIGN RULES",
         baselineGuidance,
         "Use your judgment. Translate my request into sensible macros, action placements, bindings, and practical usage notes.",
-        "When I describe a recurring party member by class or role, recommend a player variable by default. AutoMod asks for that character name during Apply.",
+        "When I describe a recurring party member by class or role, recommend a player variable by default. AutoMod AI Profiles asks for that character name during Apply.",
         "Use a player variable when it preserves my current enemy target. Use a fixed name only when I request one.",
         "If I say \"whatever is best,\" choose a complete setup and state the important tradeoff in plain language.",
         "Use only abilities the character actually knows.",
@@ -467,16 +467,16 @@ function LLMPrompt.Build(
         "Check that every binding references a declared action slot, keys are unique, macro names are unique, and every macro fits normal WoW secure-command restrictions.",
         "For duo healing, buffs, dispels, or assists, use @{{name}} macro targets so the player keeps the current enemy target.",
         "Declare one player variable for each recurring group member. Support multiple variables when the goal names multiple roles or players.",
-        "Describe each player variable in the relevant note tab. Explain that AutoMod requests its value during Apply.",
+        "Describe each player variable in the relevant note tab. Explain that AutoMod AI Profiles requests its value during Apply.",
         "Do not replace damage controls only to collect a party member target. Recommend separate or modified controls that preserve the stated damage focus.",
         "",
         "FINAL RESPONSE RULES",
-        "Return only the raw AutoMod profile text inside exactly one fenced code block.",
+        "Return only the raw profile text for AutoMod AI Profiles inside exactly one fenced code block.",
         "Return exactly one Markdown fenced code block and nothing else. Use ```text as the opening fence and ``` as the closing fence.",
         "Do not write any text before or after the fenced code block. Do not add a heading, explanation, confirmation, or copy instructions.",
         "Inside the code block, begin AUTOMOD_PROFILE_V2 at the first character of line 1 and put the definition record on line 2. End with end on the final line. Do not add blank lines.",
         "Between every pair of fields, write the exact five-character token <TAB>. Do not insert a literal tab character.",
-        "Do not use spaces to align fields or replace <TAB>. AutoMod converts each visible <TAB> token while parsing.",
+        "Do not use spaces to align fields or replace <TAB>. AutoMod AI Profiles converts each visible <TAB> token while parsing.",
         "Every field-bearing record line must start with its record name followed immediately by <TAB>. definition<TAB> is correct; definition1 is invalid.",
         "The final terminator is exactly end with no <TAB> after it.",
         "Keep empty optional fields in place by writing adjacent separators. Example: action<TAB>1<TAB>spell<TAB>Frostbolt<TAB><TAB>1.",
@@ -533,7 +533,7 @@ function LLMPrompt.Build(
         "Exactly one definition record:",
         "definition<TAB>version<TAB>auto-apply<TAB>description<TAB>class-token<TAB>race",
         "- The version is a positive integer.",
-        "- The profile name stays in AutoMod. Do not put a name or identifier in this definition.",
+        "- The profile name stays in AutoMod AI Profiles. Do not put a name or identifier in this definition.",
         "- Class token should match the character token shown above.",
         "",
         "One to six note tabs:",
@@ -559,7 +559,7 @@ function LLMPrompt.Build(
         "- Use lowercase names with letters, numbers, or underscores.",
         "- The fourth field is always the exact literal keyword player.",
         "- Copy this shape exactly: variable<TAB>druid_name<TAB>Druid Partner Name<TAB>player",
-        "- Use {{name}} in one or more macro bodies. AutoMod requests all declared values in one Apply form.",
+        "- Use {{name}} in one or more macro bodies. AutoMod AI Profiles requests all declared values in one Apply form.",
         "- When the user names a recurring class or role instead of a character name, create a variable without asking for targeting mechanics.",
         "- Example duo records:",
         "variable<TAB>partner<TAB>Duo partner name<TAB>player",
