@@ -252,6 +252,10 @@ The visible `<TAB>` token separates fields. AutoMod AI Profiles converts each
 token during validation. The LLM instructions contain the complete record rules
 and a valid example.
 
+## License
+
+AutoMod AI Profiles uses the [MIT License](LICENSE).
+
 ## Development
 
 Run all tests and validation:

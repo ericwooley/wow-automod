@@ -83,6 +83,7 @@ View the source code in the
 - Mage details screenshot: `assets/screenshots/mage-profile-details.png`
 - Addon file: `dist/AutoMod.zip`
 - Project name: `AutoMod AI Profiles`
+- License: `MIT License`
 - Release type: `Release`
 - Game version: Select the Classic Era version that matches the interface value
   in `AutoMod/AutoMod.toc`.
