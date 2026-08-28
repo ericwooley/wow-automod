@@ -6,8 +6,8 @@ A profile can manage macros, action-bar slots, keys, and two safe game settings.
 AutoMod does not include profiles. You add each profile by copying and pasting
 a profile definition.
 
-AutoMod never casts a spell or plays the game. It does not apply changes during
-combat.
+AutoMod never casts combat abilities or controls your character. It does not
+apply changes during combat.
 
 ## Install AutoMod
 
@@ -102,7 +102,8 @@ skills, known profession recipes, reputation, active effects, action bars,
 keys, and macros. The text also tells the LLM how to use the snapshot.
 
 AutoMod reads your known profession recipes when you open Character Export. It
-updates the saved recipe list when you learn or use recipes.
+updates the saved recipe list when you learn or use recipes. Character Export
+can briefly open and close profession windows to refresh missing recipe data.
 
 AutoMod reads known flight paths when you open a flight master's taxi map. It
 keeps those paths available for later character exports.
