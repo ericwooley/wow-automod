@@ -88,6 +88,36 @@ View the source code in the
 - Game version: Select the Classic Era version that matches the interface value
   in `AutoMod/AutoMod.toc`.
 
+## Automated Release Channels
+
+The GitHub `release` environment must contain this secret:
+
+- `CURSEFORGE_API_TOKEN`: A CurseForge API token with access to project
+  `1672419`.
+
+The workflow uploads version tags to these CurseForge channels:
+
+- `v0.16.0-beta.1` uploads a beta file.
+- `v0.16.0` uploads a stable release file.
+
+Update `## Version` in `AutoMod/AutoMod.toc` before you create either tag. The
+tag base version must match the TOC version. Routine pushes to `main` continue
+to publish the existing GitHub zip release without uploading to CurseForge.
+
+Push a beta tag:
+
+```sh
+git tag v0.16.0-beta.1
+git push origin v0.16.0-beta.1
+```
+
+Push a stable tag:
+
+```sh
+git tag v0.16.0
+git push origin v0.16.0
+```
+
 ## Author Checks
 
 - Confirm that you own or have permission to use all packaged code and artwork.

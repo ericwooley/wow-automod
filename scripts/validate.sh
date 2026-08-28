@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 
 ./scripts/test.sh
 ./tests/test_package.sh
+./tests/test_curseforge_release.sh
 
 lua_runtime="${LUA_RUNTIME:-luajit}"
 
@@ -23,4 +24,4 @@ while IFS= read -r addon_file; do
     fi
 done < AutoMod/AutoMod.toc
 
-printf 'Validated tests, package contents, Lua syntax, and TOC file references.\n'
+printf 'Validated tests, release workflows, package contents, Lua syntax, and TOC file references.\n'
