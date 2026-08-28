@@ -10,6 +10,21 @@ and pasting a profile definition.
 AutoMod AI Profiles never casts combat abilities or controls your character. It
 does not apply changes during combat.
 
+## Screenshots
+
+### Review Your Profiles
+
+Compare saved profiles, read their purpose, and select the setup you want to
+use.
+
+![AutoMod AI Profiles showing two Mage control profiles](assets/screenshots/profiles.png)
+
+### Check the Controls Before You Apply Them
+
+Review the main controls and usage notes before the profile changes your setup.
+
+![A Mage profile with its main controls and usage notes](assets/screenshots/mage-profile-details.png)
+
 ## Install AutoMod AI Profiles
 
 1. Exit World of Warcraft Classic Era.

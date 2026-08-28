@@ -19,6 +19,8 @@ Stop rebuilding macros, action bars, and key bindings for each control setup.
 AutoMod AI Profiles saves these choices as profiles that you can review and
 apply.
 
+![AutoMod AI Profiles showing two Mage control profiles](https://raw.githubusercontent.com/ericwooley/wow-automod/main/assets/screenshots/profiles.png)
+
 AutoMod AI Profiles supports World of Warcraft Classic Era. Each character
 keeps its own profiles. A profile can:
 
@@ -31,6 +33,8 @@ keeps its own profiles. A profile can:
 Enter `/automod` to open AutoMod AI Profiles. Add a profile, select it, and
 review every proposed change. Choose **Use This Profile**, review the plan, and
 choose **Apply Changes** when you are ready.
+
+![A Mage profile with its main controls and usage notes](https://raw.githubusercontent.com/ericwooley/wow-automod/main/assets/screenshots/mage-profile-details.png)
 
 ### Create Profiles With an AI Assistant
 
@@ -75,6 +79,8 @@ View the source code in the
 ## Submission Files
 
 - Project avatar: `assets/automod-avatar-400.png`
+- Profile screenshot: `assets/screenshots/profiles.png`
+- Mage details screenshot: `assets/screenshots/mage-profile-details.png`
 - Addon file: `dist/AutoMod.zip`
 - Project name: `AutoMod AI Profiles`
 - Release type: `Release`
