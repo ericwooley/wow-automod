@@ -17,17 +17,11 @@ jobs:
 
       - name: Package AutoMod AI Profiles
         shell: bash
-        run: |
-          mkdir -p dist/package
-          cp -R AutoMod dist/package/AutoMod
-          cd dist/package
-          zip -r ../AutoMod.zip AutoMod -x '*/.DS_Store'
+        run: ./scripts/package.sh
 
       - name: Verify package
         shell: bash
-        run: |
-          unzip -t dist/AutoMod.zip
-          unzip -Z1 dist/AutoMod.zip | grep -Fx 'AutoMod/AutoMod.toc'
+        run: ./tests/test_package.sh
 
       - name: Publish commit release
         shell: bash

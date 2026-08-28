@@ -264,6 +264,12 @@ Run all tests and validation:
 ./scripts/validate.sh
 ```
 
+Build `dist/AutoMod.zip` with the addon and MIT license:
+
+```sh
+./scripts/package.sh
+```
+
 Install while WoW is closed:
 
 ```sh
