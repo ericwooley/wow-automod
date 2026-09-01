@@ -420,13 +420,17 @@ function API:UpdateFlightPathCache(database)
     if not countRead then
         return 0
     end
+    local taxiNodeCount = tonumber(count) or 0
+    if taxiNodeCount < 1 then
+        return 0
+    end
     if database.flightPathCacheVersion ~= FLIGHT_PATH_CACHE_VERSION then
         database.flightPaths = {}
         database.flightPathCacheVersion = FLIGHT_PATH_CACHE_VERSION
     end
     local capturedAt = self:GetTimestamp()
     local capturedCount = 0
-    for index = 1, tonumber(count) or 0 do
+    for index = 1, taxiNodeCount do
         local typeRead, nodeType = pcall(TaxiNodeGetType, index)
         local nameRead, name = pcall(TaxiNodeName, index)
         if typeRead

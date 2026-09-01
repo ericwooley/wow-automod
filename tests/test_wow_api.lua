@@ -804,6 +804,41 @@ Test.run("keeps cached flight paths when the taxi map is closed", function()
     TaxiNodeGetType = nil
 end)
 
+Test.run("keeps the legacy cache when no taxi nodes are available", function()
+    time = function()
+        return 1787749200
+    end
+    NumTaxiNodes = function()
+        return 0
+    end
+    TaxiNodeName = function()
+        return nil
+    end
+    TaxiNodeGetType = function()
+        return nil
+    end
+    local database = {
+        flightPaths = {
+            ["Ironforge, Dun Morogh"] = {
+                name = "Ironforge, Dun Morogh",
+            },
+        },
+    }
+
+    local captured = namespace.API:UpdateFlightPathCache(database)
+    local cacheVersion = database.flightPathCacheVersion
+    local cached = database.flightPaths["Ironforge, Dun Morogh"]
+
+    time = nil
+    NumTaxiNodes = nil
+    TaxiNodeName = nil
+    TaxiNodeGetType = nil
+
+    Test.equal(captured, 0)
+    Test.falsy(cacheVersion)
+    Test.truthy(cached)
+end)
+
 Test.run("caches bank inventory while the bank is open", function()
     BANK_CONTAINER = -1
     NUM_BAG_SLOTS = 4
