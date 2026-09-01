@@ -90,7 +90,6 @@ local RECIPE_PROFESSIONS = {
 
 local KNOWN_TAXI_NODE_TYPES = {
     CURRENT = true,
-    DISTANT = true,
     REACHABLE = true,
 }
 
@@ -427,15 +426,18 @@ function API:UpdateFlightPathCache(database)
         local nameRead, name = pcall(TaxiNodeName, index)
         if typeRead
             and nameRead
-            and KNOWN_TAXI_NODE_TYPES[nodeType]
             and type(name) == "string"
             and name ~= ""
         then
-            database.flightPaths[name] = {
-                name = name,
-                capturedAt = capturedAt,
-            }
-            capturedCount = capturedCount + 1
+            if KNOWN_TAXI_NODE_TYPES[nodeType] then
+                database.flightPaths[name] = {
+                    name = name,
+                    capturedAt = capturedAt,
+                }
+                capturedCount = capturedCount + 1
+            else
+                database.flightPaths[name] = nil
+            end
         end
     end
     return capturedCount

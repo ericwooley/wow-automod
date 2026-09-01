@@ -685,7 +685,7 @@ Test.run("captures missing profession recipes for an export tab click", function
     CraftFrame = nil
 end)
 
-Test.run("caches known flight paths from the taxi map", function()
+Test.run("caches only current and reachable flight paths", function()
     time = function()
         return 1787749200
     end
@@ -710,18 +710,26 @@ Test.run("caches known flight paths from the taxi map", function()
                 name = "Menethil Harbor, Wetlands",
                 capturedAt = 1787662800,
             },
+            ["Booty Bay, Stranglethorn"] = {
+                name = "Booty Bay, Stranglethorn",
+                capturedAt = 1787662800,
+            },
+            ["Undiscovered Camp"] = {
+                name = "Undiscovered Camp",
+                capturedAt = 1787662800,
+            },
         },
     }
     local captured = namespace.API:UpdateFlightPathCache(database)
     local context = namespace.API:GetFlightPathContext(database)
 
-    Test.equal(captured, 3)
-    Test.equal(#context, 4)
-    Test.equal(context[1].name, "Booty Bay, Stranglethorn")
-    Test.equal(context[2].name, "Ironforge, Dun Morogh")
-    Test.equal(context[3].name, "Menethil Harbor, Wetlands")
-    Test.equal(context[4].name, "Stormwind, Elwynn")
-    Test.equal(context[4].capturedAt, 1787749200)
+    Test.equal(captured, 2)
+    Test.equal(#context, 3)
+    Test.equal(context[1].name, "Ironforge, Dun Morogh")
+    Test.equal(context[2].name, "Menethil Harbor, Wetlands")
+    Test.equal(context[3].name, "Stormwind, Elwynn")
+    Test.equal(context[3].capturedAt, 1787749200)
+    Test.falsy(database.flightPaths["Booty Bay, Stranglethorn"])
     Test.falsy(database.flightPaths["Undiscovered Camp"])
 
     time = nil
