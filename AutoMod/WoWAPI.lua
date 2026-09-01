@@ -92,6 +92,7 @@ local KNOWN_TAXI_NODE_TYPES = {
     CURRENT = true,
     REACHABLE = true,
 }
+local FLIGHT_PATH_CACHE_VERSION = 1
 
 local function frameIsShown(frame)
     return frame
@@ -418,6 +419,10 @@ function API:UpdateFlightPathCache(database)
     local countRead, count = pcall(NumTaxiNodes)
     if not countRead then
         return 0
+    end
+    if database.flightPathCacheVersion ~= FLIGHT_PATH_CACHE_VERSION then
+        database.flightPaths = {}
+        database.flightPathCacheVersion = FLIGHT_PATH_CACHE_VERSION
     end
     local capturedAt = self:GetTimestamp()
     local capturedCount = 0

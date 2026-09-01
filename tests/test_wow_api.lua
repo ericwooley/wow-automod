@@ -705,6 +705,7 @@ Test.run("caches only current and reachable flight paths", function()
     end
 
     local database = {
+        flightPathCacheVersion = 1,
         flightPaths = {
             ["Menethil Harbor, Wetlands"] = {
                 name = "Menethil Harbor, Wetlands",
@@ -731,6 +732,43 @@ Test.run("caches only current and reachable flight paths", function()
     Test.equal(context[3].capturedAt, 1787749200)
     Test.falsy(database.flightPaths["Booty Bay, Stranglethorn"])
     Test.falsy(database.flightPaths["Undiscovered Camp"])
+
+    time = nil
+    NumTaxiNodes = nil
+    TaxiNodeName = nil
+    TaxiNodeGetType = nil
+end)
+
+Test.run("rebuilds the legacy flight path cache", function()
+    time = function()
+        return 1787749200
+    end
+    NumTaxiNodes = function()
+        return 1
+    end
+    TaxiNodeName = function()
+        return "Stormwind, Elwynn"
+    end
+    TaxiNodeGetType = function()
+        return "REACHABLE"
+    end
+
+    local database = {
+        flightPaths = {
+            ["Cenarion Hold, Silithus"] = {
+                name = "Cenarion Hold, Silithus",
+                capturedAt = 1787662800,
+            },
+        },
+    }
+    local captured = namespace.API:UpdateFlightPathCache(database)
+    local context = namespace.API:GetFlightPathContext(database)
+
+    Test.equal(captured, 1)
+    Test.equal(database.flightPathCacheVersion, 1)
+    Test.equal(#context, 1)
+    Test.equal(context[1].name, "Stormwind, Elwynn")
+    Test.falsy(database.flightPaths["Cenarion Hold, Silithus"])
 
     time = nil
     NumTaxiNodes = nil
