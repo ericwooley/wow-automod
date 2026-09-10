@@ -17,6 +17,13 @@ local BINDING_BARS = {
     { first = 61, last = 72, prefix = "MULTIACTIONBAR1BUTTON" },
 }
 
+local WARRIOR_MAIN_BAR_PAGES = {
+    { page = 1, label = "Main Bar" },
+    { page = 7, label = "Battle Stance" },
+    { page = 8, label = "Defensive Stance" },
+    { page = 9, label = "Berserker Stance" },
+}
+
 local function append(values, value)
     values[#values + 1] = value
 end
@@ -50,6 +57,37 @@ function Planner.BindingCommand(slot)
             return bar.prefix .. (slot - bar.first + 1)
         end
     end
+end
+
+function Planner.ActionTargets(preset, action, classToken)
+    local slot = action and action.slot
+    if classToken ~= "WARRIOR"
+        or not isInteger(slot)
+        or slot < 1
+        or slot > 12
+    then
+        return {
+            { slot = slot },
+        }
+    end
+
+    local explicitSlots = {}
+    for _, entry in ipairs((preset and preset.actions) or {}) do
+        explicitSlots[entry.slot] = true
+    end
+
+    local targets = {}
+    for _, page in ipairs(WARRIOR_MAIN_BAR_PAGES) do
+        local targetSlot = (page.page - 1) * 12 + slot
+        if targetSlot == slot or not explicitSlots[targetSlot] then
+            targets[#targets + 1] = {
+                slot = targetSlot,
+                label = page.label,
+                button = slot,
+            }
+        end
+    end
+    return targets
 end
 
 local function sameIcon(left, right)
@@ -519,26 +557,38 @@ function Planner.BuildPlan(preset, state)
         end
 
         if after then
-            local current = actions[desired.slot]
-                or { kind = nil, restorable = true }
-            if not sameAction(current, after) then
-                if current.restorable == false then
-                    append(
-                        plan.errors,
-                        "Action slot "
-                            .. desired.slot
-                            .. " contains an unsupported action and cannot be safely changed."
-                    )
-                else
-                    append(plan.actions, {
-                        slot = desired.slot,
-                        before = current,
-                        after = after,
-                        description = "Put "
-                            .. (desired.label or desired.name)
-                            .. " in action slot "
-                            .. desired.slot,
-                    })
+            local targets = Planner.ActionTargets(
+                preset,
+                desired,
+                player.class
+            )
+            for _, target in ipairs(targets) do
+                local current = actions[target.slot]
+                    or { kind = nil, restorable = true }
+                if not sameAction(current, after) then
+                    if current.restorable == false then
+                        append(
+                            plan.errors,
+                            "Action slot "
+                                .. target.slot
+                                .. " contains an unsupported action and cannot be safely changed."
+                        )
+                    else
+                        local location = target.label
+                                and target.label
+                                    .. " button "
+                                    .. target.button
+                            or "action slot " .. target.slot
+                        append(plan.actions, {
+                            slot = target.slot,
+                            before = current,
+                            after = after,
+                            description = "Put "
+                                .. (desired.label or desired.name)
+                                .. " in "
+                                .. location,
+                        })
+                    end
                 end
             end
         end

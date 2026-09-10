@@ -299,6 +299,71 @@ Test.run("returns an empty plan when state already matches", function()
     Test.equal(plan.totalChanges, 0)
 end)
 
+Test.run("keeps warrior main controls on every stance page", function()
+    local preset = validPreset()
+    preset.requirements.class = "WARRIOR"
+    preset.actions = {
+        { slot = 1, kind = "spell", name = "Frostbolt" },
+    }
+    preset.bindings = {
+        { slot = 1, key = "1" },
+    }
+    preset.cvars = {}
+
+    local state = currentState()
+    state.player.class = "WARRIOR"
+    state.actions = {
+        [1] = {
+            kind = "spell",
+            id = 116,
+            name = "Frostbolt",
+            restorable = true,
+        },
+        [73] = { kind = nil, restorable = true },
+        [85] = { kind = nil, restorable = true },
+        [97] = { kind = nil, restorable = true },
+    }
+
+    local plan = Planner.BuildPlan(preset, state)
+
+    Test.equal(#plan.errors, 0)
+    Test.equal(#plan.actions, 3)
+    Test.equal(plan.actions[1].slot, 73)
+    Test.equal(plan.actions[2].slot, 85)
+    Test.equal(plan.actions[3].slot, 97)
+end)
+
+Test.run("keeps an explicit warrior stance action", function()
+    local preset = validPreset()
+    preset.requirements.class = "WARRIOR"
+    preset.actions = {
+        { slot = 1, kind = "spell", name = "Frostbolt" },
+        { slot = 73, kind = "spell", name = "Fireball" },
+    }
+    preset.bindings = {
+        { slot = 1, key = "1" },
+    }
+    preset.cvars = {}
+
+    local state = currentState()
+    state.player.class = "WARRIOR"
+    state.spells.Fireball = 133
+    state.actions = {}
+
+    local plan = Planner.BuildPlan(preset, state)
+    local slots = {}
+    for _, change in ipairs(plan.actions) do
+        slots[change.slot] = change.after.name
+    end
+
+    Test.equal(#plan.errors, 0)
+    Test.equal(#plan.actions, 4)
+    Test.equal(slots[1], "Frostbolt")
+    Test.equal(slots[73], "Fireball")
+    Test.equal(slots[85], "Frostbolt")
+    Test.equal(slots[97], "Frostbolt")
+end)
+
 Test.run("resolves multiple profile values in every macro", function()
     local preset = validPreset()
     preset.variables = {

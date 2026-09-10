@@ -255,6 +255,24 @@ Test.run("defines valid Classic Era binding slots", function()
     ))
     Test.truthy(string.find(
         prompt,
+        "For Warriors, actions in Main Bar slots 1-12 also fill the matching Battle, Defensive, and Berserker Stance buttons.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Use slots 73-84 for Battle Stance, 85-96 for Defensive Stance, or 97-108 for Berserker Stance when a button must differ.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
+        "Do not add a binding to a stance slot. Bind the matching Main Bar slot from 1-12.",
+        1,
+        true
+    ))
+    Test.truthy(string.find(
+        prompt,
         "If the user keeps an extra bar unmanaged, do not place or bind profile actions on that bar.",
         1,
         true

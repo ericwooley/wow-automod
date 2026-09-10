@@ -161,6 +161,7 @@ SetCVar = function(name, value)
     cvars[name] = tostring(value)
 end
 
+assert(loadfile("AutoMod/Planner.lua"))("AutoMod", namespace)
 assert(loadfile("AutoMod/WoWAPI.lua"))("AutoMod", namespace)
 
 Test.run("captured action capability flags are serializable booleans", function()
@@ -263,6 +264,42 @@ Test.run("places and restores an action with cursor cleanup", function()
     Test.falsy(namespace.API:GetAction(3).kind)
     Test.falsy(cursor)
     Test.truthy(clearCount > 0)
+end)
+
+Test.run("captures every managed warrior stance slot", function()
+    local previousUnitClass = UnitClass
+    local previousUnitRace = UnitRace
+    local previousGetKnownSpells = namespace.API.GetKnownSpells
+    UnitClass = function()
+        return "Warrior", "WARRIOR"
+    end
+    UnitRace = function()
+        return "Human", "Human"
+    end
+    namespace.API.GetKnownSpells = function()
+        return {}
+    end
+    actions[73] = { kind = "spell", id = 2457 }
+    actions[85] = { kind = "spell", id = 71 }
+    actions[97] = { kind = "spell", id = 2458 }
+
+    local state = namespace.API:CaptureState({
+        actions = {
+            { slot = 1, kind = "spell", name = "Heroic Strike" },
+        },
+    })
+
+    Test.equal(state.actions[1].id, 116)
+    Test.equal(state.actions[73].id, 2457)
+    Test.equal(state.actions[85].id, 71)
+    Test.equal(state.actions[97].id, 2458)
+
+    actions[73] = nil
+    actions[85] = nil
+    actions[97] = nil
+    namespace.API.GetKnownSpells = previousGetKnownSpells
+    UnitClass = previousUnitClass
+    UnitRace = previousUnitRace
 end)
 
 Test.run("clears the cursor when action pickup fails", function()

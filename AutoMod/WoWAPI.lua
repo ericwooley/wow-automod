@@ -1579,7 +1579,14 @@ function API:CaptureState(preset)
     end
 
     for _, action in ipairs(preset.actions or {}) do
-        state.actions[action.slot] = self:GetAction(action.slot)
+        local targets = AutoMod.Planner.ActionTargets(
+            preset,
+            action,
+            classToken
+        )
+        for _, target in ipairs(targets) do
+            state.actions[target.slot] = self:GetAction(target.slot)
+        end
     end
 
     for _, binding in ipairs(preset.bindings or {}) do

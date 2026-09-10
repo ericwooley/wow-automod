@@ -244,6 +244,17 @@ Key bindings can use these Classic Era action slots:
 - Bottom Right uses slots 49-60.
 - Bottom Left uses slots 61-72.
 
+For Warriors, AutoMod AI Profiles repeats Main Bar slots 1-12 on the matching
+Battle, Defensive, and Berserker Stance buttons. A profile can replace a
+specific stance button with these slots:
+
+- Battle Stance uses slots 73-84.
+- Defensive Stance uses slots 85-96.
+- Berserker Stance uses slots 97-108.
+
+Bind the matching Main Bar slot from 1-12. The same key then follows the
+visible stance bar.
+
 Slots 13-24 and 73-120 do not have native standalone binding commands.
 AutoMod AI Profiles can place actions there, but a profile cannot bind keys to
 them.
